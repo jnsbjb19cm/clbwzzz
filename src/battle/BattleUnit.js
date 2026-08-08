@@ -84,7 +84,7 @@ export class BattleUnit {
     return this.atkStyle === 9;
   }
 
-  /** 地刺/强化地刺（atk_style=9） */
+  /** 地刺/强化地刺(atk_style=9) */
   isSpikeTrap() {
     return this.atkStyle === 9;
   }
@@ -106,7 +106,7 @@ export class BattleUnit {
   }
 
   get range() {
-    // 远程：全图；近战：1 格（可攻击相邻格，避免差一格/同速追逐永远打不到）
+    // 远程：全图；近战：1 格(可攻击相邻格，避免差一格/同速追逐永远打不到)
     return this.isRanged() ? REMOTE_RANGE : 1;
   }
 

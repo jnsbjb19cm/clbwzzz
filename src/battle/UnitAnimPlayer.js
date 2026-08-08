@@ -6,7 +6,9 @@ let skipAnimRes = null;
 const DEATH_ANIM_DURATION = 2.0;
 // 保留当前正确动画版本：待机/移动适度提速，攻击动作单独提高流畅度。
 const PASSIVE_PLAYBACK_RATE = 1.3;
-const ACTION_PLAYBACK_RATE = 1.7;
+// 攻击/特殊动作按原始帧率播放（1.0）：此前 1.7 倍速使 animDone 阈值缩到 58%，
+// 导致攻击动画只播一半就提前结束（如蘑菇仙人）。保持完整播放。
+const ACTION_PLAYBACK_RATE = 1.0;
 
 function playbackRateForState(state) {
   if (state === 'attacking' || state === 'jump' || state === 'secondAttackStatus') {
@@ -17,12 +19,24 @@ function playbackRateForState(state) {
 }
 
 function effectiveFrameRate(anim, state) {
-  return Math.max(1, (anim?.frameRate || 12) * playbackRateForState(state));
+  let rate = (anim?.frameRate || 12) * playbackRateForState(state);
+  // 攻击/特殊动作：动画包帧率偏低(9.6-12fps)会拖长到 8 秒；提升到 ≥24fps 完整播放且节奏正常
+  if (state === 'attacking' || state === 'secondAttackStatus' || String(state ?? '').startsWith('attack_')) {
+    rate = Math.max(rate, 24);
+  }
+  return Math.max(1, rate);
+}
+
+/** 有效播放帧数：完整播放（不截断，避免"播一半"） */
+function getEffectiveAnimFrames(anim) {
+  if (!anim?.frames?.length) return 0;
+  return anim.frames.length;
 }
 
 function animationDuration(anim, fallback = 0.45, state = '') {
-  if (!anim?.frames?.length) return fallback;
-  return anim.frames.length / effectiveFrameRate(anim, state);
+  const n = getEffectiveAnimFrames(anim);
+  if (!n) return fallback;
+  return n / effectiveFrameRate(anim, state);
 }
 
 function resolveDeathDuration(pack) {
@@ -63,7 +77,7 @@ const FROZEN_DEATH_DURATION = 0.16;
 
 const AERIAL_VIEW_TYPE = 6;
 const LAND_HP_RATIO = 0.5;
-const FULL_FRAME_ATTACK_RES = new Set([20, 22, 34, 36, 38, 41, 43, 48, 54, 62, 64, 72, 75, 77, 92, 101, 118]);
+const FULL_FRAME_ATTACK_RES = new Set([20, 22, 34, 36, 38, 41, 43, 48, 54, 56, 58, 62, 64, 72, 75, 77, 92, 101, 118]);
 
 function animUrl(res) {
   return `/sprites/unit_anim/${res}.json?v=${ANIM_CACHE_BUST}`;
@@ -171,11 +185,11 @@ function resolveAerialAnimState(unit, pack) {
 
 export function resolveUnitAnimState(unit, engine) {
   if (!unit.alive) return 'death';
-  // 优先使用由引擎临时强制的动画状态（比如首触眩晕动画）
+  // 优先使用由引擎临时强制的动画状态(比如首触眩晕动画)
   if (unit._forcedAnimState && engine.time < (unit._forcedAnimUntil ?? 0)) {
     return unit._forcedAnimState;
   }
-  // 眩晕（击晕）状态：烘焙包含 'stun' 动画时优先播放（问题7）
+  // 眩晕(击晕)状态：烘焙包含 'stun' 动画时优先播放(问题7)
   if (unit.stunnedUntil && engine.time < unit.stunnedUntil) return 'stun';
   if (unit._burrowTargetCol != null) return 'underMoving';
   if (unit.attackingBase) return 'attacking';
@@ -305,14 +319,14 @@ export class UnitAnimPlayer {
     return this.ready.has(key) || resolvedPacks.has(key);
   }
 
-  /** 指定单位是否烘焙了某个动画状态（如 secondAttackStatus / jump） */
+  /** 指定单位是否烘焙了某个动画状态(如 secondAttackStatus / jump) */
   hasAnimState(res, state) {
     const key = String(res);
     const pack = this.ready.get(key) ?? resolvedPacks.get(key);
     return Boolean(pack?.meta?.animations?.[state]?.frames?.length);
   }
 
-  /** 获取指定动画时长（秒），无则返回 fallback */
+  /** 获取指定动画时长(秒)，无则返回 fallback */
   animDurationOf(res, state, fallback = 0.45) {
     const key = String(res);
     const pack = this.ready.get(key) ?? resolvedPacks.get(key);
@@ -327,10 +341,13 @@ export class UnitAnimPlayer {
       ? (pickAnimState(pack, unit, 'attacking') ?? 'attacking')
       : 'attacking';
     const anim = pack?.meta.animations?.[atkState];
-    return animationDuration(anim, 0.45, atkState);
+    // fallback 用 3.5s（≈80帧@24fps 完整时长上限）：preload 异步未完成时，
+    // 若 fallback 太短(0.45/1.5s)，攻击动画(如蘑菇仙人画法阵在帧34+)会被截断、
+    // 且 skillFx 时长(attackDuration-bubbleDelay)随之缩短导致特效显示不完全。
+    return animationDuration(anim, 3.5, atkState);
   }
 
-  resolveAnimationDuration(unit, state, fallback = 0.45) {
+  resolveAnimationDuration(unit, state, fallback = 1.5) {
     const pack = this.ready.get(String(unit.res)) ?? resolvedPacks.get(String(unit.res));
     const anim = pack?.meta?.animations?.[state];
     return animationDuration(anim, fallback, state);
@@ -379,7 +396,7 @@ export class UnitAnimPlayer {
         const clockKey = `${unit.uid}:toGround`;
         const clock = this.clocks.get(clockKey) ?? 0;
         const frameDur = 1 / effectiveFrameRate(anim, 'toGround');
-        if (!anim.loop && clock >= anim.frames.length * frameDur) {
+        if (!anim.loop && clock >= getEffectiveAnimFrames(anim) * frameDur) {
           unit._aerialLanded = true;
           const ground = pickAnimState(pack, unit, resolveUnitAnimState(unit, engine));
           return { requested: 'default', state: ground ?? 'default' };
@@ -404,7 +421,7 @@ export class UnitAnimPlayer {
 
     const attackClock = this.clocks.get(`${unit.uid}:${atkState}`) ?? 0;
     const frameDur = 1 / effectiveFrameRate(anim, atkState);
-    const animDone = !anim.loop && attackClock >= anim.frames.length * frameDur;
+    const animDone = !anim.loop && attackClock >= getEffectiveAnimFrames(anim) * frameDur;
     if (animDone) {
       const idle = pickAnimState(pack, unit, 'default');
       return { requested, state: idle ?? atkState };
@@ -413,6 +430,8 @@ export class UnitAnimPlayer {
   }
 
   triggerAttack(unit, engine, duration) {
+    // 防抖：同一攻击动画已在播放时不重置（防止高频触发导致动画反复从头"跳一半"）
+    if (unit._attackAnimUntil && engine.time < unit._attackAnimUntil) return;
     const attackDuration = this.resolveAttackDuration(unit, duration);
     unit._attackAnimStartedAt = engine.time;
     unit._attackAnimUntil = engine.time + attackDuration;
@@ -495,7 +514,7 @@ export class UnitAnimPlayer {
     return this.ready.has(key);
   }
 
-  /** 拖拽预览：绘制卡牌单位待机动画（无 BattleUnit 实例） */
+  /** 拖拽预览：绘制卡牌单位待机动画(无 BattleUnit 实例) */
   drawPreview(ctx, res, boxX, boxY, boxW, boxH, timeSec = 0) {
     const key = String(res);
     if (skipAnimRes?.has(key)) return false;
@@ -605,21 +624,21 @@ export class UnitAnimPlayer {
     }
 
     const frameDur = 1 / effectiveFrameRate(anim, state);
-    let fi = Math.floor(clock / frameDur) % anim.frames.length;
-    if (!anim.loop && clock > anim.frames.length * frameDur) {
-      fi = anim.frames.length - 1;
-    }
+    const effFrames = getEffectiveAnimFrames(anim);
+    let fi = anim.loop
+      ? (Math.floor(clock / frameDur) % effFrames)
+      : Math.min(effFrames - 1, Math.max(0, Math.floor(clock / frameDur)));
 
     const fr = anim.frames[fi];
     const flying = isEffectivelyFlying(unit);
     const isAerialPack = !!pack.meta.flying;
     const useFullFrame = isAerialPack
       || (state === 'attacking' && FULL_FRAME_ATTACK_RES.has(resNum(unit)));
-    // 攻击状态中心锚定（下方 dx 处理）：逐帧边界保留攻击动作，单位中心不漂移
+    // 攻击状态中心锚定(下方 dx 处理)：逐帧边界保留攻击动作，单位中心不漂移
     const attackAnchor = state === 'attacking';
-    // 攻击动画固定绘制窗口（uniformBounds）：攻击时单位完全不动，动作靠帧内像素变化
-    // （猫妖祭祀/近战突进弹回问题：之前逐帧 bounds 造成出手帧位移）
-    const drawBounds = attackAnchor && pack.meta.uniformBounds
+    // 攻击动画固定绘制窗口(uniformBounds)：攻击时单位完全不动，动作靠帧内像素变化
+    // (猫妖祭祀/近战突进弹回问题：之前逐帧 bounds 造成出手帧位移)
+    const drawBounds = attackAnchor && pack.meta.uniformBounds && !useFullFrame
       ? pack.meta.uniformBounds
       : getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
     if (!drawBounds) return false;
@@ -646,7 +665,7 @@ export class UnitAnimPlayer {
     const dh = srcH * scale;
     const stableLeft = boxX + (boxW - scaleW * scale) / 2;
     const stableTop = boxY + (boxH - scaleH * scale) / 2;
-    // 攻击状态中心锚定：动作帧左右延伸保留（攻击可见），但单位中心不漂移（不晃动）
+    // 攻击状态中心锚定：动作帧左右延伸保留(攻击可见)，但单位中心不漂移(不晃动)
     let dx;
     if (attackAnchor) {
       const sb = scaleBounds;
@@ -659,7 +678,7 @@ export class UnitAnimPlayer {
     const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
     const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying });
     const footPad = pack.meta.footOpaqueInset ?? 0;
-    // 攻击状态 y 也锚定：动作帧上下起伏不再让底座整体位移（花生/小麦等底座弹回）
+    // 攻击状态 y 也锚定：动作帧上下起伏不再让底座整体位移(花生/小麦等底座弹回)
     let dy;
     if (attackAnchor) {
       dy = stableTop + offsetY;

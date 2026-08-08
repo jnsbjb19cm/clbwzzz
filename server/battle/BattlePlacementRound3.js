@@ -21,10 +21,11 @@ function withFilteredOccupants(battle, payload, side, movable, callback) {
     if (!sameCell(queryLane, queryCol, lane, col)) return units;
     // 原 deploy 仍负责所有资源、冷却、单位创建与广播。
     // 仅把占位检查收窄到“己方同类型”，敌方和己方另一类型都不影响放置。
+    if (movable) return [];
     return units.filter((unit) =>
       unit?.alive
       && unit.team === side
-      && Boolean(unit.isMovable?.()) === movable,
+      && !unit.isMovable?.(),
     );
   };
   try {

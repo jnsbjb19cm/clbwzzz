@@ -12,7 +12,32 @@ const STARTER_PACK_VERSION = 6;
 
 const craftRegistry = new CraftMaterialRegistry();
 
-/** 试玩强化粉（1~5 级，含高品质卡后期强化所需 4/5 级粉） */
+export const FUNCTIONAL_ITEM_DEFS = Object.freeze([
+  [80, '\u6d17\u7ec3\u77f3\u00b7\u54c1\u8d28', '\u91cd\u65b0\u968f\u673a\u5361\u724c\u54c1\u8d28'],
+  [81, '\u6d17\u7ec3\u77f3\u00b7\u5c5e\u6027', '\u91cd\u65b0\u968f\u673a\u5361\u724c\u661f\u7ea7'],
+  [82, '\u54c1\u8d28\u5347\u9636\u77f3', '\u5c06\u5361\u724c\u54c1\u8d28\u63d0\u5347\u4e00\u9636'],
+  [83, '\u9006\u5929\u89c9\u9192\u7b26', '\u5c06\u5361\u724c\u89c9\u9192\u4e3a\u9006\u5929\u54c1\u8d28'],
+  [84, '\u6280\u80fd\u4e66\u00b7\u653b\u51fb', '\u4e3a\u5361\u724c\u5b66\u4e60\u653b\u51fb\u6280\u80fd'],
+  [85, '\u6280\u80fd\u4e66\u00b7\u9632\u5fa1', '\u4e3a\u5361\u724c\u5b66\u4e60\u9632\u5fa1\u6280\u80fd'],
+  [86, '\u6280\u80fd\u4e66\u00b7\u8f85\u52a9', '\u4e3a\u5361\u724c\u5b66\u4e60\u8f85\u52a9\u6280\u80fd'],
+  [87, '\u6280\u80fd\u9057\u5fd8\u5377\u8f74', '\u8ba9\u5361\u724c\u9057\u5fd8\u5df2\u5b66\u6280\u80fd'],
+  [88, '\u5361\u724c\u91cd\u7f6e\u77f3', '\u91cd\u7f6e\u5361\u724c\u661f\u7ea7\u548c\u5f3a\u5316\u7b49\u7ea7'],
+  [89, '\u7ecf\u9a8c\u8f6c\u79fb\u7b26', '\u5c06\u7b2c\u4e00\u5f20\u5361\u7684\u5f3a\u5316\u7ecf\u9a8c\u8f6c\u7ed9\u7b2c\u4e8c\u5f20'],
+  [90, '\u661f\u8fb0\u547d\u540d\u7b14', '\u91cd\u65b0\u547d\u540d\u4e00\u5f20\u5361\u724c'],
+  [91, '\u89c9\u9192\u77f3', '\u89e3\u9501\u5361\u724c\u89c9\u9192\u72b6\u6001'],
+  [92, '\u80cc\u5305\u6269\u5bb9\u7b26', '\u589e\u52a0 10 \u4e2a\u9053\u5177\u80cc\u5305\u683c'],
+].map(([item_id, item_name, desc]) => ({
+  item_id,
+  item_name,
+  item_img: 19,
+  desc,
+  function: 99,
+  item_type: 1,
+  show_type: '\u529f\u80fd\u9053\u5177',
+  quality: item_id === 83 ? 6 : 4,
+})));
+
+/** 试玩强化粉(1~5 级，含高品质卡后期强化所需 4/5 级粉) */
 export const STRENGTHEN_POWDER_STARTER = [
   { itemId: 10001, count: 200 },
   { itemId: 10002, count: 150 },
@@ -21,7 +46,7 @@ export const STRENGTHEN_POWDER_STARTER = [
   { itemId: 10005, count: 50 },
 ];
 
-/** 仅制作材料（补发按钮优先发这些） */
+/** 仅制作材料(补发按钮优先发这些) */
 export const CRAFT_MATERIAL_STARTER = craftRegistry.getStarterItems();
 
 /** 试玩用初始物品 */
@@ -38,6 +63,12 @@ export class ItemDatabase {
   constructor() {
     this.craftRegistry = craftRegistry;
     this.items = itemsJson.map((raw) => new Item(raw));
+    for (const raw of FUNCTIONAL_ITEM_DEFS) {
+      const index = this.items.findIndex((item) => item.id === raw.item_id);
+      const item = new Item(raw);
+      if (index >= 0) this.items[index] = item;
+      else this.items.push(item);
+    }
     for (const item of craftRegistry.itemMap.values()) {
       if (!this.items.find((i) => i.id === item.id)) this.items.push(item);
     }
@@ -159,12 +190,12 @@ export class InventoryStore {
     if (changed) this.save();
   }
 
-  /** 手动补发试玩材料（在现有数量上叠加一份完整试玩包） */
+  /** 手动补发试玩材料(在现有数量上叠加一份完整试玩包) */
   grantStarterMaterials() {
     return this.grantItems(CRAFT_MATERIAL_STARTER, '制作材料');
   }
 
-  /** 仅补发 1~5 级强化粉（叠加，不覆盖其它材料） */
+  /** 仅补发 1~5 级强化粉(叠加，不覆盖其它材料) */
   grantStrengthenPowders() {
     return this.grantItems(STRENGTHEN_POWDER_STARTER, '强化粉');
   }
@@ -188,7 +219,7 @@ export class InventoryStore {
     return { ok: failed.length === 0, failed, label };
   }
 
-  /** 发放前自动扩容（试玩免费，直到能放下或达上限） */
+  /** 发放前自动扩容(试玩免费，直到能放下或达上限) */
   autoExpandForGrant(entries) {
     const needTypes = new Set(entries.map((e) => e.itemId));
     for (const id of needTypes) {
@@ -328,6 +359,16 @@ export class InventoryStore {
     }
     this.save();
     return { ok: true, gemCost: info.gemCost, slotCount: info.nextSlots };
+  }
+
+  expandBy(amount = 10) {
+    const add = Math.max(0, Math.floor(Number(amount) || 0));
+    const target = Math.min(this.itemDb.getMaxSlots(), this.state.slotCount + add);
+    if (target <= this.state.slotCount) return { ok: false, error: '已达上限' };
+    this.state.slotCount = target;
+    while (this.state.slots.length < target) this.state.slots.push(null);
+    this.save();
+    return { ok: true, slotCount: target };
   }
 
   /** 整理：合并堆叠 + 按类型/ID 排序，空格子靠后 */

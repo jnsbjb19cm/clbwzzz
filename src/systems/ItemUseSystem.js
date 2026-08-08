@@ -3,8 +3,8 @@ import { formatCraftCardName } from '../core/constants.js';
 const FIXED_GIFTS = { 1:{gold:5000}, 2:{gem:10}, 3:{honor:5000}, 4:{stamina:6}, 5:{exp:200} };
 const RANDOM_ITEM_POOL = [1,2,3,4,5,10001,10002,30055];
 
-const CARD_PICKER_ITEMS = new Set([80,81,88,90]);
-const DIRECT_ITEMS = new Set([84,92]);
+const CARD_PICKER_ITEMS = new Set([80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91]);
+const DIRECT_ITEMS = new Set([92]);
 
 export class ItemUseSystem {
   constructor(cardDb, itemDb) { this.cardDb = cardDb; this.itemDb = itemDb; }
@@ -34,9 +34,13 @@ export class ItemUseSystem {
   }
 
   _useDirect(id, slotIndex, inventory, player) {
+    if (id === 92) {
+      const result = inventory.expandBy(10);
+      if (!result.ok) return result;
+      inventory.consumeAt(slotIndex, 1);
+      return { ok: true, message: '背包永久增加 10 格！' };
+    }
     inventory.consumeAt(slotIndex, 1);
-    if (id === 84) { player.extraTalentPoints = (player.extraTalentPoints || 0) + 1; return { ok: true, message: '天赋点+1！' }; }
-    if (id === 92) { player.maxCards = (player.maxCards || 50) + 10; return { ok: true, message: '背包永久+10格！' }; }
     return { ok: true, message: '道具已使用' };
   }
 

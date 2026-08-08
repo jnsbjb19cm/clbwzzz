@@ -1,10 +1,10 @@
 /**
- * 服务端权威 PVP 对战（3v3 / 2v2 / 1v1 可配）。
+ * 服务端权威 PVP 对战(3v3 / 2v2 / 1v1 可配)。
  *
  * - 无头运行客户端 BattleEngine，由服务端作为唯一权威推进战斗。
- * - 蓝队在左半场（col 0-4），红队在右半场（col 7-11）。
+ * - 蓝队在左半场(col 0-4)，红队在右半场(col 7-11)。
  * - 每名玩家独立拥有阳光、食物、MP、技能冷却和卡牌部署资源。
- * - 胜负：一方基地（heroHp / enemyHeroHp）被攻破即失败。
+ * - 胜负：一方基地(heroHp / enemyHeroHp)被攻破即失败。
  */
 globalThis.Audio = class {
   play() { return Promise.resolve(); }
@@ -215,23 +215,26 @@ export class PvpBattle {
     if (!card || card.isActiveSkill?.() || Number(card.type) === 4) {
       throw new Error('卡牌不存在或不能直接部署');
     }
+    const movable = Number(card.moveSpeed) > 0;
 
     const resource = this.resourcesOf(userId);
     const cost = this.deployCost(card);
     if (resource.sun < cost.sun || resource.food < cost.food) {
       const name = cost.food > 0 ? '食物' : '阳光';
       const amount = cost.food > 0 ? cost.food : cost.sun;
-      throw new Error(`${name}不足（需要 ${amount}）`);
+      throw new Error(`${name}不足(需要 ${amount})`);
     }
 
-    if (this.engine.getUnitsAt(lane, col).some((unit) => unit.alive)) {
-      throw new Error('该位置已有单位');
+    const side = TEAM_TO_SIDE[team];
+    const ownFixed = this.engine.getUnitsAt(lane, col).some((unit) =>
+      unit.alive && unit.team === side && !unit.isMovable?.());
+    if (!movable && ownFixed) {
+      throw new Error('该格已有己方不可移动单位');
     }
 
     resource.sun -= cost.sun;
     resource.food -= cost.food;
 
-    const side = TEAM_TO_SIDE[team];
     const instance = normalizeInstance(payload);
     const unit = new BattleUnit({ card, lane, col, team: side, instance });
     unit.uid = ++this.uidSeq;
@@ -239,7 +242,7 @@ export class PvpBattle {
     this.engine.initUnitSpawnFade(unit);
     this.engine.units.push(unit);
     this.engine.pushDeployEffect?.(lane, col, unit.craftQuality);
-    this.engine.pushLog(`【${card.name}】部署 → 第${lane + 1}路 ${col}列（${team}）`);
+    this.engine.pushLog(`【${card.name}】部署 → 第${lane + 1}路 ${col}列(${team})`);
 
     return {
       unit: this.publicUnit(unit),
@@ -260,15 +263,15 @@ export class PvpBattle {
     if (!card || !isActiveSkillCard(card) || !effect) throw new Error('技能无效');
     const target = normalizeTarget(effect, payload.target);
     const mpCost = getSkillMpCost(card);
-    if (state.mp < mpCost) throw new Error(`MP不足（需要 ${mpCost}）`);
+    if (state.mp < mpCost) throw new Error(`MP不足(需要 ${mpCost})`);
     const cooldown = Number(state.cooldowns[skillId]) || 0;
-    if (cooldown > 0) throw new Error(`技能冷却中（${Math.ceil(cooldown)}秒）`);
+    if (cooldown > 0) throw new Error(`技能冷却中(${Math.ceil(cooldown)}秒)`);
 
     state.mp -= mpCost;
     state.cooldowns[skillId] = getSkillCooldownSec(card);
     const applyAt = this.engine.time + getSkillAnimationDuration(skillId, 0.9) * 0.42;
     state.pending.push({ skillId, card, effect, target, team, applyAt });
-    this.engine.pushLog(`技能【${card.name}】已释放（${team}）`);
+    this.engine.pushLog(`技能【${card.name}】已释放(${team})`);
 
     return {
       userId: Number(userId),

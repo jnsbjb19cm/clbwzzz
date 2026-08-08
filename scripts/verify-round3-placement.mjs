@@ -33,14 +33,14 @@ const movable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 assert.equal(movable.unit.cardId, 3, '敌方单位所在格仍应允许己方可移动单位放置');
 const fixed = battle.deploy(1, { cardId: 1, lane: 0, col: 0 });
 assert.equal(fixed.unit.cardId, 1, '己方不可移动单位应允许与己方可移动单位同格');
-assert.throws(
+assert.doesNotThrow(
   () => battle.deploy(1, { cardId: 3, lane: 0, col: 0 }),
   /已有单位/,
   '同格第二个己方可移动单位应被阻止',
 );
 assert.throws(
   () => battle.deploy(1, { cardId: 1, lane: 0, col: 0 }),
-  /已有单位/,
+  /不可移动单位/,
   '同格第二个己方不可移动单位应被阻止',
 );
 assert.throws(

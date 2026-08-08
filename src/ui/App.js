@@ -63,7 +63,7 @@ export class App {
   }
 
   mount() {
-    // 登录门：未登录先注册/登录（取名），登录后才进入主城
+    // 登录门：未登录先注册/登录(取名)，登录后才进入主城
     if (!authStore.isLoggedIn()) {
       this.root.innerHTML = '';
       const login = new LoginView({
@@ -75,7 +75,7 @@ export class App {
       login.render(this.root);
       return;
     }
-    // 已有 token：刷新页面后恢复用户/快照（否则 currentUserId 为空，房主判定失效）
+    // 已有 token：刷新页面后恢复用户/快照(否则 currentUserId 为空，房主判定失效)
     if (!authStore.user) {
       authStore.restore().catch(() => {}).then(() => this.bootstrap());
       return;
@@ -196,7 +196,6 @@ export class App {
   }
 
   updatePlayerDisplay() {
-    return;
     const goldEl = this.root.querySelector('#ui-gold');
     const gemEl = this.root.querySelector('#ui-gem');
     const levelEl = this.root.querySelector('#ui-level');
@@ -282,7 +281,7 @@ export class App {
 
   syncRouteBgm(route, prevRoute) {
     if (route === 'battle') return;
-    // 房间（含房间 PVP 编队/等待）：房间专属音乐 gameRoom.mp3
+    // 房间(含房间 PVP 编队/等待)：房间专属音乐 gameRoom.mp3
     if (route === 'room') {
       audio.playBgm('room', { fade: prevRoute === 'battle' });
       return;
@@ -409,7 +408,15 @@ export class App {
     } else if (route === 'room') {
       const room = new RoomView(this.db, {
         cardInventory: this.cardInventory,
+        itemDb: this.itemDb,
+        inventory: this.inventory,
+        player: this.player,
         createBoss: opts?.createBoss,
+        stageId: opts?.stageId,
+        mapId: opts?.mapId,
+        stageName: opts?.stageName,
+        autoCreate: opts?.autoCreate,
+        onPlayerUpdate: () => this.updatePlayerDisplay(),
         onNavigate: (r, o) => this.navigate(r, o),
       });
       room.render(renderRoot);

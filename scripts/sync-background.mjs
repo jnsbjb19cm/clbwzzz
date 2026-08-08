@@ -1,4 +1,4 @@
-/** 同步 resources/background → assets/battle/background（Vite publicDir） */
+/** 同步 resources/background → assets/battle/background(Vite publicDir) */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

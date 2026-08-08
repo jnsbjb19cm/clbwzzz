@@ -127,7 +127,7 @@ export class BagView {
         const res = this.inventory.grantStarterMaterials();
         this.refresh(root);
         if (res.ok) {
-          this.toast(root, '已补发制作材料各 1000（羊皮纸/宝石/保护符/DNA）');
+          this.toast(root, '已补发制作材料各 1000(羊皮纸/宝石/保护符/DNA)');
         } else {
           const names = res.failed.map((f) => f.name).join('、');
           this.toast(root, `背包仍满，未能放入：${names}。请先整理或扩容`);
@@ -137,7 +137,7 @@ export class BagView {
         const res = this.inventory.grantStrengthenPowders();
         this.refresh(root);
         if (res.ok) {
-          this.toast(root, '已补发强化粉（一级~五级）');
+          this.toast(root, '已补发强化粉(一级~五级)');
         } else {
           this.toast(root, '背包已满，强化粉未能全部放入，请先整理或扩容');
         }
@@ -248,7 +248,7 @@ export class BagView {
     audio.playSfx('click');
     this.player.gem = (this.player.gem ?? 0) + 1000;
     this.onPlayerUpdate?.();
-    this.toast(root, '已增加 1000 红钻（测试）');
+    this.toast(root, '已增加 1000 红钻(测试)');
   }
 
   handleExpand(root) {
@@ -311,7 +311,7 @@ export class BagView {
         if (type != null && card.type !== type) return false;
         if (quality != null && card.quality !== quality) return false;
         if (kwRaw) {
-          const label = formatCraftCardName(slot.craftQuality, card.name);
+          const label = formatCraftCardName(slot.craftQuality, card.name, slot.customName);
           return (
             card.name.includes(kwRaw) ||
             label.includes(kwRaw) ||
@@ -343,7 +343,7 @@ export class BagView {
     if (expandBtn) {
       const expandInfo = store.getExpandInfo();
       if (expandInfo) {
-        expandBtn.textContent = `扩容至 ${expandInfo.nextSlots} 格（💎${expandInfo.gemCost}）`;
+        expandBtn.textContent = `扩容至 ${expandInfo.nextSlots} 格(💎${expandInfo.gemCost})`;
         expandBtn.disabled = false;
       } else {
         expandBtn.textContent = '已达容量上限';
@@ -416,7 +416,7 @@ export class BagView {
         }
         const card = this.cardDb.getById(slot.cardId);
         const cq = resolveCraftQuality(slot.craftQuality);
-        const label = formatCraftCardName(slot.craftQuality, card.name);
+        const label = formatCraftCardName(slot.craftQuality, card.name, slot.customName);
         return `
           <button type="button" class="bag-slot card-bag-slot${this.selectedIndex === index ? ' selected' : ''}"
             data-index="${index}" style="--quality:${cq.color}" title="${label}">
@@ -439,7 +439,7 @@ export class BagView {
 
   itemIcon(item) {
     if (!item) return '📦';
-    if (item.showType.includes('碎片')) return '🧩';
+    if (item.showType.includes('')) return '🧩';
     if (item.showType.includes('礼盒') || item.showType.includes('礼包')) return '🎁';
     if (item.type === 3) return '✦';
     return '📦';
@@ -513,7 +513,7 @@ export class BagView {
 
     const q = card.qualityInfo;
     const cq = resolveCraftQuality(slot.craftQuality);
-    const displayName = formatCraftCardName(slot.craftQuality, card.name);
+    const displayName = formatCraftCardName(slot.craftQuality, card.name, slot.customName);
     const statMult = getInstanceStatMultiplier(slot.craftQuality, slot.strengthLv);
     const atk = roundBattleAmount(card.atk * statMult);
     const hp = Math.round(card.hp * statMult);
@@ -526,7 +526,7 @@ export class BagView {
         <img src="/sprites/cards/${card.spriteRes}.png" alt="" />
       </div>
       <h2 style="color:${cq.color}">${displayName}</h2>
-      <p class="bag-detail-meta">#${card.id} · ${card.typeLabel} · 卡牌品质 ${q.name} · ${cq.baseLabel}底座（${cq.name}） · 属性 x${statMult.toFixed(2)}${noCraft}${slot.star > 0 ? ` · ${slot.star}星` : ''}${(slot.strengthLv ?? 0) > 0 ? ` · 强化+${slot.strengthLv}` : ''}</p>
+      <p class="bag-detail-meta">#${card.id} · ${card.typeLabel} · 卡牌品质 ${q.name} · ${cq.baseLabel}底座(${cq.name}) · 属性 x${statMult.toFixed(2)}${noCraft}${slot.star > 0 ? ` · ${slot.star}星` : ''}${(slot.strengthLv ?? 0) > 0 ? ` · 强化+${slot.strengthLv}` : ''}</p>
       <dl class="bag-card-stats">
         <div><dt>攻击</dt><dd>${atk}</dd></div>
         <div><dt>生命</dt><dd>${hp}</dd></div>
@@ -568,14 +568,14 @@ export class BagView {
 
   _showCardPicker(itemId, slotIndex, item, root) {
     const slots = this.cardInventory.getSlots().filter(s => s && s.cardId);
-    const cardQualityNames = {1:'普通',2:'优秀',3:'精良',4:'史诗',5:'传说',6:'逆天'};
+    const cardQualityNames = {1:'劣质',2:'普通',3:'优秀',4:'精良',5:'完美',6:'逆天'};
     const craftQualityNames = {1:'劣质',2:'普通',3:'优秀',4:'精良',5:'完美'};
     const cardQColors = {1:'#aaa',2:'#6BFF00',3:'#00BFFF',4:'#C040FF',5:'#FF8C00',6:'#FF0040'};
     const craftQColors = {1:'#888',2:'#aaa',3:'#6BFF00',4:'#00BFFF',5:'#C040FF'};
     const tierColor = {1:'#959565',2:'#238A1A',3:'#106198',4:'#7B368E',5:'#BE6C3C',6:'#CC0033'};
     const maxStars = {1:5,2:7,3:9,4:11,5:13,6:15};
     const isStarItem = itemId === 81;
-    const descMap = {80:'随机改变品质（劣质/普通/优秀/精良/完美各有概率）',81:'随机升1-2星或降1星（满星不可选）',88:'重置为0星并返还强化粉',90:'为卡牌重新命名'};
+    const descMap = {80:'随机改变品质(劣质/普通/优秀/精良/完美各有概率)',81:'随机升1-2星或降1星(满星不可选)',88:'重置为0星并返还强化粉',90:'为卡牌重新命名'};
 
     const cardGrid = slots.map((s,i)=>{
       const card = this.cardDb.getById(s.cardId);
@@ -589,7 +589,7 @@ export class BagView {
       return`<button type="button" class="picker-card-slot${maxed?' locked':''}" data-idx="${i}" title="${tip}"
         style="position:relative;width:72px;height:78px;background:${color}33;border:2px solid ${color};border-radius:6px;cursor:${maxed?'not-allowed':'pointer'};opacity:${maxed?'0.4':'1'};overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;transition:transform 0.15s,box-shadow 0.15s;">
         ${card.spriteRes?`<img src="/sprites/cards/${card.spriteRes}.png" style="width:44px;height:44px;object-fit:contain;">`:''}
-        <span style="color:${color};font-size:9px;font-weight:700;line-height:1.1;text-align:center;max-width:100%;">${craftQualityNames[q]||q}的${card.name||'卡'}</span>
+        <span style="color:${color};font-size:9px;font-weight:700;line-height:1.1;text-align:center;max-width:100%;">${craftQualityNames[q]||q}的${(s.customName||card.name||'卡')}</span>
         <span style="color:#ffd700;font-size:8px;">${ss||'0★'}</span>
         ${maxed?'<span style="position:absolute;top:2px;right:2px;color:#f44;font-size:9px;">满</span>':''}
       </button>`;
@@ -612,14 +612,31 @@ export class BagView {
         <button id="picker-cancel" style="padding:6px 18px;background:#555;border:none;color:#fff;border-radius:4px;cursor:pointer;">取消</button>
         <button id="picker-confirm" style="padding:6px 18px;background:#c8960c;border:none;color:#000;font-weight:700;border-radius:4px;cursor:pointer;">确认使用</button></div></div>`;
     document.body.appendChild(overlay);
+    if(itemId===90){
+      // 命名框放在独立区域（picker-msg 上方），点击卡牌刷新详情时不会被 innerHTML 覆盖
+      const nameBox=document.createElement('div');
+      nameBox.id='picker-name-box';
+      nameBox.style.cssText='padding:8px 16px;border-top:1px solid #333;';
+      nameBox.innerHTML=`<label style='display:block'>新名称<input id='picker-name-input' maxlength='18' style='display:block;width:100%;margin-top:6px;padding:4px 8px;box-sizing:border-box;'></label>`;
+      overlay.querySelector('#picker-msg').insertAdjacentElement('beforebegin',nameBox);
+    }
 
     const panel=overlay.querySelector('.picker-panel');let d=!1,ox=0,oy=0;
     panel.addEventListener('mousedown',e=>{if(!['BUTTON','INPUT','LABEL'].includes(e.target.tagName)){d=!0;ox=e.clientX-panel.offsetLeft;oy=e.clientY-panel.offsetTop;}});
     document.addEventListener('mousemove',e=>{if(d){panel.style.left=(e.clientX-ox)+'px';panel.style.top=(e.clientY-oy)+'px';}});
     document.addEventListener('mouseup',()=>{d=!1;});
-    let selectedIdx = 0;
+    let selectedIdx = -1;
+    let transferSourceIdx = -1;
     overlay.querySelectorAll('.picker-card-slot:not(.locked)').forEach((btn,i) => {
-      btn.addEventListener('click', () => { selectedIdx = Number(btn.dataset.idx);
+      btn.addEventListener('click', () => {
+        const clickedIdx = Number(btn.dataset.idx);
+        if(itemId===89&&transferSourceIdx<0){
+          transferSourceIdx=clickedIdx;
+          selectedIdx=-1;
+          overlay.querySelector('#picker-msg').textContent='已选择经验来源，请再选择接收经验的卡牌';
+        }else{
+          selectedIdx=clickedIdx;
+        }
         overlay.querySelectorAll('.picker-card-slot').forEach(b => b.style.boxShadow = '');
         btn.style.boxShadow = '0 0 12px ' + (cardQColors[slots[Number(btn.dataset.idx)].craftQuality||1] || '#ffd700');
         // 更新右侧卡牌详情
@@ -649,7 +666,8 @@ export class BagView {
       const slot=slots[selectedIdx];if(!slot)return;
       const card=this.cardDb.getById(slot.cardId);
       const extra = itemId === 90 ? { name: (overlay.querySelector('#picker-name-input') || {}).value || card.name } : null;
-      const msg=this._applyCardEffect(itemId,slotIndex,slot,card,extra);
+      const functionalExtra=itemId===89?{sourceSlot:slots[transferSourceIdx]}:extra;
+      const msg=this._applyCardEffect(itemId,slotIndex,slot,card,functionalExtra);
       close();this.onPlayerUpdate?.();
       if(!this.inventory.getSlots()[this.selectedIndex])this.selectedIndex=-1;
       this.refresh(root);this.toast(root,msg);
@@ -659,12 +677,30 @@ export class BagView {
     const maxStars={1:5,2:7,3:9,4:11,5:13,6:15},cqN={1:'劣质',2:'普通',3:'优秀',4:'精良',5:'完美'};let m='';
     const tq=card.quality||1;
     switch(itemId){
+      case 82:{slot.craftQuality=Math.min(5,(slot.craftQuality||1)+1);m='品质已提升一阶';break;}
+      case 83:{slot.craftQuality=5;slot.awakened=true;m='卡牌已觉醒为逆天品质';break;}
+      case 84:{slot.learnedSkill='attack';m='已学习攻击技能';break;}
+      case 85:{slot.learnedSkill='defense';m='已学习防御技能';break;}
+      case 86:{slot.learnedSkill='support';m='已学习辅助技能';break;}
+      case 87:{delete slot.learnedSkill;m='已遗忘卡牌技能';break;}
+      case 89:{const source=extra?.sourceSlot;if(!source||source===slot)return '请选择两张不同的卡牌';const moved=source.strengthLv||0;slot.strengthLv=Math.min(maxStars[tq]||5,(slot.strengthLv||0)+moved);slot.star=slot.strengthLv;source.strengthLv=0;source.star=0;m='已转移 '+moved+' 点强化经验';break;}
+      case 90:{
+        // 命名笔：空名/纯空格不消耗物品
+        const rawName=String(extra?.name??'').trim();
+        if(!rawName) return '请输入新名称';
+        slot.customName=rawName.slice(0,18);
+        m='卡牌已更名为「'+slot.customName+'」';break;
+      }
+      case 91:{slot.awakened=true;m='卡牌羁绊已觉醒';break;}
       case 80:{const r=Math.random();slot.craftQuality=r<0.08?5:r<0.23?4:r<0.43?3:r<0.68?2:1;m='「'+card.name+'」词条洗练为'+(cqN[slot.craftQuality]||slot.craftQuality);break;}
       case 81:{const d=Math.random()<0.35?2:Math.random()<0.70?1:-1,cur=slot.strengthLv||0,ms=maxStars[tq]||5,ns=Math.max(0,Math.min(ms,cur+d));slot.strengthLv=ns;m='「'+card.name+'」'+(d>0?'升'+d+'星':'降1星')+'，当前'+ns+'星';break;}
       case 88:{const ref=Math.floor((slot.strengthLv||0)*0.6);slot.strengthLv=0;if(ref>0)this.inventory.addItem(10001+Math.min(4,Math.floor(tq/2)),ref);m='「'+card.name+'」重置为0星，返还'+ref+'强化粉';break;}
-      case 90:{card.name=extra?.name||card.name;m='卡牌已更名为「'+card.name+'」';break;}
     }
-    this.inventory.consumeAt(slotIndex,1);
+    // 消耗物品；失败则回滚本次效果（物品未扣、效果不生效）
+    if(!this.inventory.consumeAt(slotIndex,1)){
+      if(itemId===90){delete slot.customName;}
+      return '使用失败：物品不可用';
+    }
     this.cardInventory.save();
     return m||'已使用';
   }

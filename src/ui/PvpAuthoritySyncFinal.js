@@ -3,6 +3,9 @@ import { BattleView } from './BattleView.js';
 import { BattleUnit } from '../battle/BattleUnit.js';
 import { Projectile } from '../battle/Projectile.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
+import {
+  guardBattleRuntime,
+} from '../battle/BattleRuntimeDiagnostics.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritySyncFinal');
 const COLS = 12;
@@ -149,8 +152,12 @@ function buildOrUpdateProjectile(view, existing, data, immediate) {
   projectile.targetBase = localBase(view, data.targetBase);
   projectile.attackerCol = attackerCol;
   projectile.attackerLane = finite(data.attackerLane, data.lane);
-  projectile.progress = finite(data.progress);
-  projectile.flightT = finite(data.flightT);
+  if (immediate || !existing) {
+    projectile.progress = finite(data.progress);
+    projectile.flightT = finite(data.flightT);
+  }
+  projectile.__authorityTargetProgress = finite(data.progress);
+  projectile.__authorityTargetFlightT = finite(data.flightT);
   projectile.arcOffset = finite(data.arcOffset);
   projectile.launched = data.launched !== false;
   projectile.done = false;
@@ -258,32 +265,59 @@ function advanceAuthorityVisuals(view, dt) {
     if (Number.isFinite(projectile.__authorityTargetY)) {
       projectile.y += (projectile.__authorityTargetY - projectile.y) * amount;
     }
+    projectile.flightT = Math.max(0, finite(projectile.flightT) + dt);
+  }
+}
+
+function advanceAuthorityCooldowns(view, elapsedSeconds) {
+  const elapsed = Math.max(0, finite(elapsedSeconds));
+  view.engine.cooldowns = (view.engine.cooldowns ?? []).map((cooldown) =>
+    Math.max(0, finite(cooldown) - elapsed));
+  for (const key of Object.keys(view.engine.skills?.cooldowns ?? {})) {
+    view.engine.skills.cooldowns[key] = Math.max(
+      0,
+      finite(view.engine.skills.cooldowns[key]) - elapsed,
+    );
   }
 }
 
 function startAuthorityLoop(view) {
   view.stopLoop();
   view.lastTs = performance.now();
+  view.__pvpWallClockMs = Date.now();
 
   const tick = (timestamp) => {
     if (!view.__pvpAuthorityActive || !view.engine || !view.renderer) {
       view.raf = null;
       return;
     }
-    const dt = Math.min(0.05, Math.max(0, (timestamp - view.lastTs) / 1000));
+    const wallClockMs = Date.now();
+    const elapsed = Math.max(0, (wallClockMs - finite(view.__pvpWallClockMs, wallClockMs)) / 1000);
+    view.__pvpWallClockMs = wallClockMs;
+    const dt = Math.min(0.05, elapsed);
     view.lastTs = timestamp;
-    view.engine.time += dt;
-    advanceAuthorityVisuals(view, dt);
-    view.engine.cooldowns = (view.engine.cooldowns ?? []).map((cooldown) => Math.max(0, cooldown - dt));
-    view.renderer.draw(view.engine);
+    const runtimeContext = {
+      battleTime: view.engine?.time,
+      tick: view.engine?.battleTick,
+      elapsed,
+    };
+    guardBattleRuntime('pvp.visual-advance', runtimeContext, () => {
+      view.engine.time += dt;
+      advanceAuthorityVisuals(view, dt);
+      advanceAuthorityCooldowns(view, elapsed);
+      view.engine.updateFx?.(elapsed);
+    });
+    guardBattleRuntime('pvp.render', runtimeContext, () => {
+      view.renderer.draw(view.engine);
+    });
 
-    if (view.viewRoot) {
+    if (view.viewRoot) guardBattleRuntime('pvp.ui-sync', runtimeContext, () => {
       view.renderHand(view.viewRoot);
       view.syncCooldownOverlay(view.viewRoot);
       view.renderCardInfo(view.viewRoot);
       view.syncHud(view.viewRoot);
       view.syncPlaceGridOverlay(view.viewRoot);
-    }
+    });
 
     if (view.engine.status === 'playing') {
       view.raf = requestAnimationFrame(tick);
@@ -298,6 +332,24 @@ function startAuthorityLoop(view) {
 function installVisibilityRecovery(view) {
   if (view.__pvpVisibilityHandler) document.removeEventListener('visibilitychange', view.__pvpVisibilityHandler);
   view.__pvpVisibilityHandler = () => {
+    const now = Date.now();
+    if (document.hidden) {
+      view.__pvpHiddenAt = now;
+      return;
+    }
+    if (Number.isFinite(view.__pvpHiddenAt)) {
+      const elapsed = (now - view.__pvpHiddenAt) / 1000;
+      guardBattleRuntime('pvp.visibility-recovery', {
+        battleTime: view.engine?.time,
+        tick: view.engine?.battleTick,
+        elapsed,
+      }, () => {
+        advanceAuthorityCooldowns(view, elapsed);
+        view.engine?.updateFx?.(elapsed);
+      });
+    }
+    view.__pvpHiddenAt = null;
+    view.__pvpWallClockMs = now;
     view.lastTs = performance.now();
     if (view.__pvpLatestSnapshot) applySnapshot(view, view.__pvpLatestSnapshot, { force: true });
     if (!document.hidden) {
@@ -340,10 +392,16 @@ function installAuthorityForView(view) {
 
   if (view.pvpSocket?.on) {
     view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => {
-      applySnapshot(view, snapshot);
+      guardBattleRuntime('pvp.snapshot', {
+        tick: snapshot?.battleTick,
+        battleTime: snapshot?.t,
+      }, () => applySnapshot(view, snapshot));
     });
     view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
-      applySnapshot(view, snapshot, { force: true });
+      guardBattleRuntime('pvp.finished-snapshot', {
+        tick: snapshot?.battleTick,
+        battleTime: snapshot?.t,
+      }, () => applySnapshot(view, snapshot, { force: true }));
     });
   }
 

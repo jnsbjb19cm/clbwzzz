@@ -34,39 +34,39 @@ const SHOP_ITEMS = [
   { cat:'材料', name:'保护符×8',     desc:'制作失败不耗材料',     price:5000,  icon:'🛡️', effect:{type:'inventory',realId:31055,count:8} },
   { cat:'材料', name:'魔法粉尘×15',  desc:'特殊道具制作材料',     price:4500,  icon:'✨', effect:{type:'inventory',realId:17,count:15} },
 
-  { cat:'功能', name:'洗练石·品质',  desc:'右键选卡→随机品质',    price:25000, icon:'🔮', effect:{type:'inventory',realId:80,count:1} },
-  { cat:'功能', name:'洗练石·属性',  desc:'右键选卡→随机属性',    price:18000, icon:'🎲', effect:{type:'inventory',realId:81,count:1} },
-  { cat:'功能', name:'品质升阶石',   desc:'右键选卡→品质+1',      price:50000, icon:'⬆️', effect:{type:'inventory',realId:82,count:1} },
-  { cat:'功能', name:'逆天觉醒符',   desc:'右键选卡→传说→逆天',   price:150000,icon:'🔥', effect:{type:'inventory',realId:83,count:1} },
-  { cat:'功能', name:'技能书·攻击',  desc:'右键选卡→习得攻击技',   price:12000, icon:'⚔️', effect:{type:'inventory',realId:84,count:1} },
-  { cat:'功能', name:'技能书·防御',  desc:'右键选卡→习得防御技',   price:12000, icon:'🛡️', effect:{type:'inventory',realId:85,count:1} },
-  { cat:'功能', name:'技能书·辅助',  desc:'右键选卡→习得辅助技',   price:12000, icon:'💊', effect:{type:'inventory',realId:86,count:1} },
-  { cat:'功能', name:'技能遗忘卷轴',  desc:'右键选卡→移除技能',     price:8000,  icon:'📜', effect:{type:'inventory',realId:87,count:1} },
-  { cat:'功能', name:'卡牌重置石',   desc:'右键选卡→重置Lv.1',    price:30000, icon:'🔄', effect:{type:'inventory',realId:88,count:1} },
-  { cat:'功能', name:'经验转移符',   desc:'右键选卡→转移经验',     price:15000, icon:'↗️', effect:{type:'inventory',realId:89,count:1} },
-  { cat:'功能', name:'星辰命名笔',   desc:'右键选卡→自由命名',     price:5000,  icon:'✏️', effect:{type:'inventory',realId:90,count:1} },
-  { cat:'功能', name:'羁绊觉醒石',   desc:'右键选卡→解锁羁绊',     price:35000, icon:'💫', effect:{type:'inventory',realId:91,count:1} },
-  { cat:'功能', name:'背包扩容符',   desc:'右键使用→+10背包格',   price:20000, icon:'📦', effect:{type:'inventory',realId:92,count:1} },
+  { cat:'功能', name:'洗练石(品质)',  desc:'使用后,选择一张需要洗练的卡牌,将其品质重新洗练',    price:25000, icon:'🔮', effect:{type:'inventory',realId:80,count:1} },
+  { cat:'功能', name:'洗练石(属性)',  desc:'使用后,选择一张需要洗练的卡牌,为其随机分配星级',    price:18000, icon:'🎲', effect:{type:'inventory',realId:81,count:1} },
+  { cat:'功能', name:'品质升阶石',   desc:'使用后,选择一张卡牌,将其品质提升一级',      price:50000, icon:'⬆️', effect:{type:'inventory',realId:82,count:1} },
+  { cat:'功能', name:'逆天觉醒符',   desc:'使用后,选择一张卡牌,将其变为传说品质',   price:150000,icon:'🔥', effect:{type:'inventory',realId:83,count:1} },
+  { cat:'功能', name:'技能书(攻击)',  desc:'使用后,选择一张卡牌,习得攻击技能',   price:12000, icon:'⚔️', effect:{type:'inventory',realId:84,count:1} },
+  { cat:'功能', name:'技能书(防御)',  desc:'使用后,选择一张卡牌,习得防御技能',   price:12000, icon:'🛡️', effect:{type:'inventory',realId:85,count:1} },
+  { cat:'功能', name:'技能书(辅助)',  desc:'使用后,选择一张卡牌,习得辅助技能',   price:12000, icon:'💊', effect:{type:'inventory',realId:86,count:1} },
+  { cat:'功能', name:'技能遗忘卷轴',  desc:'使用后,将天赋树的技能遗忘，并重新分配天赋点',     price:8000,  icon:'📜', effect:{type:'inventory',realId:87,count:1} },
+  { cat:'功能', name:'卡牌重置石',   desc:'使用后,选择一张卡牌,将其星级重置,且返还每级强化的强化粉',    price:30000, icon:'🔄', effect:{type:'inventory',realId:88,count:1} },
+  { cat:'功能', name:'经验转移符',   desc:'使用后,选择两张张卡牌,将第一张卡牌的经验转移至第二张卡牌',     price:15000, icon:'↗️', effect:{type:'inventory',realId:89,count:1} },
+  { cat:'功能', name:'星辰命名笔',   desc:'使用后,选择一张卡牌,重新命名该卡牌',     price:5000,  icon:'✏️', effect:{type:'inventory',realId:90,count:1} },
+  { cat:'功能', name:'羁绊觉醒石',   desc:'使用后,选择一张卡牌,解锁羁绊(PVP无效）',     price:35000, icon:'💫', effect:{type:'inventory',realId:91,count:1} },
+  { cat:'功能', name:'背包扩容符',   desc:'使用后,增加10个背包格',   price:20000, icon:'📦', effect:{type:'inventory',realId:92,count:1} },
 
-  { cat:'战斗', name:'攻击卷轴',    desc:'下次战斗攻击+25%',     price:6000,  icon:'⚡', effect:{type:'buff',key:'atk',val:25} },
-  { cat:'战斗', name:'防御卷轴',    desc:'下次战斗防御+25%',     price:6000,  icon:'🛡️', effect:{type:'buff',key:'def',val:25} },
-  { cat:'战斗', name:'速度卷轴',    desc:'下次战斗攻速+20%',     price:6000,  icon:'💨', effect:{type:'buff',key:'spd',val:20} },
-  { cat:'战斗', name:'暴击药水',    desc:'暴击率+15%',           price:7000,  icon:'💥', effect:{type:'buff',key:'crit',val:15} },
-  { cat:'战斗', name:'生命护盾',    desc:'开场20%最大生命护盾',  price:8000,  icon:'💚', effect:{type:'buff',key:'shield',val:20} },
-  { cat:'战斗', name:'复活十字章',  desc:'战斗失败可复活一次',   price:12000, icon:'✝️', effect:{type:'buff',key:'revive',val:1} },
-  { cat:'战斗', name:'能量药剂',    desc:'初始能量+50%',         price:9000,  icon:'🔋', effect:{type:'buff',key:'energy',val:50} },
+  { cat:'战斗', name:'攻击卷轴',    desc:'下次战斗攻击+25%(PVP无效)',     price:6000,  icon:'⚡', effect:{type:'buff',key:'atk',val:25} },
+  { cat:'战斗', name:'防御卷轴',    desc:'下次战斗防御+25%(PVP无效)',     price:6000,  icon:'🛡️', effect:{type:'buff',key:'def',val:25} },
+  { cat:'战斗', name:'速度卷轴',    desc:'下次战斗攻速+20%(PVP无效)',     price:6000,  icon:'💨', effect:{type:'buff',key:'spd',val:20} },
+  { cat:'战斗', name:'暴击药水',    desc:'暴击率+15%(PVP无效)',           price:7000,  icon:'💥', effect:{type:'buff',key:'crit',val:15} },
+  { cat:'战斗', name:'生命护盾',    desc:'开场20%最大生命护盾( PVP无效)',  price:8000,  icon:'💚', effect:{type:'buff',key:'shield',val:20} },
+  { cat:'战斗', name:'复活十字章',  desc:'战斗失败可复活一次( PVP无效)',   price:12000, icon:'✝️', effect:{type:'buff',key:'revive',val:1} },
+  { cat:'战斗', name:'能量药剂',    desc:'初始能量+50%(PVP无效)',         price:9000,  icon:'🔋', effect:{type:'buff',key:'energy',val:50} },
 
   { cat:'经济', name:'双倍金币卡',  desc:'下场战斗金币翻倍',      price:7000,  icon:'💳', effect:{type:'buff',key:'gold2x',val:1} },
   { cat:'经济', name:'经验加成卡',  desc:'下场战斗经验+60%',      price:6500,  icon:'💳', effect:{type:'buff',key:'expUp',val:60} },
   { cat:'经济', name:'三倍金币卡',  desc:'下场战斗金币三倍',      price:18000, icon:'💳', effect:{type:'buff',key:'gold3x',val:1} },
   { cat:'经济', name:'掉落加成符',  desc:'下场战斗掉落率翻倍',    price:8000,  icon:'🍀', effect:{type:'buff',key:'drop2x',val:1} },
 
-  { cat:'特殊', name:'藏宝图',      desc:'使用获得随机宝藏',     price:15000, icon:'🗺️', effect:{type:'inventory',realId:16,count:1} },
+  { cat:'特殊', name:'藏宝图',      desc:'使用后,获得随机的珍贵物品*1',     price:15000, icon:'🗺️', effect:{type:'inventory',realId:16,count:1} },
   { cat:'特殊', name:'道具礼盒',    desc:'打开获得随机道具',     price:4000,  icon:'🎁', effect:{type:'inventory',realId:9,count:1} },
   { cat:'特殊', name:'装备礼盒',    desc:'打开获得随机装备',     price:7000,  icon:'🎁', effect:{type:'inventory',realId:10,count:1} },
   { cat:'特殊', name:'随机技能书',  desc:'随机技能书一本',       price:9000,  icon:'📖', effect:{type:'inventory',realId:5,count:1} },
-  { cat:'特殊', name:'幸运符',      desc:'提高制作品质概率',     price:12000, icon:'🍀', effect:{type:'inventory',realId:15,count:1} },
-  { cat:'特殊', name:'远古召唤卷',  desc:'必定召唤高品卡牌',     price:40000, icon:'📯', effect:{type:'inventory',realId:16,count:2} },
+  { cat:'特殊', name:'幸运符',      desc:'提高制作卡牌时的高品质概率',     price:12000, icon:'🍀', effect:{type:'inventory',realId:15,count:1} },
+  { cat:'特殊', name:'远古召唤卷',  desc:'来自神秘法师特殊的仪式，使用后,获得随机2-4级卡，品质随机',     price:40000, icon:'📯', effect:{type:'inventory',realId:16,count:2} },
 ];
 
 export class ShopView {
@@ -109,7 +109,7 @@ export class ShopView {
 
   renderItem(body,root){
     const cats=[...new Set(SHOP_ITEMS.map(i=>i.cat))];
-    let h=`<p class="shop-section-title">📦道具商店（${SHOP_ITEMS.length}种）</p>`;
+    let h=`<p class="shop-section-title">📦道具商店(${SHOP_ITEMS.length}种)</p>`;
     const map={}; let idx=0;
     for(const cat of cats){const items=SHOP_ITEMS.filter(i=>i.cat===cat);for(const it of items){map[idx]=it;idx++;}}
     for(const cat of cats){
@@ -128,6 +128,21 @@ export class ShopView {
       if(!it)return;
       const price=Number(btn.dataset.price);
       if((this.player.gold||0)<price){this.toast(root,'金币不足');return;}
+      const inventoryEffect=it.effect;
+      if(inventoryEffect.type==='inventory'){
+        if(!this.inventory||!this.itemDb?.getById(inventoryEffect.realId)){
+          this.toast(root,'道具配置缺失，未扣除金币');
+          return;
+        }
+        if(!this.inventory.addItem(inventoryEffect.realId,inventoryEffect.count)){
+          this.toast(root,'背包已满，未扣除金币');
+          return;
+        }
+        this.player.gold-=price;
+        this.toast(root,'购买成功：'+it.name);
+        this.onPlayerUpdate?.();
+        return;
+      }
       this.player.gold-=price;
       const e=it.effect;
       switch(e.type){

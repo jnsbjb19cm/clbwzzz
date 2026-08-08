@@ -21,6 +21,7 @@ function normalizeSlot(slot) {
   const cq = slot.craftQuality;
   const star = Math.max(0, Number(slot.star ?? slot.strengthLv) || 0);
   return {
+    ...slot,
     cardId,
     star,
     strengthLv: star,
