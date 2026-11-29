@@ -76,24 +76,7 @@ async function reportCoopSettlement(view, result) {
   // 服务端已入账，这里拉回最新金币/经验/背包（PlayerSnapshotAuthority 会应用到界面）。
   void authStore.api.get('/player/snapshot').catch(() => {});
 
-  const app = globalThis.__clbwzAppInstance;
-  if (!app) return;
-  if (report?.status === 'error') {
-    app.showGlobalNotice?.('战斗结束', '<div>奖励结算失败，尚未发放</div>');
-    return;
-  }
-  if (!row) {
-    // 结算还没回来（超时）：不要显示 +0 的假奖励。
-    if (report?.status && report.status !== 'settled') {
-      app.showGlobalNotice?.(result?.won ? '冒险胜利' : '战斗结束', '<div>奖励结算中，稍后自动到账</div>');
-    }
-    return;
-  }
-  app.showGlobalNotice?.(
-    result?.won ? '冒险胜利' : '战斗结束',
-    `<div>金币 +${gold}；经验 +${exp}；功勋 +${honor}</div>`
-      + (row.firstClear ? '<div>首次通关奖励已发放</div>' : ''),
-  );
+
 }
 
 function decoratePveBattle(view, snapshot = null) {
@@ -178,7 +161,7 @@ function enterCoopAdventureBattle(roomView) {
   const activeDeck = endless ? { group: null, slots: endless.deck.map(uid => endless.roster.findIndex(card => card.uid === uid)) }
     : selectedBattleDeck20260912(roomView.cardInventory, roomView.db, roomDeckGroup20260912(roomView));
   // 2026-09-12：把"当前战团"标成房间这一套。之前这里只读不写，环境标记会留上一场的值，
-  // 于是打完/退出后"选中的战团"变成残留值（用户报告：野外冒险退出后战团变默认）。
+  // 于是打完/退出后"选中的战团"变成残留值（报告：野外冒险退出后战团变默认）。
   if (roomView.cardInventory) roomView.cardInventory.__activeDeckGroup20260907 = activeDeck.group;
   const deckSlots = normalizeDeck(activeDeck.slots);
   roomView.roomBattleView?.destroy?.();

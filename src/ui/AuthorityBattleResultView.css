@@ -19,6 +19,7 @@
 .authority-result-card::before, .authority-result-card::after,
 .authority-result-card #result-icon, .authority-result-card #result-retry,
 .authority-result-card #result-next { display: none; }
+#result-overlay .result-card.authority-result-card > #result-icon { display: none !important; }
 .authority-result-card .authority-scoreboard h2 { margin: 0 0 8px; color: #fff1b5; font-size: 20px; }
 .authority-team-tables { display: flex; gap: 8px; align-items: stretch; }
 .authority-team { flex: 1; min-width: 0; border: 1px solid #d0b67a88; border-radius: 6px; overflow: hidden; }
@@ -57,3 +58,18 @@
 @media (max-width: 600px) {
   .authority-team-tables { flex-direction: column; }
 }
+
+#result-overlay .battle-earned {
+  margin:12px 0; padding:clamp(14px,2.5vw,28px); text-align:left; color:#453019; text-shadow:none;
+  border-radius:8px; border:1px solid #b98b47; box-shadow:inset 0 0 0 3px #f9dfae,0 3px 10px #100e1660;
+  background:radial-gradient(ellipse at 30% 0,#fff9e4,transparent 75%),linear-gradient(115deg,#f2d398,#f8e6bc 70%,#e8bf82);
+}
+.battle-earned header {display:flex; justify-content:space-between; gap:12px; align-items:center}
+.battle-earned h3 {margin:0;color:#593a1d;font-size:clamp(20px,2.3vw,28px)}
+.battle-earned header span {color:#674d30;font-size:14px}
+.battle-earned ul {display:flex;flex-wrap:wrap;gap:10px;margin:15px 0 0;padding:0;list-style:none}
+.battle-earned li {display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:8px 14px;border-radius:6px;background:#fff7df;border:1px solid #d6b373;color:#43351e}
+.battle-earned li > :first-child {grid-row:span 2;filter:drop-shadow(0 2px 2px #805e4340)}
+.battle-earned li b {color:#99621b}.earned-purse {display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;border-top:1px solid #c9aa73;padding-top:10px}
+.earned-purse b {color:#705017;font-variant-numeric:tabular-nums}
+.battle-score-details summary {cursor:pointer;text-align:left;margin:.5em 0;color:#f6db99}

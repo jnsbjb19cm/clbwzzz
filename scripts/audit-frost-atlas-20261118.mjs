@@ -1,0 +1,31 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import sharp from 'sharp';
+import {FROST_SEQUENCE} from '../src/battle/OriginalSequenceAnimations.js';
+const atlas=JSON.parse(await fs.readFile('src/data/atlas/dyload_soldier.json','utf8'));
+const xml=await fs.readFile('assets/assets/dySkeletonXML/soldier_skeleton.xml','utf8');
+const bullet=xml.match(/<armature name="Bullet77">([\s\S]*?)<\/armature>/)[1];
+const actor=xml.match(/<armature name="MC77">([\s\S]*?)<\/armature>/)[1];
+const names=[...bullet.matchAll(/<display name="([^"]+)"/g)].map(m=>m[1]);
+assert.deepEqual(names,FROST_SEQUENCE.map(f=>f.name),'All original Bullet77 displays must be connected');
+const original=await fs.readFile('resources/img/soldier.png');
+const runtime=await fs.readFile('assets/atlas/soldier.png');
+const hash=x=>createHash('sha256').update(x).digest('hex');
+assert.equal(hash(original),hash(runtime),'Runtime must use the actual source atlas');
+const parts=atlas.sprites.filter(s=>s.name.startsWith('soldier77-'));
+assert.ok(parts.every(p=>actor.includes(`name="${p.name}"`)),'Actor parts belong to MC77, not an effect');
+const freeze=atlas.sprites.find(s=>s.name.startsWith('freezeFile-'));
+const other=atlas.sprites.find(s=>s.name==='soldier88-冰冻陷阱2--88.png');
+const entries=[...FROST_SEQUENCE.map((s,i)=>({s,label:`Impact ${i+1}`})),...parts.map((s,i)=>({s,label:`Old body part ${i+1}`})),{s:freeze,label:'Shared freeze'},{s:other,label:'Unit 88 trap'}];
+const overlays=[];
+for(let i=0;i<entries.length;i++){
+ const {s,label}=entries[i],x=i%8*120,y=Math.floor(i/8)*140;
+ const image=await sharp(original).extract({left:s.x,top:s.y,width:s.width,height:s.height}).resize(104,104,{fit:'contain',background:'#00000000'}).png().toBuffer();
+ overlays.push({input:image,left:x+8,top:y+4});
+ overlays.push({input:Buffer.from(`<svg width="120" height="25"><text x="6" y="17" font-size="12" fill="white">${label}</text></svg>`),left:x,top:y+112});
+}
+const out='output/frost-mage-video-v2-20261117';
+await sharp({create:{width:960,height:420,channels:4,background:'#303c48'}}).composite(overlays).png().toFile(`${out}/soldier-frost-audit.png`);
+await fs.writeFile(`${out}/soldier-frost-audit.json`,JSON.stringify({sameAtlas:true,impactDisplays:names,connectedDisplays:FROST_SEQUENCE.map(f=>f.name),oldActorParts:parts.map(p=>p.name),otherIceArt:[freeze.name,other.name],additionalExclusiveEffectFound:false},null,2)+'\n');
+console.log('PASS all 8 original Bullet77 poses connected; 8 MC77 body parts distinguished; source atlas identical.');

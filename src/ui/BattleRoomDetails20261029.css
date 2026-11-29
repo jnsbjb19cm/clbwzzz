@@ -1,0 +1,148 @@
+/* Room detail restoration only. Reference PNGs are NOT used as UI skins.
+ * Geometry belongs to BattleRoomReference1826Authority; keep all controls live.
+ * Scope/specificity intentionally beats the older room and unified-chat skins.
+ */
+.game-room.room-exact.room-reference-authority {
+  --room-detail-unit: calc(1px * var(--room-scale, 1));
+}
+
+.game-room.room-exact.room-reference-authority .room-left-side .member-slot,
+.game-room.room-exact.room-reference-authority .room-right-side .enemy-slot {
+  border-width: calc(3 * var(--room-detail-unit)) !important;
+  border-radius: calc(12 * var(--room-detail-unit)) !important;
+}
+.game-room.room-exact.room-reference-authority .room-left-side .member-slot {
+  border-color: #07557c !important;
+  background:
+    linear-gradient(45deg, transparent 49.7%, #ffffff21 50%),
+    radial-gradient(ellipse at 70% 0, #8fd8ee66, transparent 65%),
+    linear-gradient(#48bce9, #1fa9e5) !important;
+  box-shadow: inset 0 0 0 calc(2 * var(--room-detail-unit)) #88dcf9,
+    inset 0 0 calc(8 * var(--room-detail-unit)) calc(4 * var(--room-detail-unit)) #00658c99,
+    0 0 0 var(--room-detail-unit) #42bddd !important;
+}
+.game-room.room-exact.room-reference-authority .room-right-side .enemy-slot {
+  border-color: #922c19 !important;
+  background:
+    linear-gradient(45deg, transparent 49.7%, #ffffff21 50%),
+    radial-gradient(ellipse at 65% 0, #ffd3b844, transparent 65%),
+    linear-gradient(#fa9481, #ef6550) !important;
+  box-shadow: inset 0 0 0 calc(2 * var(--room-detail-unit)) #ffc4a6,
+    inset 0 0 calc(7 * var(--room-detail-unit)) calc(4 * var(--room-detail-unit)) #c73e27aa,
+    0 0 0 var(--room-detail-unit) #df7e39 !important;
+}
+
+/* One glyph, including PVP empty slots which have no .qmark child. */
+.game-room.room-exact.room-reference-authority .enemy-slot.question-mark::before {
+  content: none !important;
+}
+.game-room.room-exact.room-reference-authority .enemy-slot.question-mark::after {
+  content: '?' !important;
+  inset: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 0 !important;
+  background: none !important;
+  color: #f58a76 !important;
+  font-family: 'Arial Black', Arial, sans-serif !important;
+  font-size: calc(258 * var(--room-detail-unit)) !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  transform: scaleX(.94) !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 0 calc(-2 * var(--room-detail-unit)) 0 #ffd4b5,
+    calc(2 * var(--room-detail-unit)) calc(4 * var(--room-detail-unit)) calc(3 * var(--room-detail-unit)) #a94331aa !important;
+  pointer-events: none !important;
+}
+
+.game-room.room-exact.room-reference-authority #room-ready-btn {
+  border: calc(2 * var(--room-detail-unit)) solid #ffc35b !important;
+  border-radius: calc(16 * var(--room-detail-unit)) !important;
+  background: linear-gradient(#ffe4bc 0%, #f99964 13%, #ef582c 42%, #ea4c19 75%, #ffab28 100%) !important;
+  box-shadow: inset 0 calc(3 * var(--room-detail-unit)) calc(8 * var(--room-detail-unit)) #fff8da,
+    inset 0 calc(-3 * var(--room-detail-unit)) calc(8 * var(--room-detail-unit)) #ffd46599,
+    0 calc(2 * var(--room-detail-unit)) calc(3 * var(--room-detail-unit)) #6c43195c !important;
+}
+.game-room.room-exact.room-reference-authority #room-ready-btn .ready-text {
+  color: #fff5bf !important;
+  font-size: calc(38 * var(--room-detail-unit)) !important;
+  white-space: nowrap !important;
+  letter-spacing: 0 !important;
+  line-height: 1.15 !important;
+  -webkit-text-stroke: calc(2 * var(--room-detail-unit)) #8b3b0b !important;
+  paint-order: stroke fill !important;
+  text-shadow: 0 calc(3 * var(--room-detail-unit)) calc(2 * var(--room-detail-unit)) #933b15 !important;
+}
+.game-room.room-exact.room-reference-authority #room-ready-btn:not(:disabled):hover {
+  filter: brightness(1.07) !important;
+}
+.game-room.room-exact.room-reference-authority #room-ready-btn:disabled {
+  filter: saturate(.55) brightness(.8) !important;
+  cursor: not-allowed !important;
+}
+
+/* Keep the six channels and private recipient row; restore the olive chat well. */
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat {
+  border: calc(3 * var(--room-detail-unit)) solid #5d782b !important;
+  border-radius: calc(7 * var(--room-detail-unit)) !important;
+  padding: 3px !important;
+  grid-template-rows: auto auto minmax(0, 1fr) 36px !important;
+  background: linear-gradient(#b8c48b, #aaba7d) !important;
+  box-shadow: inset 0 0 0 1px #d8e3ac, 0 1px 2px #3b520f66 !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-head {
+  padding: 3px 5px !important;
+  gap: 4px !important;
+  border-bottom: 1px solid #7a8e4b !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-title {
+  color: #33421f !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-tabs {
+  gap: 3px !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat button {
+  min-width: 0 !important;
+  padding-inline: 7px !important;
+  border-color: #71883b !important;
+  background: linear-gradient(#ccd99c, #9bb266) !important;
+  color: #273619 !important;
+  text-shadow: 0 1px #e5edb6 !important;
+  border-radius: 3px !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat button.active[data-merge-channel] {
+  border-color: #e2e9b3 !important;
+  background: #4e6828 !important;
+  color: #fff4bc !important;
+  text-shadow: 0 1px #263510 !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-log {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 1px 1px 3px #6b7e3444 !important;
+  scrollbar-color: #829665 #c4ce9c;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-form {
+  padding: 3px 4px !important;
+  border: 0 !important;
+  border-top: 2px solid #789044 !important;
+  background: linear-gradient(#c2d494, #98b25a) !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-form input {
+  height: 27px !important;
+  border: 1px solid #d3dda8 !important;
+  border-radius: 4px !important;
+  background: #10150a !important;
+  color: #fff5d4 !important;
+  box-shadow: inset 1px 2px 3px #000 !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-form input::placeholder {
+  color: #c2c9a9 !important;
+}
+.game-room.room-exact.room-reference-authority .exact-room-chat.exact-room-chat .exact-room-chat-private {
+  background: #ccd9a8 !important;
+}
+.game-room.room-exact.room-reference-authority :is(button, input, select):focus-visible {
+  outline: 2px solid #fff4b5 !important;
+  outline-offset: -3px !important;
+}

@@ -1,3 +1,4 @@
+import { postWorrierAssaultCard, bossDeploymentCells, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentColumn } from './BossDeployment.js';
 // 先建立无头浏览器环境，再动态载入客户端共用战斗引擎。
 import { PvpBattle } from './PvpBattle.js';
 import { snapshotBattleKills } from '../../src/battle/BattleKillStats.js';
@@ -23,7 +24,7 @@ const {
   SKILL_SLOT_COUNT,
   getSkillCooldownSec,
   getSkillEffect,
-  getSkillMpCost,
+  getSkillMpCost, applyManaEconomy,
   isActiveSkillCard,
 } = await import('../../src/core/SkillRegistry.js');
 const {
@@ -35,6 +36,10 @@ const { BOSS_DIFFICULTY_MULT, getBossById } = await import('../../src/data/bossL
 const BLUE_STATIC_COLS = new Set([0, 1, 2, 3, 4]);
 const BLUE_MOVABLE_COLS = new Set([0, 1, 2]);
 const HIDDEN_ENEMY_BASE_HP = 999_999_999;
+// 2026-11-16（用户要求）：海底神殿所有 BOSS 关卡改为「成功抵御 13 波即可」通关。
+// 波次在服务端权威结算；BOSS 本体由神殿结界保护，不能提前击杀。
+const DEFENSE_FIRST_WAVE_DELAY = 10;
+const DEFENSE_WAVE_GAP_BY_DIFFICULTY = Object.freeze({ 简单: 6, 普通: 5, 困难: 4 });
 const DEFAULT_BOSS_SKILL_IDS = {
   boss_dot: [539, 538, 522],
   boss_gravo: [522, 538, 523, 527],
@@ -204,6 +209,25 @@ export class CoopBossBattle {
     this.pendingBossSkills = [];
     this.bossMinionTimer = 0;
     this.bossMinionCount = 0;
+    // 2026-11-16：defenseWaves > 0 的海底神殿 BOSS 改为「波次防御」通关：
+    // 每波小怪清完推进，抵御完 13 波 = 胜利；BOSS 只是指挥/技能单位（结界保护）。
+    this.defenseWaves = this.mode === 'boss'
+      ? Math.max(0, Math.floor(Number(this.bossInfo?.defenseWaves) || 0))
+      : 0;
+    this.defenseMode = this.defenseWaves > 0;
+    this.defense = this.defenseMode
+      ? {
+          total: this.defenseWaves,
+          wave: 0,
+          cleared: 0,
+          active: false,
+          timer: DEFENSE_FIRST_WAVE_DELAY,
+          units: [],
+          waveTotal: 0,
+          nextGap: DEFENSE_WAVE_GAP_BY_DIFFICULTY[this.difficulty] ?? DEFENSE_WAVE_GAP_BY_DIFFICULTY['简单'],
+          shieldLogAt: -999,
+        }
+      : null;
     if (this.mode === 'boss') {
       this.spawnBoss();
       this.installBossDamageRoute();
@@ -259,6 +283,15 @@ export class CoopBossBattle {
     unit.hp = unit.maxHp;
     unit.atk = Math.max(1, round2(Number(this.bossInfo.atk) * this.difficultyMult));
     unit.atkTimer = Math.max(0.5, Number(this.bossInfo.cd) || 10);
+    if (this.defenseMode) {
+      // 2026-11-16：技能伤害（如 517 陨石雨走 hitUnit/takeDamage）不经过 damageBase，
+      // 必须在这里也拦掉；否则 BOSS 会被技能打死，和「抵御 13 波」的胜负判定冲突。
+      unit.__defenseShielded20261116 = true;
+      unit.takeDamage = () => {
+        this.logDefenseShield();
+        return 0;
+      };
+    }
     this.bossUnit = unit;
     this.engine.units.push(unit);
     this.engine.initUnitSpawnFade?.(unit);
@@ -272,9 +305,16 @@ export class CoopBossBattle {
       const damage = Math.max(0, round2(amount));
       const boss = this.bossUnit;
       if (side === 'enemy' && damage > 0 && boss?.alive) {
+        // 2026-11-16：海底神殿防御关的目标是抵御 13 波，不是打空 BOSS 血量；
+        // BOSS 在神殿结界保护下不可被提前击杀（仍会照常放技能/召唤）。
+        if (this.defenseMode) {
+          this.logDefenseShield();
+          return 0;
+        }
         const dealt = round2(boss.takeDamage(damage, this.engine.time));
         if (dealt > 0) {
-          this.engine.spawnImpactFx?.(boss.lane, boss.col, dealt, boss.res);
+          // Base damage can come from several sources. The defender's projectile is never the hit effect.
+          this.engine.spawnImpactFx?.(boss.lane, boss.col, dealt);
           // 伤害数字只显示实际扣掉的血量（BOSS 残血时不再显示溢出的天文数字）
           const shown = round2(Math.max(0, Number(boss.lastDamageDealt) > 0 ? boss.lastDamageDealt : dealt));
           if (shown > 0) this.engine.spawnFloat?.(boss.lane, boss.col, -shown);
@@ -306,8 +346,9 @@ export class CoopBossBattle {
     const cardId = cardIds[this.bossMinionCount % cardIds.length];
     const card = this.db.getById(cardId);
     if (!card) return null;
-    const lane = this.bossMinionCount % 5;
-    const col = Math.max(0, Math.min(11, Number(this.bossInfo.minionSpawnCol ?? 10)));
+    const cell = bossDeploymentCell(this, card, this.bossMinionCount % 5);
+    if (!cell) return null;
+    const {lane, col} = cell;
     const unit = new BattleUnit({ card, lane, col, team: 'enemy' });
     unit.uid = ++this.uidSeq;
     unit.pvpBossMinion = true;
@@ -317,7 +358,7 @@ export class CoopBossBattle {
     unit.maxHp = Math.max(1, round2(unit.maxHp * minionMult));
     unit.baseMaxHp = unit.maxHp;
     unit.hp = unit.maxHp;
-    unit.atk = Math.max(1, round2(unit.atk * minionMult));
+    if (unit.atk > 0) unit.atk = Math.max(1, round2(unit.atk * minionMult));
     this.engine.units.push(unit);
     this.engine.initUnitSpawnFade?.(unit);
     this.engine.pushDeployEffect?.(lane, col, Math.max(1, Number(unit.craftQuality) || 1));
@@ -342,6 +383,140 @@ export class CoopBossBattle {
     while (this.bossMinionTimer + 1e-9 >= interval) {
       this.bossMinionTimer -= interval;
       this.spawnBossMinion();
+    }
+  }
+
+  // ==================== 2026-11-16 海底神殿「抵御 13 波」 ====================
+  defenseWaveSize(wave) {
+    const index = Math.max(1, Math.floor(Number(wave) || 1));
+    if (this.getBossMinionBatchSize) return this.getBossMinionBatchSize(index);
+    return this.difficulty === '困难' || (this.difficulty === '普通' && index % 2 === 0) ? 5 : 3;
+  }
+
+  defenseRemainingEnemies() {
+    if (!this.defenseMode) return 0;
+    // 2026-11-16：不只看本波记录的单位 —— BOSS 技能/传送门/其他系统召唤的敌人
+    // 也算「本波未清除」，避免剩着敌人就直接推进/结算（玩家会认为判定不对）。
+    return this.engine.units.filter((unit) => {
+      if (!unit?.alive || unit.team !== 'enemy') return false;
+      return unit !== this.bossUnit && !unit.isBoss && !unit.pvpBoss && !unit.bossCommanderOnly;
+    }).length;
+  }
+
+  /** 防御关里 BOSS 由神殿结界保护：受击不掉血，并提示玩家坚持完 13 波。 */
+  logDefenseShield() {
+    if (!this.defenseMode) return;
+    const now = Number(this.engine.time) || 0;
+    if (now < Number(this.defense?.shieldLogAt || 0)) return;
+    this.engine.pushLog?.('神殿结界保护着 BOSS：坚持抵御完所有波次即可胜利！');
+    if (this.defense) this.defense.shieldLogAt = now + 10;
+  }
+
+  /** 兜底：任何绕过 takeDamage 的伤害/状态都不能把防御关 BOSS 判死。 */
+  keepDefenseBossAlive() {
+    if (!this.defenseMode) return;
+    const boss = this.bossUnit;
+    if (!boss) return;
+    const needsRestore = !boss.alive || boss.hp <= 0 || boss.hp < boss.maxHp;
+    if (!needsRestore) return;
+    boss.alive = true;
+    boss.hp = boss.maxHp;
+    boss._deathUntil = 0;
+    boss._deathAnimStartedAt = null;
+    this.logDefenseShield();
+    this.syncBossHud();
+  }
+
+  planDefenseColumn(wave) {
+    const stage = this.bossInfo.minionCardIds ?? [];
+    const cards = [...new Set([...stage, ...BOSS_FORMATION_CARDS])].filter(id => id !== 2 && (id !== 18 || stage.includes(id)))
+      .map(id => this.db.getById(id)).filter(Boolean);
+    const rotation = [8, 10, 9, 10, 11, 10, 10, 8, 9, 10, 11, 10, 10];
+    const col = rotation[(wave - 1) % rotation.length];
+    const role = cards.filter(card => bossDeploymentColumn(card) === col);
+    const turn = rotation.slice(0, (wave - 1) % rotation.length).filter(value => value === col).length;
+    const start = (wave - 1) % cards.length;
+    const fallback = [...cards.slice(start), ...cards.slice(0,start)];
+    const roleOrder = [...role.slice(turn % (role.length || 1)), ...role.slice(0,turn % (role.length || 1))];
+    // Give the stationary toaster its battery before other attackers take those cells.
+    const assault = postWorrierAssaultCard(this.bossInfo, wave);
+    const preferred = wave === 1 ? this.db.getById(21) : wave === 2 || wave === 7 ? this.db.getById(20)
+      : wave === 4 ? this.db.getById(28) : assault ? this.db.getById(assault) : roleOrder[0];
+    for (const card of new Set([preferred, ...roleOrder, ...fallback])) {
+      if (!card || (wave === 1 && Number(card.id) !== 21)) continue;
+      const uniqueAura = [39, 51].includes(Number(card.id));
+      if (uniqueAura && this.activeBossMinions().some(unit => unit.cardId === card.id)) continue;
+      const count = uniqueAura ? 1 : Number(card.id) === 28 ? 5 : this.defenseWaveSize(wave);
+      const cells = bossDeploymentCells(this, card, wave % 5).slice(0,count);
+      if (cells.length === count) return {card, cells};
+    }
+    return null;
+  }
+
+  spawnDefenseMinion(wave, card, { lane, col }) {
+    const unit = new BattleUnit({ card, lane, col, team: 'enemy' });
+    unit.uid = ++this.uidSeq;
+    unit.pvpBossMinion = true;
+    unit.pvpOwnerUserId = null;
+    unit.__defenseWave = wave;
+    // 难度与波次双重成长：后期波更硬，但不指数膨胀。
+    const minionMult = (1 + Math.max(0, this.difficultyMult - 1) * 0.5)
+      * (1 + Math.min(0.6, Math.max(0, wave - 1) * 0.04));
+    unit.maxHp = Math.max(1, round2(unit.maxHp * minionMult));
+    unit.baseMaxHp = unit.maxHp;
+    unit.hp = unit.maxHp;
+    if (unit.atk > 0) unit.atk = Math.max(1, round2(unit.atk * minionMult));
+    this.engine.units.push(unit);
+    this.engine.initUnitSpawnFade?.(unit);
+    this.engine.pushDeployEffect?.(lane, col, Math.max(1, Number(unit.craftQuality) || 1));
+    this.pushVisualEvent({
+      kind: 'boss-summon',
+      team: 'red',
+      skillId: 0,
+      effectKind: 'boss-summon',
+      target: { lane, col },
+      duration: 0.8,
+    });
+    this.bossMinionCount += 1;
+    return unit;
+  }
+
+  startDefenseWave() {
+    const defense = this.defense;
+    if (!this.defenseMode || !defense || defense.wave >= defense.total) return;
+    const plan = this.planDefenseColumn(defense.wave + 1);
+    if (!plan) return;
+    defense.wave += 1;
+    const units = plan.cells.map(cell => this.spawnDefenseMinion(defense.wave, plan.card, cell));
+    defense.units = units;
+    defense.waveTotal = units.length;
+    defense.active = true;
+    this.engine.pushLog?.(`⚠️ 海底神殿 第 ${defense.wave}/${defense.total} 波敌军来袭！`);
+    this.bossMinionWave = defense.wave;
+  }
+
+  tickDefenseWaves(dt) {
+    if (!this.defenseMode || this.status !== 'playing') return;
+    const defense = this.defense;
+    if (!defense) return;
+    const activeWaves = new Set(this.engine.units.filter(u => u.alive && u.__defenseWave).map(u => u.__defenseWave));
+    defense.cleared = defense.wave - activeWaves.size;
+    defense.active = activeWaves.size > 0;
+    if (defense.wave >= defense.total) {
+      if (this.defenseRemainingEnemies() || this.engine.heroHp <= 0) return;
+      this.status = 'finished';
+      this.winner = 'blue';
+      this.engine.status = 'win';
+      this.engine.pushLog?.('成功抵御全部神殿波次！');
+      this.syncBossHud();
+      return;
+    }
+    defense.timer -= Math.max(0, Number(dt) || 0);
+    while (defense.timer <= 0 && defense.wave < defense.total) {
+      const previous = defense.wave;
+      this.startDefenseWave();
+      if (defense.wave === previous) { defense.timer = .5; break; }
+      defense.timer += defense.nextGap;
     }
   }
 
@@ -399,6 +574,7 @@ export class CoopBossBattle {
     }
     return {
       loadout: [...state.loadout],
+      mpDiscounts: {...state.mpDiscounts},
       mp: round2(state.mp),
       maxMp: round2(state.maxMp),
       cooldowns,
@@ -478,16 +654,19 @@ export class CoopBossBattle {
     const effect = getSkillEffect(skillId);
     if (!card || !isActiveSkillCard(card) || !effect) throw new Error('技能无效');
     const target = normalizeTarget(effect, payload.target);
-    const mpCost = getSkillMpCost(card);
+    const mpCost = getSkillMpCost(card, state.mpDiscounts);
     if (state.mp < mpCost) throw new Error(`MP不足(需要 ${mpCost})`);
     const cooldown = Number(state.cooldowns[skillId]) || 0;
     if (cooldown > 0) throw new Error(`技能冷却中(${Math.ceil(cooldown)}秒)`);
 
+    const economy = applyManaEconomy(state, this.playerTalentBonuses.get(Number(userId)), state.loadout, skillId, effect);
     state.mp -= mpCost;
-    state.cooldowns[skillId] = getSkillCooldownSec(card);
+    state.cooldowns[skillId] = getSkillCooldownSec(card) + economy.extraCooldown;
     const duration = getSkillVisualDuration(skillId, 0.9);
     const applyAt = this.engine.time + getSkillResolutionDelay(skillId, 0.9);
-    state.pending.push({ userId: Number(userId), skillId, card, effect, target, applyAt });
+    const cast = { userId: Number(userId), skillId, card, effect: economy.effect, target, applyAt };
+    if (applyAt <= this.engine.time) this.applyPlayerSkill(cast);
+    else state.pending.push(cast);
     const event = this.pushVisualEvent({
       kind: 'skill',
       userId: Number(userId),
@@ -558,7 +737,7 @@ export class CoopBossBattle {
     }
   }
 
-  castBossSpecial() {
+  castBossSpecial(chainId = null) {
     if (this.mode !== 'boss') return;
     const boss = this.bossUnit;
     if (!boss?.alive) return;
@@ -566,14 +745,13 @@ export class CoopBossBattle {
     const skillIds = configured.length >= 2
       ? configured.map(Number).filter((id) => getSkillEffect(id))
       : (DEFAULT_BOSS_SKILL_IDS[this.bossInfo.id] ?? [527, 538, 522]);
-    const skillId = skillIds[this.bossSpecialCount % skillIds.length];
+    const skillId = chainId ?? skillIds[this.bossSpecialCount % skillIds.length];
     const effect = getSkillEffect(skillId) ?? {};
     const duration = getSkillVisualDuration(skillId, 0.9);
     const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
-    const minions = this.activeBossMinions();
     let target = null;
 
-    if (skillId === 523 && players.length) {
+    if ((skillId === 523 || skillId === 534 || skillId === 535) && players.length) {
       const laneCounts = new Map();
       for (const unit of players) laneCounts.set(unit.lane, (laneCounts.get(unit.lane) || 0) + 1);
       const lane = [...laneCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
@@ -591,6 +769,11 @@ export class CoopBossBattle {
       target = { lane, col: Math.max(0, Math.min(11, Math.round(Number(focus?.col) || 0))) };
     }
 
+    if (this.bossInfo.region === 'temple' && effect.needsTarget && !target) {
+      const focus = players.reduce((best, unit) => !best || unit.hp > best.hp ? unit : best, null);
+      target = { lane: focus?.lane ?? 2, col: Math.round(focus?.col ?? 2) };
+    }
+
     this.pushVisualEvent({
       kind: 'boss-skill',
       team: 'red',
@@ -599,21 +782,38 @@ export class CoopBossBattle {
       target,
       duration,
     });
-    this.bossSpecialCount += 1;
+    if (chainId == null) {
+      this.bossSpecialCount += 1;
+      const follow = {539:538, 557:538, 503:537, 535:523}[skillId];
+      if (follow) this.bossChain = {skillId:follow, at:this.engine.time + duration};
+    }
+    const delay = getSkillResolutionDelay(skillId, 0.9);
+    if (delay > 0) {
+      this.pendingBossSkills.push({ skillId, effect, target, applyAt: this.engine.time + delay });
+      return;
+    }
+    this.resolveBossSkill(skillId, effect, target);
+  }
+
+  resolveBossSkill(skillId, effect, target) {
+    const boss = this.bossUnit;
+    if (!boss?.alive) return;
     if (this.bossInfo.region === 'temple') {
-      const focus = [...players].sort((a,b)=>b.hp-a.hp)[0];
-      const skillTarget = effect.needsTarget ? { lane: focus?.lane ?? 2, col: Math.round(focus?.col ?? 2) } : null;
       PvpBattle.prototype.withTeamPerspective.call(this, 'red', () => {
         const previousSide = this.engine.__pvpActiveSkillSide;
         this.engine.__pvpActiveSkillSide = 'enemy';
-        try { this.engine.skills.applyEffect(skillId, effect, skillTarget, this.db.getById(skillId)); }
-        finally { this.engine.__pvpActiveSkillSide = previousSide; }
+        try {
+          this.engine.skills.applyEffect(skillId, effect, target, this.db.getById(skillId));
+        } finally {
+          this.engine.__pvpActiveSkillSide = previousSide;
+        }
       });
       return;
     }
-
+    const players = this.engine.units.filter(unit => unit.alive && unit.team === 'player');
     if (skillId === 503) {
       for (const unit of players) {
+        if (this.engine.isDebuffImmune(unit)) continue;
         unit.frozenUntil = Math.max(Number(unit.frozenUntil) || 0, this.engine.time + effect.freezeSec);
         unit.slowedUntil = Math.max(
           Number(unit.slowedUntil) || 0,
@@ -623,15 +823,22 @@ export class CoopBossBattle {
       return;
     }
     if (skillId === 537) {
-      this.pendingBossSkills.push({
-        skillId,
-        effect,
-        applyAt: this.engine.time + getSkillResolutionDelay(skillId, 0.9),
-      });
+      for (const unit of players) {
+        this.engine.skills.hitUnit(unit, effect.damage * this.difficultyMult);
+        if (!unit.alive || this.engine.isDebuffImmune(unit)) continue;
+        unit.dots ??= [];
+        unit.dots.push({
+          kind: 'burn',
+          dps: effect.burnDps * this.difficultyMult,
+          every: 1,
+          until: this.engine.time + effect.burnSec,
+        });
+      }
       return;
     }
     if (skillId === 539) {
       for (const unit of players) {
+        if (this.engine.isDebuffImmune(unit)) continue;
         unit.dots ??= [];
         unit.dots.push({
           kind: 'curse',
@@ -648,7 +855,7 @@ export class CoopBossBattle {
       return;
     }
     if (skillId === 538) {
-      for (const unit of [boss, ...minions]) {
+      for (const unit of [boss, ...this.activeBossMinions()]) {
         const healed = unit.heal((unit === boss ? 70 : effect.amount) * this.difficultyMult);
         if (healed > 0) this.engine.spawnFloat(unit.lane, unit.col, healed);
         unit.hots ??= [];
@@ -661,8 +868,8 @@ export class CoopBossBattle {
       }
       return;
     }
-    if (skillId === 522) {
-      for (const unit of minions) {
+    if (skillId === 522 || skillId === 541) {
+      for (const unit of this.activeBossMinions()) {
         unit.tempAtkBonus = Math.max(Number(unit.tempAtkBonus) || 0, effect.amount * this.difficultyMult);
         unit.atkBuffUntil = Math.max(
           Number(unit.atkBuffUntil) || 0,
@@ -671,7 +878,7 @@ export class CoopBossBattle {
       }
       return;
     }
-    if (skillId === 523) {
+    if (skillId === 523 || skillId === 534 || skillId === 535) {
       for (const unit of players.filter((entry) => entry.lane === target?.lane)) {
         this.engine.skills.hitUnit(unit, effect.damage * this.difficultyMult);
       }
@@ -698,28 +905,13 @@ export class CoopBossBattle {
         waiting.push(cast);
         continue;
       }
-      if (cast.skillId !== 537) continue;
-      for (const unit of this.engine.units.filter((entry) => entry.alive && entry.team === 'player')) {
-        this.engine.skills.hitUnit(unit, cast.effect.damage * this.difficultyMult);
-        if (!unit.alive) continue;
-        unit.dots ??= [];
-        unit.dots.push({
-          kind: 'burn',
-          dps: cast.effect.burnDps * this.difficultyMult,
-          every: 1,
-          until: this.engine.time + cast.effect.burnSec,
-        });
-      }
+      this.resolveBossSkill(cast.skillId, cast.effect, cast.target);
     }
     this.pendingBossSkills = waiting;
   }
 
   getBossSkillInterval() {
-    if (this.mode !== 'boss') return Infinity;
-    const base = Math.max(5, Number(this.bossInfo.cd) || 10);
-    if (this.difficulty === '困难') return Math.max(4, base * 0.6);
-    if (this.difficulty === '普通') return Math.max(5, base * 0.8);
-    return base;
+    return this.mode === 'boss' ? (this.bossSpecialCount === 0 ? 85 : 45) : Infinity;
   }
 
   tick(dt) {
@@ -743,6 +935,7 @@ export class CoopBossBattle {
         this.status = 'playing';
         this.engine.status = 'playing';
       }
+      this.collectExpiredLoot();
       return;
     }
     // 敌方“基地”只是命中入口；damageBase(enemy) 已被重定向到真实 BOSS 实体。
@@ -750,10 +943,17 @@ export class CoopBossBattle {
     this.engine.enemyHeroMaxHp = HIDDEN_ENEMY_BASE_HP;
     this.engine.status = 'playing';
     this.engine.tick(step);
+    if (this.defenseMode) this.keepDefenseBossAlive();
     this.tickPlayerStates(step);
     this.tickPendingBossSkills();
+    if (this.bossChain && this.engine.time >= this.bossChain.at) {
+      const {skillId} = this.bossChain;
+      this.bossChain = null;
+      this.castBossSpecial(skillId);
+    }
     this.tickResources(step);
-    this.tickBossMinions(step);
+    if (this.defenseMode) this.tickDefenseWaves(step);
+    else this.tickBossMinions(step);
 
     this.bossSpecialTimer += step;
     const interval = this.getBossSkillInterval();
@@ -762,7 +962,19 @@ export class CoopBossBattle {
       this.castBossSpecial();
     }
 
-    if (!this.bossUnit?.alive || this.bossUnit.hp <= 0) {
+    if (this.defenseMode) {
+      // 防御关：赢 = 13 波全部抵御（由 tickDefenseWaves 置 finished）；输 = 基地被打穿。
+      if (this.status === 'finished') {
+        this.engine.status = this.winner === 'blue' ? 'win' : 'lose';
+      } else if (this.engine.heroHp <= 0) {
+        this.status = 'finished';
+        this.winner = 'red';
+        this.engine.status = 'lose';
+      } else {
+        this.status = 'playing';
+        this.engine.status = 'playing';
+      }
+    } else if (!this.bossUnit?.alive || this.bossUnit.hp <= 0) {
       this.status = 'finished';
       this.winner = 'blue';
       this.engine.status = 'win';
@@ -774,6 +986,7 @@ export class CoopBossBattle {
       this.status = 'playing';
       this.engine.status = 'playing';
     }
+    this.collectExpiredLoot();
     this.syncBossHud();
   }
 
@@ -794,6 +1007,7 @@ export class CoopBossBattle {
       strengthLv: unit.strengthLv,
       customName: unit.customName || null,
       alive: unit.alive !== false,
+      debuffImmuneUntil: round2(unit.debuffImmuneUntil || 0),
       slowedUntil: round2(unit.slowedUntil),
       frozenUntil: round2(unit.frozenUntil),
       stunnedUntil: round2(unit.stunnedUntil),
@@ -833,6 +1047,7 @@ export class CoopBossBattle {
       jumpedOnce: Boolean(unit._jumpedOnce),
       attackingBase: Boolean(unit.attackingBase),
       boss: Boolean(unit.isBoss || unit.pvpBoss),
+      bossCommanderOnly: unit.bossCommanderOnly === true,
       bossScale: unit.isBoss || unit.pvpBoss ? Math.max(1, Number(unit.bossScale) || Number(this.bossInfo?.displayScale) || 4) : 1,
       bossMinion: Boolean(unit.pvpBossMinion),
     };
@@ -842,16 +1057,25 @@ export class CoopBossBattle {
    * 2026-09-11：PVE 联机的共享掉落拾取（每个玩家各自拾取一份，真正的发放由客户端
    * /player/stage-result 按「各自结算」入库）。BOSS 没有掉落，不受影响。
    */
+  collectExpiredLoot() {
+    for (const drop of this.engine.lootDrops ?? []) {
+      if (!drop.collected && (this.status === 'finished' || this.engine.time - drop.createdAt >= 5)) {
+        drop.collected = true;
+        drop.collectedAt = this.engine.time;
+      }
+    }
+  }
+
   collectLootDrop(userId, dropId) {
-    if (this.mode !== 'pve') throw new Error('该战斗不支持拾取掉落');
+    if (!['pve', 'boss'].includes(this.mode)) throw new Error('该战斗不支持拾取掉落');
     if (!this.teamOf(userId)) throw new Error('你不是本房间玩家');
     const drop = (this.engine.lootDrops ?? []).find((entry) => Number(entry.id) === Number(dropId));
     if (!drop) throw new Error('掉落不存在或已被拾取');
-    if (!drop.collected) {
-      drop.collected = true;
-      drop.collectedAt = this.engine.time;
-    }
-    return { ...drop };
+    const id = Number(userId);
+    drop.collectedBy ??= [];
+    if (!drop.collectedBy.includes(id)) drop.collectedBy.push(id);
+    return { ...drop, recipientUserId:id, recipientNickname:this.members.find(m => Number(m.userId) === id)?.nickname };
+
   }
 
   /** 2026-09-11：PVE 联机快照（关卡/波次/双方基地血量），客户端按同一套 applySnapshot 渲染。 */
@@ -907,7 +1131,9 @@ export class CoopBossBattle {
       t: round2(now),
       status: this.status,
       winner: this.winner,
-      title: `${this.bossInfo.name}：${this.difficulty}`,
+      title: this.defenseMode
+        ? `${this.bossInfo.name}：${this.difficulty} · 抵御${this.defense.total}波`
+        : `${this.bossInfo.name}：${this.difficulty}`,
       boss: {
         id: this.bossInfo.id,
         name: this.bossInfo.name,
@@ -924,6 +1150,18 @@ export class CoopBossBattle {
         blue: round2(this.engine.heroHp),
         red: round2(this.bossUnit?.hp ?? 0),
       },
+      // 2026-11-16：海底神殿「抵御 13 波」进度（非防御关为 null）。
+      defense: this.defenseMode ? {
+        mode: 'waves',
+        total: this.defense.total,
+        wave: this.defense.wave,
+        cleared: this.defense.cleared,
+        active: Boolean(this.defense.active),
+        remaining: this.defenseRemainingEnemies(),
+        waveTotal: Math.max(0, Number(this.defense.waveTotal) || 0),
+        nextIn: this.defense.wave >= this.defense.total ? 0 : Math.max(0, round2(this.defense.timer)),
+        shielded: true,
+      } : null,
       players: this.members.map((member) => ({ ...member })),
       units: this.engine.units
         .filter((unit) => unit.alive || (unit._deathUntil && now < unit._deathUntil))

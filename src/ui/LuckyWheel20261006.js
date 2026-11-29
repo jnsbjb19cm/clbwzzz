@@ -21,7 +21,7 @@ import {
 } from '../data/LuckyWheelPrizes.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.luckyWheel20261006');
-// 备用：resources/img/大转盘.png（1448x1086 整幅插画）。用户说先不用，留个开关。
+// 备用：resources/img/大转盘.png（1448x1086 整幅插画）。说先不用，留个开关。
 // const WHEEL_ART_URL = new URL('../../resources/img/大转盘.png', import.meta.url).href;
 const STORAGE_KEY = 'clbwz_lucky_wheel_v1';
 
@@ -68,7 +68,7 @@ async function syncServerState() {
   try {
     const data = await authStore.api.get('/player/lucky-wheel/state');
     // 请求期间领过任务：这次 GET 的结果已经比已知的旧，丢掉，
-    // 否则会把刚领到的次数又压回领取之前的值（用户报的"任务不计入次数"）。
+    // 否则会把刚领到的次数又压回领取之前的值（报的"任务不计入次数"）。
     if (generation === claimsGeneration && data && Number.isFinite(Number(data.spinsLeft))) {
       serverSpins = Number(data.spinsLeft);
     }
@@ -133,7 +133,7 @@ function settleTasks() {
   if (newly.length) {
     saveState(st);
     // 2026-10-07：只记在本地不够 —— 在线时 spinsLeft() 优先用服务端的次数，
-    // 不同步过去任务就等于白做（用户报的"转盘任务不计入计数"）。
+    // 不同步过去任务就等于白做（报的"转盘任务不计入计数"）。
     void pushTaskClaims(newly);
   }
   return newly;
@@ -303,7 +303,7 @@ async function spin(panel, random = Math.random) {
     // 2026-10-07：只有"真的连不上服务端"（ApiError.status === 0）才允许本地兜底。
     // 服务端明确拒绝（今天没次数 / 卡牌背包满 / 卡池为空）必须如实报错，
     // 绝不能谎报"离线模式"再在客户端自己发一次奖 —— 那等于白送
-    // （用户报的"转盘不太像正常的、还显示离线模式"）。
+    // （报的"转盘不太像正常的、还显示离线模式"）。
     if (Number(error?.status || 0) !== 0) {
       const failed = panel.querySelector('[data-lucky-result]');
       if (failed) failed.textContent = `抽奖失败：${error?.message || '服务端拒绝了这次抽奖'}`;

@@ -11,7 +11,7 @@ const PLAYER_RENAME_ITEM = 98;
 /** 2026-10-09：体验卡（function 64）—— 使用后获得指定卡牌的限时副本。 */
 const TRIAL_CARD_FUNCTION = 64;
 /**
- * 2026-10-09：一次性随机道具（用户报「远古召唤卷没法使用」）。
+ * 2026-10-09：一次性随机道具（报「远古召唤卷没法使用」）。
  * 50 藏宝图 / 51 随机技能书 / 53 远古召唤卷。
  */
 const ROULETTE_FUNCTIONS = new Set([50, 51, 53]);

@@ -232,6 +232,8 @@ function impactSnapshot(entry, impact) {
   }
   return {
     id: impact.__authorityImpactId,
+    kind: impact.kind,
+    team: impact.team,
     lane: Number(impact.lane),
     col: Number(impact.col),
     amount: Number(impact.amount) || 0,

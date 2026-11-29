@@ -53,7 +53,7 @@ export class DeckSelectView {
     if (!ci || !Array.isArray(saved) || !saved.length) return [];
     const bs = ci.getSlots(); const u = new Set(); const r = [];
     /**
-     * 2026-10-11（用户实测：牌组键里是 @28/@20（好的那张），取回却永远是 slot22/slot0）：
+     * 2026-10-11（：牌组键里是 @28/@20（好的那张），取回却永远是 slot22/slot0）：
      * 说明"按组存档"在**指纹比对**这步被判为匹配不上，于是整体退化到聚合草稿的旧条目。
      * 原因：背包槽位经过服务端快照重建后，品质/星级字段可能缺失或改名（craftQuality vs
      * craft_quality…），严格全字段相等就必然失败。这里改成**宽松但安全**的判定：
@@ -109,7 +109,7 @@ export class DeckSelectView {
     return r.slice(0, HAND_SLOT_COUNT);
   }
   /**
-   * 2026-10-11（用户：「选 a 进游戏却是 b」）：
+   * 2026-10-11（选 a 进游戏却是 b」）：
    * 这两个函数的第三个参数是**战团**（default / team1 / team2 / team3），
    * 但签名里没有它 —— 参数被静默丢掉 → 不管在哪个战团选卡，**永远写/读默认组的键**，
    * 而镜像又按各自的战团键去比对 → 战团之间互相污染（同类型卡看起来就像"选 a 进 b"）。
@@ -144,13 +144,13 @@ export class DeckSelectView {
     const bs = ci.getSlots();
     const groupKey = deckStorageKeyFor(group);
     const payload = JSON.stringify(si.map((i) => slotFingerprint(i, bs[i])).filter(Boolean));
-    // 2026-10-11（用户：「进战斗是对的，打完/退出又给我改回去了」）：
+    // 2026-10-11（进战斗是对的，打完/退出又给我改回去了」）：
     // 写入守卫 —— 这个键有 8 处回写点，其中自动回写（账号镜像 / 服务端快照 / 聚合草稿）
     // 只能拿到"卡 id"，推出来的实例是"第一张同 id"，会把玩家选的品质/星级顶掉。
     // 规则：只拦**显式标记的自动回写**（`opts.auto === true`：账号镜像 / 服务端快照 / 聚合草稿），
     // 它们只能拿到"卡 id"，推出来的实例是"第一张同 id"，才会把玩家选的品质/星级顶掉。
     //
-    // 2026-10-11 修复（用户复现："默认存的是优秀的，我换成完美后保存战团，进游戏还是优秀的"）：
+    // 2026-10-11 修复（："默认存的是优秀的，我换成完美后保存战团，进游戏还是优秀的"）：
     //   之前写的是 `if (!opts.trusted)` —— 于是**玩家自己的保存**（没传 trusted 的那些入口，
     //   例如 DeckSelectView 的保存战团按钮 / BattleView 进战斗前落盘）也被拦了：
     //   玩家把 优秀(q4) 换成 完美(q5) 时**卡片组成没变**（还是同一个 cardId），只是实例变了，
@@ -343,7 +343,20 @@ export class DeckSelectView {
         this._openRuleModal(root);
       });
       const topBar = root.querySelector('.room-top-bar');
-      if (topBar) topBar.append(ruleBtn);
+      if (topBar) {
+        topBar.append(ruleBtn);
+        // 两名真人想同队打人机时，必须能主动换到同一阵营；
+        // 否则 joinRoom 的自动平衡会把第二名真人塞到红队。
+        const switchBtn = document.createElement('button');
+        switchBtn.type = 'button';
+        switchBtn.className = 'room-rule-btn';
+        switchBtn.textContent = `切换阵营（当前${this._roomState.myTeam === 'red' ? '红' : '蓝'}）`;
+        switchBtn.title = '换到另一阵营；两名真人都换到蓝队后，开启随机匹配即可打红队人机';
+        switchBtn.addEventListener('click', () => {
+          this._roomState?.onSwitch?.();
+        });
+        topBar.append(switchBtn);
+      }
     }
 
     // 房主按钮强制为「开始」(防止补丁覆盖回「准备」)
@@ -358,16 +371,29 @@ export class DeckSelectView {
   /** 房间规则独立弹窗(PVP)：房主可勾选「允许不对等战斗」，其他玩家只读 */
   _openRuleModal(root) {
     let modal = root.querySelector('.room-rule-modal');
-    if (modal) { modal.style.display = 'flex'; return; }
+    if (modal) {
+      const unbalanced = modal.querySelector('#rule-unbalanced');
+      if (unbalanced) unbalanced.checked = Boolean(this._roomState?.allowUnbalanced);
+      const random = modal.querySelector('#rule-random-match');
+      if (random) random.checked = Boolean(this._roomState?.randomMatch);
+      modal.style.display = 'flex';
+      return;
+    }
     modal = document.createElement('div');
     modal.className = 'room-rule-modal';
-    const on = Boolean(this._roomState?.allowUnbalanced);
+    const allowUnbalanced = Boolean(this._roomState?.allowUnbalanced);
+    const randomMatch = Boolean(this._roomState?.randomMatch);
+    const disabled = this._isOwner ? '' : 'disabled';
     modal.innerHTML = `
       <div class="room-rule-modal-box">
         <h3 class="room-rule-modal-title">房间规则</h3>
         <label class="room-rule-row ${this._isOwner ? '' : 'disabled'}">
-          <input type="checkbox" id="rule-unbalanced" ${on ? 'checked' : ''} ${this._isOwner ? '' : 'disabled'} />
-          <span><b>允许不对等战斗</b><br/><small>双方人数不等也可开始；胜利/失败不掉落任何物品且不加经验</small></span>
+          <input type="checkbox" id="rule-unbalanced" ${allowUnbalanced ? 'checked' : ''} ${disabled} />
+          <span><b>允许不对等战斗</b><br/><small>双方人数不等也可开始；胜利/失败不掉落物品且不加经验</small></span>
+        </label>
+        <label class="room-rule-row ${this._isOwner ? '' : 'disabled'}">
+          <input type="checkbox" id="rule-random-match" ${randomMatch ? 'checked' : ''} ${disabled} />
+          <span><b>随机匹配（补人机）</b><br/><small>人数不足时由系统补人机；2v2 房间两名真人同队时可打对面两个人机</small></span>
         </label>
         <div class="room-rule-modal-actions">
           ${this._isOwner ? '<button id="rule-save" class="btn-sm">保存</button>' : ''}
@@ -379,7 +405,15 @@ export class DeckSelectView {
     if (save) {
       save.addEventListener('click', () => {
         const checked = modal.querySelector('#rule-unbalanced').checked;
+        const randomChecked = modal.querySelector('#rule-random-match').checked;
+        this._allowUnbalanced = checked;
+        this._randomMatch = randomChecked;
+        if (this._roomState) {
+          this._roomState.allowUnbalanced = checked;
+          this._roomState.randomMatch = randomChecked;
+        }
         this._roomState?.onSetRule?.(checked);
+        this._roomState?.onRandomMatch?.(randomChecked);
         modal.style.display = 'none';
       });
     }
@@ -514,23 +548,6 @@ export class DeckSelectView {
                     战斗内显示卡牌名称
                   </label>
                 </div>
-                ${this._roomState && this._mode === 'pvp' && this._isOwner ? `
-                <div class="setting-row checkbox-row rule-row">
-                  <label title="开启后双方人数不等也可开始战斗，但胜利/失败不掉落物品且不加经验">
-                    <input type="checkbox" id="allow-unbalanced" ${this._allowUnbalanced ? 'checked' : ''} />
-                    允许不对等战斗
-                  </label>
-                  <span class="rule-hint">人数不等可开战，无掉落无经验</span>
-                </div>
-                <div class="setting-row checkbox-row rule-row">
-                  <label title="开启后人数不足时由系统补人机，1v1只补1v1、2v2只补2v2">
-                    <input type="checkbox" id="random-match" ${this._randomMatch ? 'checked' : ''} />
-                    随机匹配（补人机）
-                  </label>
-                  <span class="rule-hint">人少也能开，系统补人机</span>
-                </div>` : ''}
-                ${this._roomState && this._roomState.allowUnbalanced ? '<div class="room-rule-badge">⚖ 已开启「允许不对等战斗」</div>' : ''}
-                ${this._roomState && this._roomState.randomMatch ? '<div class="room-rule-badge">🎲 已开启随机匹配（人机补位）</div>' : ''}
               </div>
             </div>
           </div>

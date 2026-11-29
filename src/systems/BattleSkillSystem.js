@@ -1,4 +1,5 @@
 import { COLS, LANES, roundBattleAmount } from '../battle/BattleConfig.js';
+import { consumeFieldDamageTicks } from '../battle/FieldDamageTicks.js';
 import { applyResetSkill, resetSkillError, tickResetSkills } from './ResetSkillEffects.js';
 import {
   getSkillResolutionDelay,
@@ -9,15 +10,15 @@ import { recordSkillCastForEngine } from '../battle/QuestBattleSettlement2026102
 import {
   getSkillCooldownSec,
   getSkillEffect,
-  getSkillMpCost,
+  getSkillMpCost, applyManaEconomy,
   isActiveSkillCard,
 } from '../core/SkillRegistry.js';
 
 const BOSS_TARGETING_SKILL_ID = 517;
 
-function isHostileSkillTarget(unit, engine = null, skillId = null) {
+function isHostileSkillTarget(unit, engine = null, skillId = null, targetTeam = 'enemy') {
   const hostile = Boolean(
-    unit?.alive && (unit.team === 'enemy' || unit.team === 'neutral' || unit.pvpNeutral),
+    unit?.alive && (unit.team === targetTeam || unit.team === 'neutral' || unit.pvpNeutral),
   );
   if (!hostile) return false;
   const commanderBoss = Boolean(unit?.isBoss || unit?.pvpBoss || unit?.bossCommanderOnly);
@@ -59,7 +60,7 @@ export class BattleSkillSystem {
     }
     const card = this.getSkillCard(skillId);
     if (!card) return { ok: false, error: 'invalid skill' };
-    const mp = getSkillMpCost(card);
+    const mp = getSkillMpCost(card, this.mpDiscounts);
     if (!this.engine.trainingMode && this.engine.heroMp < mp) {
       return { ok: false, error: `not enough MP: ${mp}` };
     }
@@ -110,11 +111,14 @@ export class BattleSkillSystem {
     const check = this.canCast(skillId);
     if (!check.ok) return check;
 
-    const { card, effect, mpCost } = check;
+    const { card, mpCost } = check;
+    let { effect } = check;
     if (effect.needsTarget && !target) {
       return { ok: false, error: 'target required' };
     }
-    const cdSec = getSkillCooldownSec(card);
+    const economy = applyManaEconomy(this, this.engine.talentBonus, this.engine.skillLoadout ?? [], Number(skillId), effect);
+    effect = economy.effect;
+    const cdSec = getSkillCooldownSec(card) + economy.extraCooldown;
 
     if (!this.engine.trainingMode) {
       this.engine.heroMp = roundBattleAmount(this.engine.heroMp - mpCost);
@@ -139,12 +143,13 @@ export class BattleSkillSystem {
     }
     audio.playSkill(skillId);
     this.engine.pushLog('skill cast');
-    // 2026-10-23（用户要求）：技能次数先记在 engine 上，战斗结算时统一并入 skill_cast 上报。
+    // 2026-10-23（要求）：技能次数先记在 engine 上，战斗结算时统一并入 skill_cast 上报。
     recordSkillCastForEngine(this.engine);
     return { ok: true, message: 'skill cast' };
   }
 
   showEffect(skillId, effect, target) {
+    if (effect.kind === 'invuln_all_allies') return;
     const eng = this.engine;
     if (effect.kind === 'fire_wall') {
       for (let lane = 0; lane < (eng.lanes || 5); lane += 1) {
@@ -222,6 +227,9 @@ export class BattleSkillSystem {
         const duration = Math.max(0.5, Number(effect.duration) || 2);
         eng.activeFields.push({
           kind: 'thunderstorm',
+          targetTeam: eng.__talentPerspectiveTeam20260912 === 'red' ? 'player' : 'enemy',
+          bonusTicks: effect.bonusSecondTicks ?? 0,
+          nextBonusTick: t + 1,
           skillId: Number(skillId),
           damage: Number(effect.damage) || 10,
           duration,
@@ -376,8 +384,14 @@ export class BattleSkillSystem {
       case 'invuln_all_allies':
         for (const u of eng.units) {
           if (!u.alive || u.team !== 'player') continue;
-          u.invulnUntil = t + effect.duration;
-          if (effect.debuffImmune) u.debuffImmuneUntil = t + effect.duration;
+          u.invulnUntil = Math.max(u.invulnUntil || 0, t + effect.duration);
+          if (effect.debuffImmune) {
+            u.debuffImmuneUntil = Math.max(u.debuffImmuneUntil || 0, t + effect.duration);
+            u.frozenUntil = u.slowedUntil = u.stunnedUntil = 0;
+            u.damageTakenBonus = u.damageTakenBonusUntil = 0;
+            u.resetBlindUntil = u.resetSandUntil = u.resetTorrentUntil = 0;
+            u.dots = [];
+          }
         }
         break;
       case 'base_invulnerable': {
@@ -433,6 +447,7 @@ export class BattleSkillSystem {
           skillId: Number(skillId),
           col: target.col,
           dps: effect.dps,
+          nextDamageAt: t + 1,
           until: t + effect.duration,
         });
         break;
@@ -612,17 +627,24 @@ export class BattleSkillSystem {
     const t = this.engine.time;
     this.engine.activeFields = (this.engine.activeFields ?? []).filter((f) => {
       if (f.kind === 'fire_wall') {
-        if (t >= f.until) return false;
-        for (const u of [...this.engine.units]) {
-          if (!isHostileSkillTarget(u, this.engine, f.skillId)) continue;
-          if (Math.abs(u.col - f.col) < 0.55) {
-            this.applyContinuousDamage(u, f.dps * dt);
+        const ticks = consumeFieldDamageTicks(f, t);
+        for (let tick = 0; tick < ticks; tick += 1) {
+          for (const u of [...this.engine.units]) {
+            if (!isHostileSkillTarget(u, this.engine, f.skillId)) continue;
+            if (Math.abs(u.col - f.col) < 0.55) {
+              this.applyContinuousDamage(u, f.dps);
+            }
           }
         }
-        return true;
+        return t < f.until;
       }
       if (f.kind === 'thunderstorm') {
-        const enemies = this.engine.units.filter((u) => isHostileSkillTarget(u, this.engine, f.skillId));
+        const enemies = this.engine.units.filter((u) => isHostileSkillTarget(u, this.engine, f.skillId, f.targetTeam));
+        while (f.bonusTicks > 0 && t + 1e-6 >= f.nextBonusTick) {
+          for (const unit of enemies) if (unit.alive) f.total += this.hitUnit(unit, 1);
+          f.nextBonusTick += 1;
+          f.bonusTicks--;
+        }
         if (t >= f.until) {
           const highestHp = [...enemies].sort((a, b) => b.hp - a.hp)[0];
           if (highestHp?.alive && (f.total || 0) > 0) {

@@ -16,14 +16,14 @@ export const ATTACK_PATTERNS = new Map([
   [58, { kind: 'all' }],
   [62, { kind: 'square_self', radius: 1 }],
   [64, { kind: 'col_splash', radius: 1 }],
-  // 2026-10-09（用户要求）：玉米炮手(70) 移除溅射，溅射数值与晕眩移植到新卡玉米迫击炮(106)。
+  // 2026-10-09（要求）：玉米炮手(70) 移除溅射，溅射数值与晕眩移植到新卡玉米迫击炮(106)。
   [106, { kind: 'square', radius: 1, splashFactor: 0.3 }],
   [72, { kind: 'x', radius: 1 }],
   [73, { kind: 'rect', laneRadius: 1, colBack: 0, colForward: 1 }],
   [74, { kind: 'forward', cells: 2 }],
   [75, { kind: 'forward', cells: 2 }],
   [76, { kind: 'forward', cells: 2 }],
-  // 2026-10-09（用户要求）：幼小玉米是单体抛物线，移除 3x3 溅射（图鉴描述本来就是单体）
+  // 2026-10-09（要求）：幼小玉米是单体抛物线，移除 3x3 溅射（图鉴描述本来就是单体）
   [92, { kind: 'forward', cells: 4 }],
   [95, { kind: 'forward', cells: 2 }],
   [100, { kind: 'forward', cells: 3 }],
@@ -39,7 +39,7 @@ export const CARD_TRAITS = new Map([
   [15, { contactThorns: true }],
   [17, { slowSec: 4 }],
   [20, { preferFlying: true, slowSec: 4 }],
-  // 2026-10-09（用户要求）：巨盾核桃卫兵(21) 只反弹**直线子弹**，不再反弹近战伤害。
+  // 2026-10-09（要求）：巨盾核桃卫兵(21) 只反弹**直线子弹**，不再反弹近战伤害。
   [21, { projectileReflectChance: 0.35, reflectRatio: 0.5 }],
   [23, { firstHitStunSec: 1.5 }],
   [27, { projectileReflectChance: 0.35, reflectRatio: 1 }],

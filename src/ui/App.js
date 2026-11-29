@@ -1,11 +1,12 @@
 import { CardDatabase } from '../core/CardDatabase.js';
 import { nightmareGoldExpMult, scaleRewardsForNightmare } from '../data/NightmareReward20261011.js';
 import { installClassicCardTooltip } from './ClassicCardTooltip.js';
+import { installSkillTooltip } from './SkillTooltip.js';
 import { ItemDatabase, InventoryStore } from '../core/ItemDatabase.js';
 import { CardInventoryStore } from '../core/CardInventoryStore.js';
 import { HeroSkillStore } from '../core/HeroSkillStore.js';
 import { audio } from '../core/AudioManager.js';
-// 2026-10-09（用户要求）：大厅音乐可在设置里二选一（音乐A / 音乐B）。
+// 2026-10-09（要求）：大厅音乐可在设置里二选一（音乐A / 音乐B）。
 import { lobbyMusicSrc } from '../core/BattleClientFlags20260910.js';
 // 首次进大厅的一次性试听选择弹窗。
 import { maybeShowLobbyMusicIntro } from './LobbyMusicIntro20261009.js';
@@ -101,7 +102,7 @@ export class App {
   resetPlayerState() {
     this.inventory = new InventoryStore(this.itemDb);
     this.cardInventory = new CardInventoryStore(this.db);
-    // 2026-10-10（用户要求）：新号只给「花生射手 + 核桃卫兵」两张卡。
+    // 2026-10-10（要求）：新号只给「花生射手 + 核桃卫兵」两张卡。
     // 原来是 grantAllCollectibleCards()：空背包直接发全部可收集卡（带 5 品质 / 2 强化）。
     if (this.cardInventory.getUsedCount() === 0) this.cardInventory.grantStarterCards();
     this.heroSkills = new HeroSkillStore(this.db);
@@ -124,7 +125,7 @@ export class App {
       login.render(this.root);
       return;
     }
-    // 已有 token：刷新页面后恢复用户/快照(否则 currentUserId 为空，房主判定失效)
+    // 已有 token：刷新页面后恢复/快照(否则 currentUserId 为空，房主判定失效)
     if (!authStore.user) {
       authStore.restore().then((result) => {
         if (!result) return this.mount();
@@ -276,10 +277,11 @@ export class App {
     if (this._noticesBound) return;
     this._noticesBound = true;
     installClassicCardTooltip(this);
+    installSkillTooltip(this);
     const refreshQuestGlow = () => {
       document.documentElement.dataset.questRewardReady = String(QuestView.hasClaimableReward(this.player?.level));
     };
-    // 2026-10-11 用户：「有任务已经完成但是没领取的时候，任务图标要有红色闪烁标志（右下角那个）」。
+    // 2026-10-11 ：「有任务已经完成但是没领取的时候，任务图标要有红色闪烁标志（右下角那个）」。
     // 红色闪烁样式其实早就有了（ClassicCardTooltip.css 的 html[data-quest-reward-ready="true"]），
     // 但这里**只监听 clbwz:quest-state**；而任务进度推进时 QuestView.dispatch 发的是
     // **clbwz:quest-progress** → 打完一局/完成条件后徽章不亮（这才是"没有闪烁"的原因）。
@@ -325,7 +327,7 @@ export class App {
     if (next) this.showGlobalNotice(next.title, next.desc);
   }
 
-  handleBattleResult({ won, stage, drops = [], durationMs = 0, mode = 'pve' }) {
+  handleBattleResult({ won, stage, drops = [], durationMs = 0, mode = 'pve', inlineRewards = false }) {
     // PVP 任务由 BattleView 按局上报；房间奖励由服务器结算并刷新快照。
     if (mode === 'pvp' || mode === 'boss') return;
     if (authStore.isLoggedIn()) {
@@ -350,12 +352,12 @@ export class App {
         if (won) this._pendingBoss = null;
         QuestView.dispatch('gold_gain', { amount: Number(result.goldGain) || 0 });
         this.updatePlayerDisplay();
-        this.showGlobalNotice(won ? '冒险胜利' : '战斗结束',
+        if (!inlineRewards) this.showGlobalNotice(won ? '冒险胜利' : '战斗结束',
           `金币 +${Number(result.goldGain) || 0}；经验 +${Number(result.expGain) || 0}。奖励已入库。`);
         return result;
       }).catch(error => {
         if (authStore.token !== rewardToken) return { ok: false, accountChanged: true };
-        this.showGlobalNotice('奖励结算失败', '奖励尚未确认入库，请保留本局结果并检查连接。');
+        if (!inlineRewards) this.showGlobalNotice('奖励结算失败', '奖励尚未确认入库，请保留本局结果并检查连接。');
         console.warn('[battle-rewards] settlement failed', error);
         return { ok: false };
       });
@@ -369,6 +371,7 @@ export class App {
     // 2026-10-11：噩梦档首通奖励也要 x2.5/x1.6（单机结算与服务端保持一致）
     if (special.firstClear) special.rewards = scaleRewardsForNightmare(special.rewards, stage);
     const specialText = [];
+    const persistedDrops = [], rewardNotes = [];
     const dropTotals = new Map();
     for (const drop of Array.isArray(drops) ? drops : []) {
       const itemId = Number(drop?.itemId);
@@ -379,7 +382,7 @@ export class App {
     for (const [itemId, count] of dropTotals) {
       const item = this.itemDb.getById(itemId);
       const img = getCraftMaterialImage(itemId);
-      // 2026-10-10：专属 DNA 的通用图返回 null（那是"通用 DNA 图"，用户指出用错了），
+      // 2026-10-10：专属 DNA 的通用图返回 null（那是"通用 DNA 图"，指出用错了），
       // 这里改用图集里它**自己**的那一格（如 带刀侍卫DNA → 30015）。
       const dnaSprite = img ? null : getCraftMaterialAtlasSprite(itemId);
       const iconHtml = img
@@ -388,8 +391,10 @@ export class App {
           ? `<span style="display:inline-block;width:34px;height:34px;vertical-align:middle;margin-right:6px;border-radius:6px;background:#243b24 url('${dnaSprite.image}') -${dnaSprite.x}px -${dnaSprite.y}px no-repeat;transform:scale(${Math.min(1, 34 / Math.max(dnaSprite.width, dnaSprite.height)).toFixed(3)});"></span>`
           : '';
       if (this.inventory.addItem(itemId, count)) {
+        persistedDrops.push({itemId,count});
         specialText.push(`<div style="text-align:left;margin:4px 0;">${iconHtml}战斗掉落：${item.name} ×${count}</div>`);
       } else {
+        rewardNotes.push(`背包已满，未获得${item.name} ×${count}`);
         specialText.push(`<div style="text-align:left;margin:4px 0;">${iconHtml}掉落未拾取（背包已满）：${item.name} ×${count}</div>`);
       }
     }
@@ -404,11 +409,12 @@ export class App {
         } else if (entry.type === 2) {
           const result = this.cardInventory.addCard(entry.amount, 0, { craftQuality: 1 });
           if (result.ok) {
+            rewardNotes.push('首通卡牌 · ' + (this.db.getById(entry.amount)?.name ?? entry.amount));
             specialText.push(`\u9996\u901a\u5361\u724c\uff1a ${this.db.getById(entry.amount)?.name ?? entry.amount}`);
             QuestView.dispatch('card_collect', { count: 1 });
           }
         } else if (entry.type === 1) {
-          this.inventory.addItem(entry.amount, 1);
+          if (this.inventory.addItem(entry.amount, 1)) persistedDrops.push({itemId:entry.amount,count:1});
           specialText.push(`\u9996\u901a\u9053\u5177\uff1a ${entry.amount}`);
         }
       }
@@ -419,6 +425,8 @@ export class App {
     QuestView.dispatch('gold_gain', { amount: totalGold });
     this.updatePlayerDisplay();
     const levelText = progress.levelsGained > 0 ? `\uff0c\u7b49\u7ea7 ${progress.level}` : '';
+    if (inlineRewards) return {ok:true, goldGain:totalGold, expGain:totalExp, firstClear:special.firstClear,
+      persistedDrops, rewardNotes, levelGained:progress.levelsGained > 0 ? progress.level : null};
     const dropHtml = specialText.length ? `<div style="margin-top:8px;">${specialText.join('')}</div>` : '';
     this.showGlobalNotice(
       won ? '\u5192\u9669\u80dc\u5229' : '\u6218\u6597\u7ed3\u675f',
@@ -436,7 +444,7 @@ export class App {
     if (!CITY_BGM_ROUTES.has(route)) return;
     const fromBattle = prevRoute === 'battle';
     const firstBoot = audio.getBgmKey() == null;
-    // 2026-10-09（用户要求）：大厅音乐按设置取地址（音乐A = 新大厅曲，音乐B = 原主城曲）。
+    // 2026-10-09（要求）：大厅音乐按设置取地址（音乐A = 新大厅曲，音乐B = 原主城曲）。
     audio.playBgm('city', { fade: fromBattle || firstBoot, src: lobbyMusicSrc() });
     // 首次进大厅弹一次「选择大厅音乐（可试听）」，选完记在设置里，之后不再弹（设置页仍可改）。
     maybeShowLobbyMusicIntro();

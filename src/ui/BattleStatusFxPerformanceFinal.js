@@ -174,6 +174,23 @@ function fillDotFlags(unit, now) {
 function drawStatusEffectsCached(ctx, unit, engine, layout) {
   const { cellTop, cx, footY, circleSize } = layout;
   const now = finite(engine?.time);
+  if (unit.debuffImmuneUntil > now && unit.alive !== false) {
+    const phase = (now * .8 + (Number(unit.uid) || 0) * .17) % 1;
+    const pulse = Math.sin(Math.PI * phase);
+    const size = Math.max(2, circleSize * .065) * (.65 + .35 * pulse);
+    ctx.save();
+    ctx.globalAlpha *= .38 + .58 * pulse;
+    ctx.translate(cx + circleSize * .28, footY - layout.portraitH * .61 - phase * 5);
+    ctx.beginPath();
+    ctx.moveTo(0, -size);
+    ctx.quadraticCurveTo(0, -size * .15, size * .72, 0);
+    ctx.quadraticCurveTo(0, size * .15, 0, size);
+    ctx.quadraticCurveTo(0, size * .15, -size * .72, 0);
+    ctx.quadraticCurveTo(0, -size * .15, 0, -size);
+    ctx.fillStyle = '#fff2bd';
+    ctx.fill();
+    ctx.restore();
+  }
   const frozen = Boolean(unit.frozenUntil && now < unit.frozenUntil);
   const stunned = Boolean(unit.stunnedUntil && now < unit.stunnedUntil);
   const slowed = Boolean(unit.slowedUntil && now < unit.slowedUntil);

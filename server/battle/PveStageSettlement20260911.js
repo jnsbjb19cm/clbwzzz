@@ -69,7 +69,7 @@ export async function settlePveStageForPlayer(conn, userId, { stageId, stage, wo
   const id = String(stageId ?? stage?.stage_id ?? '').trim();
   const summary = { gold: 0, exp: 0, honor: 0, items: [], firstClear: false, level: 1 };
 
-  // 2026-10-11 噩梦模式奖励（用户：奖励 x2.5、材料 x1.6、材料爆率更高、专属材料）
+  // 2026-10-11 噩梦模式奖励（：奖励 x2.5、材料 x1.6、材料爆率更高、专属材料）
   const NIGHTMARE = {
     difficulty: 3,
     goldExpMult: 2.5,
@@ -111,7 +111,7 @@ export async function settlePveStageForPlayer(conn, userId, { stageId, stage, wo
     }
     summary.honor += existing ? 10 : 50;
 
-    // 2026-10-11 用户：「但是没啥专属道具的」→ 噩梦不发专属材料（游戏里没这个道具）
+    // 2026-10-11 ：「但是没啥专属道具的」→ 噩梦不发专属材料（游戏里没这个道具）
 
     if (!existing) {
       summary.firstClear = true;

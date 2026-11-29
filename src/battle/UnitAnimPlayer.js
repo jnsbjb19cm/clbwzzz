@@ -1,6 +1,9 @@
 const metaCache = new Map();
 import { loadSharedImage, loadSharedAssetJson } from '../core/SharedImageAssets20261013.js';
+import { drawStatusSpriteFrame } from './StatusSpriteFrameCache20261013.js';
 import { presentationFrame } from './UnitFramePresentation.js';
+import { CORN_VIDEO_ANIMATION } from './CornVideoAnimation.js';
+import { FROST_VIDEO_ANIMATION } from './FrostVideoAnimation.js';
 /** loadAnimPack 完成后立即可用，避免 preload 判定过严导致 ready 为空 */
 const resolvedPacks = new Map();
 let skipAnimRes = null;
@@ -82,7 +85,9 @@ const ANIM_CACHE_BUST = '20260826a';
 // 31/57 已重新烘焙黑色面部细节，JSON 与 PNG 必须同时避开修复前的缓存。
 const DARK_FEATURE_ANIM_CACHE_BUST = '20260909-dark-features';
 function animationCacheVersion(res) {
-  if (String(res) === '70') return '20261018-corn-idle';
+  if (String(res) === '77') return '20261124-frost-pages';
+  if (String(res) === '70') return '20261123-hd-video';
+  if (String(res) === '88') return '20261026-ice-shield-death';
   if (String(res) === '8') return '20260909-bigear-mouth';
   return ['31', '57'].includes(String(res)) ? DARK_FEATURE_ANIM_CACHE_BUST : ANIM_CACHE_BUST;
 }
@@ -211,9 +216,10 @@ function ensureDeferredMainSheet(pack, res) {
 function frameSource(pack, state, frameIndex, res) {
   const stateSheet = pack?.stateSheets?.[state];
   if (stateSheet?.sheet) {
+    const frame = stateSheet.frames[frameIndex] ?? stateSheet.frames.at(-1);
     return {
-      sheet: stateSheet.sheet,
-      frame: stateSheet.frames[frameIndex] ?? stateSheet.frames.at(-1),
+      sheet: stateSheet.pages?.[frame.page ?? 0] ?? stateSheet.sheet,
+      frame,
       originX: stateSheet.originX,
       originY: stateSheet.originY,
       packed: true,
@@ -249,10 +255,12 @@ async function loadAnimPack(res) {
       // before publishing the pack so the first attack cannot show idle pixels.
       if (meta.stateSheets) {
         const entries = await Promise.all(Object.entries(meta.stateSheets).map(async ([state,file]) => {
-          if (!/^[a-zA-Z0-9_.-]+\.png$/.test(file)) return null;
-          const image = await loadImage(`/sprites/unit_anim/${file}?v=${animationCacheVersion(key)}`);
-          return image && meta.animations?.[state]?.frames?.length ? [state,{
-            sheet:image,frames:meta.animations[state].frames,originX:0,originY:0,
+          const files = Array.isArray(file) ? file : [file];
+          if (!files.length || files.some(name => !/^[a-zA-Z0-9_.-]+\.png$/.test(name))) return null;
+          const pages = await Promise.all(files.map(name => loadImage(`/sprites/unit_anim/${name}?v=${animationCacheVersion(key)}`)));
+          const [originX, originY] = meta.stateSheetOrigins?.[state] ?? [0, 0];
+          return pages.every(Boolean) && meta.animations?.[state]?.frames?.length ? [state,{
+            sheet:pages[0], pages, frames:meta.animations[state].frames, originX, originY,
             frameW:meta.frameW,frameH:meta.frameH,
           }] : null;
         }));
@@ -585,7 +593,11 @@ export class UnitAnimPlayer {
     // fallback 用 3.5s（≈80帧@24fps 完整时长上限）：preload 异步未完成时，
     // 若 fallback 太短(0.45/1.5s)，攻击动画(如蘑菇仙人画法阵在帧34+)会被截断、
     // 且 skillFx 时长(attackDuration-bubbleDelay)随之缩短导致特效显示不完全。
-    return animationDuration(anim, 3.5, atkState);
+    const fallback = Number(unit.res) === 70
+      ? CORN_VIDEO_ANIMATION.attackFrames / CORN_VIDEO_ANIMATION.fps
+      : Number(unit.res) === 77
+        ? FROST_VIDEO_ANIMATION.attackFrames / FROST_VIDEO_ANIMATION.fps : 3.5;
+    return animationDuration(anim, fallback, atkState);
   }
 
   resolveAnimationDuration(unit, state, fallback = 1.5) {
@@ -624,6 +636,7 @@ export class UnitAnimPlayer {
     if (anim?.releaseFrame != null && anim.frameRate) {
       return Math.max(0, Math.min(duration, anim.releaseFrame / effectiveFrameRate(anim, atkState)));
     }
+    if (Number(unit.res) === 70) return CORN_VIDEO_ANIMATION.releaseFrame / CORN_VIDEO_ANIMATION.fps;
     const ratio = anim?.releaseRatio ?? pack?.meta?.attackReleaseRatio ?? 0.42;
     return Math.max(0.08, Math.min(duration * 0.7, duration * ratio));
   }
@@ -686,8 +699,10 @@ export class UnitAnimPlayer {
     // 防抖：同一攻击动画已在播放时不重置（防止高频触发导致动画反复从头"跳一半"）
     if (unit._attackAnimUntil && engine.time < unit._attackAnimUntil) return;
     const attackDuration = this.resolveAttackDuration(unit, duration);
-    unit._attackAnimStartedAt = engine.time;
-    unit._attackAnimUntil = engine.time + attackDuration;
+    const openingOffset = Number(unit.res) === 70 && unit._cornOpeningShotPending === true
+      ? CORN_VIDEO_ANIMATION.releaseFrame / CORN_VIDEO_ANIMATION.fps : 0;
+    unit._attackAnimStartedAt = engine.time - openingOffset;
+    unit._attackAnimUntil = engine.time + Math.max(0, attackDuration - openingOffset);
     if (unit.isMovable?.()) {
       unit._attackLockCol = unit.col;
       unit._attackLockUntil = unit._attackAnimUntil;
@@ -698,9 +713,10 @@ export class UnitAnimPlayer {
       this.ensureLoaded([key]);
       pack = this.ready.get(key);
     }
-    if (!pack) return;
-    const atkState = pickAnimState(pack, unit, 'attacking') ?? 'attacking';
-    this.clocks.set(`${unit.uid}:${atkState}`, 0);
+    // Seed the clock before preload finishes too: opening shots skip wind-up.
+    if (!pack && Number(unit.res) !== 70) return;
+    const atkState = pack ? (pickAnimState(pack, unit, 'attacking') ?? 'attacking') : 'attacking';
+    this.clocks.set(`${unit.uid}:${atkState}`, openingOffset);
   }
 
   triggerState(unit, engine, state, duration) {
@@ -761,16 +777,21 @@ export class UnitAnimPlayer {
 
   ensureLoaded(resSet) {
     const skip = skipAnimRes;
-    const missing = [...resSet].filter((res) => {
+    const requests = this._visualRequests ??= new Map();
+    for (const res of resSet) {
       const key = String(res);
-      if (skip?.has(key)) return false;
-      if (this.ready.has(key) || resolvedPacks.has(key)) {
-        if (!this.ready.has(key)) this.ready.set(key, resolvedPacks.get(key));
-        return false;
+      if (skip?.has(key) || this.ready.has(key)) continue;
+      if (resolvedPacks.has(key)) {
+        this.ready.set(key, resolvedPacks.get(key));
+        continue;
       }
-      return true;
-    });
-    if (missing.length) void this.preload(new Set(missing));
+      if ((requests.get(key) ?? 0) > Date.now()) continue;
+      requests.set(key, Infinity);
+      void this.preload([key]).catch(() => {}).finally(() => {
+        if (this.ready.has(key)) requests.delete(key);
+        else requests.set(key, Date.now() + 2000);
+      });
+    }
   }
 
   async awaitReady(res, timeoutMs = 2500) {
@@ -862,12 +883,6 @@ export class UnitAnimPlayer {
     let pack = this.ready.get(key) ?? resolvedPacks.get(key);
     if (!pack) {
       this.ensureLoaded([key]);
-      const pending = metaCache.get(key);
-      if (pending?.then) {
-        void pending.then((p) => registerPack(key, p, this.ready));
-      } else {
-        void loadAnimPack(key).then((p) => registerPack(key, p, this.ready));
-      }
       return false;
     }
     if (!this.ready.has(key)) this.ready.set(key, pack);
@@ -997,7 +1012,7 @@ export class UnitAnimPlayer {
     } else {
       dx = stableLeft + (drawBounds.left - scaleBounds.left) * scale;
     }
-    const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
+    const footAnchored = footY != null || FOOT_ANCHOR_RES.has(resNum(unit));
     // 2026-10-11：把是否攻击姿态传下去 —— 待机与攻击用不同偏移（西瓜太郎浮空 vs 攻击错位）
     const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying, attacking: Boolean(attackAnchor) });
     const footPad = pack.meta.footOpaqueInset ?? 0;
@@ -1025,8 +1040,8 @@ export class UnitAnimPlayer {
     // 非基地单位仍 clamp 进画布；攻击基地时保持统一锚点，允许动作自然伸出边缘，避免回弹。
     if (!Number.isFinite(dx)) dx = boxX;
     if (!Number.isFinite(dy)) dy = boxY;
-    if (dy < 0) dy = 0;
-    if (dx < 0 && !unit.attackingBase) dx = 0;
+    // The battlefield has visual overscan. Clamping to logical zero detaches
+    // idle sprites from their pedestals and makes them jump on attack.
     const anchorOffsetX = resolveFrameAnchorOffset(unit.res, state, fr, flipX);
     const shiftedDx = dx + anchorOffsetX * scale;
 
@@ -1035,9 +1050,9 @@ export class UnitAnimPlayer {
     if (flipX) {
       ctx.translate(shiftedDx + dw, dy);
       ctx.scale(-1, 1);
-      ctx.drawImage(source.sheet, srcX, srcY, srcW, srcH, 0, 0, dw, dh);
+      drawStatusSpriteFrame(ctx, source.sheet, srcX, srcY, srcW, srcH, 0, 0, dw, dh);
     } else {
-      ctx.drawImage(source.sheet, srcX, srcY, srcW, srcH, shiftedDx, dy, dw, dh);
+      drawStatusSpriteFrame(ctx, source.sheet, srcX, srcY, srcW, srcH, shiftedDx, dy, dw, dh);
     }
     ctx.restore();
     return true;

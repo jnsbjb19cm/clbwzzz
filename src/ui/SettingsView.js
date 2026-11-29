@@ -54,7 +54,7 @@ export class SettingsView {
     const bgmCity = gameSettings.get('bgmCity') !== false;
     const bgmRoom = gameSettings.get('bgmRoom') !== false;
     const bgmBattle = gameSettings.get('bgmBattle') !== false;
-    // 2026-10-09（用户要求）：大厅音乐二选一，默认 A（新大厅曲 homehall.wav）。
+    // 2026-10-09（要求）：大厅音乐二选一，默认 A（新大厅曲 homehall.wav）。
     const lobbyMusic = lobbyMusicChoice();
 
     root.innerHTML = `
@@ -87,6 +87,12 @@ export class SettingsView {
             <h3>界面</h3>
             <label class="gset-row gset-row-check">显示卡牌名称<input id="setting-names" type="checkbox" ${showCardName ? 'checked' : ''} /></label>
             <label class="gset-row gset-row-check">图鉴：未获得的卡显示为剪影<input id="setting-gallery-silhouette" type="checkbox" ${silhouette ? 'checked' : ''} /></label>
+            <label class="gset-row">主城水流与猫头鹰
+              <select id="setting-city-river">
+                <option value="system">跟随系统动画设置</option><option value="play">始终播放</option><option value="still">静止</option>
+              </select>
+            </label>
+            <label class="gset-row gset-row-check">升星成功时显示刮金动画<input id="setting-smithy-reveal" type="checkbox" ${gameSettings.get('smithyStarReveal') ? 'checked' : ''} /></label>
             <label class="gset-row gset-row-check">显示普通品质底座<input id="setting-low-pedestal" type="checkbox" ${showLowPedestal ? 'checked' : ''} /></label>
             <label class="gset-row gset-row-check">背包自动整理<input id="setting-bag-auto" type="checkbox" ${bagAuto ? 'checked' : ''} /></label>
             <p class="gset-hint">关闭剪影时（默认）未获得的卡也正常显示立绘；背包自动整理会在打开背包时按品质/等级排序。</p>
@@ -127,7 +133,7 @@ export class SettingsView {
 
   /**
    * 危险操作的游戏内确认弹窗（与铁匠铺一致，不用浏览器 confirm）。
-   * 2026-09-11：暂时没有调用方（原来的重置/重看教程入口已按用户要求移除），保留给后续危险设置项。
+   * 2026-09-11：暂时没有调用方（原来的重置/重看教程入口已按要求移除），保留给后续危险设置项。
    */
   confirm(message, { confirmText = '确定', cancelText = '取消' } = {}) {
     return new Promise((resolve) => {
@@ -157,7 +163,7 @@ export class SettingsView {
     });
   }
 
-  /** 面板底部的小提示（原来的常驻说明块已按用户要求去掉，改成短暂提示）。 */
+  /** 面板底部的小提示（原来的常驻说明块已按要求去掉，改成短暂提示）。 */
   flash(message) {
     const toast = this.root?.querySelector('#setting-toast');
     if (!toast) return;
@@ -208,6 +214,14 @@ export class SettingsView {
     root.querySelector('#setting-gallery-silhouette').addEventListener('change', (e) => {
       gameSettings.set('gallerySilhouetteUnowned', e.target.checked);
     });
+    const riverMotion = root.querySelector('#setting-city-river');
+    riverMotion.value = gameSettings.get('cityRiverMotion');
+    riverMotion.addEventListener('change', () => {
+      const value = gameSettings.set('cityRiverMotion', riverMotion.value);
+      const stage = document.querySelector('.classic-city-stage');
+      if (stage) stage.dataset.cityMotion = value;
+    });
+    root.querySelector('#setting-smithy-reveal')?.addEventListener('change', e => gameSettings.set('smithyStarReveal', e.target.checked));
     root.querySelector('#setting-low-pedestal')?.addEventListener('change', (e) => {
       gameSettings.set('showLowQualityPedestal', e.target.checked);
     });
@@ -269,7 +283,7 @@ export class SettingsView {
       });
     }
 
-    // 2026-10-09（用户要求）：大厅音乐二选一（音乐A / 音乐B）。
+    // 2026-10-09（要求）：大厅音乐二选一（音乐A / 音乐B）。
     // 仍然用 'city' 这个键播放，所以 BGM 总开关 / 主城 BGM / 静音 / 音量都不受影响。
     root.querySelector('#setting-lobby-music').addEventListener('click', (e) => {
       const choice = e.target.closest('[data-lobby-music]')?.dataset.lobbyMusic;

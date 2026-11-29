@@ -210,7 +210,7 @@ export function bindClassicChat(root, { onSend } = {}) {
     }
     try {
       await socket.sendLobbyChat(value, channel, targetId);
-      // 2026-10-09（用户报「世界频道发了任务不涨」）：
+      // 2026-10-09（报「世界频道发了任务不涨」）：
       // 主城聊天走的是这一条（ClassicCityChrome 的 send → sendLobbyChat），
       // 之前只在房间聊天（LobbyChatPatch / RoomChatMerge）里上报，所以主城发言永远不计数。
       if (channel === 'world') emitQuestEvent('world_chat', { count: 1 });

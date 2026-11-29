@@ -91,11 +91,10 @@ export class RoomUtilityOverlay {
     const win = overlay.querySelector('.room-utility-window');
     win.style.cssText = [
       'position:relative',
-      'width:min(94vw,1480px)',
-      'height:min(90vh,860px)',
+      'width:100%',
+      'height:100%',
       'overflow:hidden',
-      'border:2px solid rgba(119,212,220,.9)',
-      'border-radius:12px',
+      'border:0',
       'background:#132c32',
       'box-shadow:0 18px 60px rgba(0,0,0,.55)',
     ].join(';');
@@ -111,6 +110,8 @@ export class RoomUtilityOverlay {
       if (event.target === overlay) this.close();
     });
     roomRoot.append(overlay);
+    overlay.setAttribute('popover', 'manual');
+    overlay.showPopover();
     this.node = overlay;
     return overlay;
   }

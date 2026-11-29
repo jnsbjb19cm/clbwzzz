@@ -1,6 +1,6 @@
 import { WAVE_FIRST_DELAY, WAVE_INTERVAL, getAttackCooldown } from './BattleConfig.js';
 
-// 2026-10-12 用户：简单难度所有波次拉长为原来的 1.3 倍。
+// 2026-10-12 ：简单难度所有波次拉长为原来的 1.3 倍。
 // 只影响简单(difficulty 0)；普通/困难/噩梦保持原节奏。
 const SIMPLE_WAVE_STRETCH = 1.3;
 function isSimpleStage(stage) {

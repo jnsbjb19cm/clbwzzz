@@ -1,0 +1,99 @@
+/* Compact game-panel layout: repeated spacing, aligned edges, grouped actions. */
+.endless-page.endless-compact{width:min(1100px,100%);height:100%;margin:0 auto;padding:12px 18px 22px;background:#e7edda;font-size:13px;border-inline:1px solid #8d9f77}
+.endless-compact .endless-header{min-height:64px;height:64px;margin:-12px -18px 10px;padding:10px 18px;border-bottom:2px solid #8d9e65;box-shadow:none}
+.endless-compact .endless-header h1{font-size:22px;letter-spacing:2px;margin:0}
+.endless-compact .endless-header small{font-size:10px;letter-spacing:1px}
+.endless-compact button,.endless-compact input{font-size:13px;min-height:32px;padding:6px 12px;border-radius:4px;box-shadow:none}
+.endless-compact .endless-tabs{gap:6px;margin-bottom:6px}
+.endless-compact .endless-tabs button{min-width:118px}
+.endless-compact .endless-meta{font-size:10px;margin:0 0 8px;gap:8px}
+.endless-compact .endless-meta>span{padding-right:8px}
+.endless-compact .endless-journey{padding:8px 12px;min-height:42px;border-radius:5px;gap:12px;justify-content:flex-start;box-shadow:none}
+.endless-compact .endless-journey strong{font-size:20px;line-height:24px}
+.endless-compact .endless-journey span{font-size:12px;color:#fff1b6}
+.endless-compact .endless-journey small{margin-left:auto;font-size:11px;letter-spacing:0}
+.endless-compact .endless-stats{margin:6px 0 8px;border-radius:4px}
+.endless-compact .endless-stats span{padding:7px 9px;min-width:0;font-size:11px}
+.endless-compact .endless-stats span:nth-child(4){display:none}
+.endless-compact .endless-progress{margin:0 0 8px;padding:6px 12px;gap:8px;border-radius:4px}
+.endless-compact .endless-progress>div{gap:2px}
+.endless-compact .endless-progress b{font-size:12px}
+.endless-compact .endless-progress small{font-size:10px}
+.endless-compact .endless-progress li span{width:22px;height:22px;font-size:11px}
+.endless-compact .endless-progress li+li:before{top:11px}
+.endless-compact .endless-rosterstrip{display:flex;gap:10px;align-items:center;padding:8px 10px;margin:0 0 8px;border:1px solid #a7b996;background:#f4f5e7;border-radius:5px}
+.endless-rosterstrip>b{font-size:12px;white-space:nowrap}
+.endless-roster-thumbs{display:flex;flex:1;gap:4px;min-width:0;overflow-x:auto}
+.endless-rosterstrip button{flex-shrink:0}
+.endless-compact .endless-rosterstrip .endless-card{width:40px;height:46px;padding:8px 1px 0}
+.endless-compact .endless-rosterstrip .endless-card img{width:36px;height:35px}
+.endless-compact .endless-rosterstrip .endless-card>span:not(.endless-card-stars),.endless-compact .endless-rosterstrip .endless-card>small{display:none}
+.endless-compact h2{font-size:18px;margin-bottom:8px}
+.endless-compact h3{font-size:14px;margin-bottom:6px}
+.endless-compact p{line-height:1.55;margin-bottom:8px}
+.endless-compact .endless-panel,.endless-compact .endless-start-grid article{padding:12px 14px;border-radius:5px;border-top-width:2px;box-shadow:none}
+.endless-compact .endless-panel+.endless-panel{margin-top:8px}
+.endless-compact .endless-cards{gap:6px;margin:8px 0}
+.endless-compact .endless-card{width:68px;padding:10px 3px 4px;font-size:10px}
+.endless-compact .endless-card img{width:54px;height:54px}
+.endless-compact .endless-card small{font-size:9px}
+.endless-compact .endless-card-stars{font-size:9px;top:0}
+.endless-compact .endless-cards b{font-size:11px;margin-top:2px}
+.endless-compact .endless-battle-actions{margin-top:8px;padding-top:8px;gap:8px}
+.endless-compact .endless-battle-actions .primary{min-width:130px}
+.endless-compact .endless-encounter{position:relative}
+.endless-compact .endless-encounter>h2{padding-right:165px;min-height:32px;display:flex;align-items:center}
+.endless-compact .endless-encounter .endless-battle-actions{position:absolute;top:8px;right:14px;border:0;padding:0;margin:0}
+.endless-compact .endless-secondary,.endless-compact .endless-loadout{margin:8px 0;border:1px solid #a7b996;border-radius:4px;background:#f4f5e7}
+.endless-compact .endless-secondary>summary,.endless-compact .endless-loadout>summary{padding:8px 12px;cursor:pointer;font-size:12px;color:#365232}
+.endless-compact .endless-secondary>.endless-panel{border:0;border-top:1px solid #bac8a8;margin:0;border-radius:0}
+.endless-compact .endless-bounty-options,.endless-compact .endless-contract-options{gap:8px;margin:8px 0}
+.endless-compact .endless-bounty-options button,.endless-compact .endless-contract-options button{min-height:95px;margin:0;padding:10px;border-top-width:2px;gap:5px}
+.endless-compact .endless-bounty-options strong,.endless-compact .endless-contract-options strong{font-size:15px;letter-spacing:0}
+.endless-compact .endless-bounty-options small,.endless-compact .endless-contract-options small{font-size:12px}
+.endless-compact .endless-routes{gap:8px;margin:8px 0}
+.endless-compact .endless-routes button{min-height:125px;padding:12px;gap:6px;border-radius:5px}
+.endless-compact .endless-routes button:before{font-size:20px}
+.endless-compact .endless-routes strong{font-size:18px;letter-spacing:0}
+.endless-compact .endless-routes small{font-size:12px}
+.endless-compact .endless-event-actions{gap:8px}
+.endless-compact .endless-event-actions button{min-height:70px;padding:10px;gap:5px}
+.endless-compact .endless-event-actions strong{font-size:14px}
+.endless-compact .endless-event-actions small{font-size:12px}
+.endless-compact .endless-confirm{position:static;margin:8px 0;padding:10px 12px;gap:10px;box-shadow:none;border-radius:5px}
+.endless-compact .endless-confirm strong{font-size:14px}
+.endless-compact .endless-confirm small{font-size:10px;margin-bottom:2px}
+.endless-compact .endless-confirm p{font-size:12px;margin:2px 0 0}
+.endless-compact .endless-camp-summary{margin:8px 0;padding:10px;border-radius:4px;gap:12px}
+.endless-compact .endless-camp-summary strong{font-size:17px}
+.endless-compact .endless-bottom{padding:12px;gap:16px}
+.endless-compact .endless-help{margin-top:10px;padding-top:10px;font-size:12px}
+.endless-compact .endless-intro{padding:6px 0}
+.endless-compact .endless-intro h2{font-size:20px}
+.endless-compact .endless-intro p{font-size:12px}
+.endless-compact .endless-start-grid{gap:10px}
+.endless-compact .endless-start-grid .endless-cards{margin:8px 0 10px}
+.endless-compact .endless-start-grid .endless-card{width:60px}
+.endless-compact .endless-start-grid .endless-card img{width:48px;height:48px}
+@media(min-width:1100px){.endless-page.endless-compact{box-shadow:0 0 24px #1a362d25}}
+@media(max-width:650px){
+ .endless-page.endless-compact{padding:10px 10px 20px}
+ .endless-compact .endless-header{margin:-10px -10px 8px;padding:8px 10px}
+ .endless-compact .endless-header h1{font-size:20px}
+ .endless-compact .endless-progress{flex-direction:row;align-items:center}
+ .endless-compact .endless-progress ol{align-self:auto}
+ .endless-compact .endless-progress>div{max-width:48%}
+ .endless-compact .endless-progress>div>small{display:none}
+ .endless-compact .endless-rosterstrip{flex-wrap:wrap;gap:6px}
+ .endless-roster-thumbs{order:3;flex-basis:100%}
+ .endless-rosterstrip>button{margin-left:auto}
+ .endless-compact .endless-stats span{flex:1 1 30%}
+ .endless-compact .endless-journey{flex-wrap:wrap;gap:6px 12px}
+ .endless-compact .endless-journey small{flex-basis:100%;margin:0}
+ .endless-compact .endless-routes button{min-height:95px}
+ .endless-compact .endless-confirm>div{flex-basis:100%}
+ .endless-compact .endless-confirm{flex-wrap:wrap}
+ .endless-compact .endless-confirm button{flex:1}
+ .endless-compact .endless-encounter>h2{padding-right:0}
+ .endless-compact .endless-encounter .endless-battle-actions{position:static;margin-top:8px}
+}

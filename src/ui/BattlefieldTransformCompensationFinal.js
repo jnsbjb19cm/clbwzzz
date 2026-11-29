@@ -93,7 +93,7 @@ function viewportColumnWidth() {
   return Math.max(170, Math.min(viewportWidth * 0.115, 280));
 }
 
-// 2026-10-11 用户：房间人机局进去还是沙堆 ✗
+// 2026-10-11 间人机局进去还是沙堆 ✗
 // 原因：本函数把背景图改写成"柱子图"，但只认识 rock/ice/mushroom ✗
 //       -> 新地图(forest/fire/beach/temple)没有分支 ✗ -> 一律落回黄沙的沙堆柱 ✗
 // 修：先按【当前场景】强制给出正确的柱子图 ✔，其余再走原有替换兜底
@@ -106,7 +106,7 @@ const SCENE_COLUMN_PAIR = {
   beach: '/battle/background/leftbeach.png',
   temple: '/battle/background/lefttemple.png',
 };
-// 2026-10-13 用户：冒险/普通 PVE 一律草原，不能吃 PVP 残留。
+// 2026-10-13 险/普通 PVE 一律草原，不能吃 PVP 残留。
 // 本文件的柱子在非 PVP 战斗里也会跑，之前直接读 window.__pvpMapScene（房间 roll 后不会清）
 // 与 [data-round3-scene]（PVP 绘制器写进 DOM 的属性）—— 于是打完 PVP 再打冒险，
 // 冒险关的左右基地柱会变成上一局 PVP 的地图（典型：4-2 变冰川）。
@@ -190,11 +190,14 @@ function alignPortalColumn(column, side) {
   if (!column) return;
   // 门户在 battle-immersive 类落地前创建，旧逻辑会永久锁住当时误测的 240px。
   // 每次对齐均按当前视口重算，宽屏和窗口缩放后都保持厚实边柱。
-  const width = viewportColumnWidth();
-  const height = Math.max(1, window.innerHeight);
+  const ice = /(?:left|right)ice-column\.png/i.test(column.style.backgroundImage);
+  const viewportHeight = Math.max(1, window.innerHeight);
+  const height = viewportHeight * (ice ? 1.08 : 1);
+  const width = ice ? height * (side === 'right' ? 564 : 766) / 1536 : viewportColumnWidth();
+  const edge = ice ? -Math.max(18, Math.min(window.innerWidth * .022, 44)) : 0;
 
   column.style.setProperty('position', 'fixed', 'important');
-  column.style.setProperty('top', '0px', 'important');
+  column.style.setProperty('top', `${ice ? -.04 * viewportHeight : 0}px`, 'important');
   column.style.setProperty('bottom', 'auto', 'important');
   column.style.setProperty('height', `${height}px`, 'important');
   column.style.setProperty('min-height', `${height}px`, 'important');
@@ -220,10 +223,10 @@ function alignPortalColumn(column, side) {
   column.style.setProperty('z-index', '8', 'important');
 
   if (side === 'right') {
-    column.style.setProperty('right', '0px', 'important');
+    column.style.setProperty('right', `${edge}px`, 'important');
     column.style.setProperty('left', 'auto', 'important');
   } else {
-    column.style.setProperty('left', '0px', 'important');
+    column.style.setProperty('left', `${edge}px`, 'important');
     column.style.setProperty('right', 'auto', 'important');
   }
 }

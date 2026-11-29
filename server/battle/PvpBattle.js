@@ -1,4 +1,5 @@
 import { sanitizeCustomCardName } from '../../src/core/constants.js';
+import { consumeFieldDamageTicks } from '../../src/battle/FieldDamageTicks.js';
 import { snapshotBattleKills } from '../../src/battle/BattleKillStats.js';
 import { resetSkillError } from '../../src/systems/ResetSkillEffects.js';
 
@@ -50,7 +51,7 @@ const {
   SKILL_SLOT_COUNT,
   getSkillCooldownSec,
   getSkillEffect,
-  getSkillMpCost,
+  getSkillMpCost, applyManaEconomy,
   isActiveSkillCard,
 } = await import('../../src/core/SkillRegistry.js');
 const { getSkillResolutionDelay } = await import('../../src/battle/SkillAnimationConfig.js');
@@ -235,6 +236,7 @@ export class PvpBattle {
     }
     return {
       loadout: [...state.loadout],
+      mpDiscounts: {...state.mpDiscounts},
       mp: round2(state.mp),
       maxMp: round2(state.maxMp),
       cooldowns,
@@ -333,21 +335,25 @@ export class PvpBattle {
     const effect = getSkillEffect(skillId);
     if (!card || !isActiveSkillCard(card) || !effect) throw new Error('技能无效');
     const target = normalizeTarget(effect, payload.target);
-    const mpCost = getSkillMpCost(card);
+    const mpCost = getSkillMpCost(card, state.mpDiscounts);
     if (state.mp < mpCost) throw new Error(`MP不足(需要 ${mpCost})`);
     const cooldown = Number(state.cooldowns[skillId]) || 0;
     if (cooldown > 0) throw new Error(`技能冷却中(${Math.ceil(cooldown)}秒)`);
 
+    const economy = applyManaEconomy(state, this.playerTalentBonuses.get(Number(userId)), state.loadout, skillId, effect);
     state.mp -= mpCost;
-    state.cooldowns[skillId] = getSkillCooldownSec(card);
+    state.cooldowns[skillId] = getSkillCooldownSec(card) + economy.extraCooldown;
     const applyAt = this.engine.time + getSkillResolutionDelay(skillId, 0.9);
-    state.pending.push({ userId: Number(userId), skillId, card, effect, target, team, applyAt });
+    const cast = { userId: Number(userId), skillId, card, effect: economy.effect, target, team, applyAt };
+    if (applyAt <= this.engine.time) this.applySkillCast(cast);
+    else state.pending.push(cast);
     this.engine.pushLog(`技能[${card.name}]已释放(${team})`);
 
     return {
       userId: Number(userId),
       team,
       skillId,
+      effectKind: effect.kind,
       target,
       applyAt: round2(applyAt),
       skill: this.publicSkillState(userId),
@@ -397,6 +403,7 @@ export class PvpBattle {
         targetTeam: cast.team === 'blue' ? 'enemy' : 'player',
         col: cast.target.col,
         dps: Number(cast.effect.dps) || 0,
+        nextDamageAt: this.engine.time + 1,
         until: this.engine.time + (Number(cast.effect.duration) || 0),
       });
       return;
@@ -430,16 +437,18 @@ export class PvpBattle {
   tickSkillFields(dt) {
     const now = this.engine.time;
     this.skillFields = this.skillFields.filter((field) => {
-      if (now >= field.until) return false;
       if (field.kind === 'fire_wall') {
-        for (const unit of [...this.engine.units]) {
-          if (!unit.alive || unit.team !== field.targetTeam) continue;
-          if (Math.abs(unit.col - field.col) < 0.55) {
-            this.engine.skills.applyContinuousDamage(unit, field.dps * dt);
+        const ticks = consumeFieldDamageTicks(field, now);
+        for (let tick = 0; tick < ticks; tick += 1) {
+          for (const unit of [...this.engine.units]) {
+            if (!unit.alive || unit.team !== field.targetTeam) continue;
+            if (Math.abs(unit.col - field.col) < 0.55) {
+              this.engine.skills.applyContinuousDamage(unit, field.dps);
+            }
           }
         }
       }
-      return true;
+      return now < field.until;
     });
   }
 
@@ -459,6 +468,7 @@ export class PvpBattle {
       strengthLv: unit.strengthLv,
       customName: unit.customName || null,
       alive: unit.alive !== false,
+      debuffImmuneUntil: round2(unit.debuffImmuneUntil || 0),
       slowedUntil: round2(unit.slowedUntil),
       frozenUntil: round2(unit.frozenUntil),
       stunnedUntil: round2(unit.stunnedUntil),

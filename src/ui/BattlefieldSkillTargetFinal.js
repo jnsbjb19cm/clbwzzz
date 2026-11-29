@@ -15,7 +15,7 @@ import skillPosData from '../data/skillPosition.json' with { type: 'json' };
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldSkillTargetFinal');
 const TOMATO_SKILL_ID = 500;
-const TOMATO_ANCHOR_OFFSET_Y = -CELL_H * 0.36;
+const TOMATO_ANCHOR_OFFSET_Y = 0; // Source-space anchor is handled by SkillAnimPlayer.
 
 const SKILL_POSITION = new Map();
 for (const row of skillPosData ?? []) {
@@ -83,11 +83,7 @@ function drawSkillFxTargeted(ctx, engine) {
       cx = Number(effect.fixedX);
     }
 
-    /*
-     * 番茄炸弹帧为 366×230，爆点位于画面下部；直接把整帧几何中心放到格心，
-     * 会让实际爆点落到目标格下方。将动画整体上移，使爆炸根点落在目标格中心。
-     */
-    if (skillId === TOMATO_SKILL_ID) cy += TOMATO_ANCHOR_OFFSET_Y;
+    // Keep logical target intact; the player places the source explosion anchor here.
 
     const size = CELL_W * Math.max(1.35, 1.35 + (Number(effect.radius) || 0) * 1.35);
     if (positionType === 4) {

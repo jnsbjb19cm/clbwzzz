@@ -40,12 +40,14 @@ function ensureHandFlickerLoop(view) {
     .filter((s) => String(s.name).startsWith('card-flicker'))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if (!frames.length) return;
+  const styles = frames.map(frame => flickerFrameStyle(frame));
+  let previousIndex = -1;
   const start = performance.now();
   const tick = (now) => {
     const idx = Math.floor((now - start) / (1000 / FLICKER_FPS)) % frames.length;
-    const frame = frames[idx];
-    if (frame) {
-      const st = flickerFrameStyle(frame);
+    if (idx !== previousIndex) {
+      previousIndex = idx;
+      const st = styles[idx];
       for (const el of document.querySelectorAll('#hand .slot-flicker')) {
         el.style.backgroundImage = st.backgroundImage;
         el.style.backgroundSize = st.backgroundSize;

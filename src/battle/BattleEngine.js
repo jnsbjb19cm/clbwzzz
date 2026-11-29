@@ -61,14 +61,14 @@ import { TALENT_NODE_MAP } from '../core/TalentRegistry.js';
 import { recordBattleKill } from './BattleKillStats.js';
 
 /**
- * 怪物吸尘器(34)（2026-09-12 用户要求）：
+ * 怪物吸尘器(34)（2026-09-12 要求）：
  *   - 放下后 3 秒才可以吸入（放置 CD）
  *   - 吞下后进入 56 秒消化期：期间**保持膨胀姿态**、不能攻击、不能再吞
  *   - 消化完毕播放"完毕"动画（素材里有 `digestEnd` 就播它）并回到待机
  */
 const SWALLOW_READY_DELAY = 3;
-// 2026-10-11 用户：怪物吸尘器消化时间 25 秒 → **56 秒**
-// 2026-10-12 用户：怪物吸尘器吸收时间应为 58s（此前 56s）
+// 2026-10-11 ：怪物吸尘器消化时间 25 秒 → **56 秒**
+// 2026-10-12 ：怪物吸尘器吸收时间应为 58s（此前 56s）
 const SWALLOW_DIGEST_SECONDS = 58;
 /** attacking 动画里身体最鼓的那一帧（像素统计：default 平均 4684 → 第 35 帧 5812 ≈ +24% 峰值） */
 const SWALLOW_PUFF_FRAME = 35;
@@ -299,6 +299,24 @@ export class BattleEngine {
     return projectileCanHitTargetLayer(projectile, target);
   }
 
+  firstProjectileContactInLane(projectile, previousX, lane) {
+    const direction = projectile.owner === 'player' ? 1 : -1;
+    if ((projectile.x - previousX) * direction < 0) return null;
+    const low = Math.min(previousX, projectile.x) - 1e-6;
+    const high = Math.max(previousX, projectile.x) + 1e-6;
+    let closest = null;
+    let best = Infinity;
+    for (const unit of this.units) {
+      if (!unit.alive || unit.team === projectile.owner || Math.abs(unit.lane - lane) > 0.01) continue;
+      const front = unit.col - direction * 0.5;
+      if (front < low || front > high || front * direction >= best) continue;
+      if (!this.isProjectileCollisionTarget(projectile, unit)) continue;
+      best = front * direction;
+      closest = unit;
+    }
+    return closest ? {unit: closest, front: best * direction} : null;
+  }
+
   isDebuffImmune(unit) {
     return Boolean(unit?.alive && unit.debuffImmuneUntil && this.time < unit.debuffImmuneUntil);
   }
@@ -373,7 +391,7 @@ export class BattleEngine {
   blocksMovement(blocker, mover) {
     if (!blocker.alive || blocker.team === mover.team || blocker.isLowTarget()) return false;
     // 2026-09-12：自爆单位(40/61/65)要**走到接触**才炸 —— 不能被"前面有敌人挡路"卡在一格外。
-    // 用户报告：热血火龙果碰到敌方单位就杵在那里不自爆；飞行水蜜桃相遇也不炸。
+    // 报告：热血火龙果碰到敌方单位就杵在那里不自爆；飞行水蜜桃相遇也不炸。
     if (isSuicideCard(mover)) return false;
     if (blocker.isTunnelProtected?.() || mover.isTunnelProtected?.()) return false;
     // 空地单位互相穿行；只有空中单位相撞后落地，才重新参与地面阻挡。
@@ -457,7 +475,7 @@ export class BattleEngine {
   }
 
   landCollidingAerialUnits(unit) {
-    if (!unit?.alive) return false;              // 死了就不谈落地（用户要求）
+    if (!unit?.alive) return false;              // 死了就不谈落地（要求）
     if (!unit?.isFlying?.()) return false;
     const contact = this.units.find((other) =>
       other !== unit
@@ -465,7 +483,7 @@ export class BattleEngine {
       && other.team !== unit.team
       && other.lane === unit.lane
       && other.isFlying?.()
-      // 2026-09-12（用户要求）：幻·飞行忍者(45)/飞行忍者(12) 碰到敌方**飞行**单位就要落地。
+      // 2026-09-12（要求）：幻·飞行忍者(45)/飞行忍者(12) 碰到敌方**飞行**单位就要落地。
       // 两个非自爆飞行单位会互相阻挡，最多走到约 1.0 格外，用 0.62 的"贴身"阈值永远判不到 ——
       // 放宽到 1.02（≈ 相邻即算碰到），相遇立刻请求落地（45 落地还会触发十字分身）。
       && Math.abs(Number(other.col) - Number(unit.col)) < AERIAL_CONTACT_COLS);
@@ -567,21 +585,24 @@ export class BattleEngine {
 
   /** 树精守卫(3x3)/ 巨型树精守卫(全屏)：己方生命上限 +10%(可叠加，上限50%) */
   updateMaxHpAuras() {
+    const globalByTeam = new Map();
+    const localGuards = [];
+    for (const guard of this.units) {
+      if (!guard.alive) continue;
+      if (guard.cardId === 103) globalByTeam.set(guard.team, (globalByTeam.get(guard.team) || 0) + 1);
+      if (guard.cardId === 68) localGuards.push(guard);
+    }
     for (const unit of this.units) {
       if (!unit.alive) continue;
-      let pct = 0;
-      for (const u of this.units) {
-        if (!u.alive || u.team !== unit.team || u === unit) continue;
-        if (u.cardId === 103) {
-          pct += 10;
-        } else if (u.cardId === 68) {
-          const dr = Math.abs(u.lane - unit.lane);
-          const dc = Math.abs(u.col - unit.col);
-          if (dr <= 1 && dc <= 1) pct += 10;
-        }
+      let count = (globalByTeam.get(unit.team) || 0) - (unit.cardId === 103 ? 1 : 0);
+      for (const guard of localGuards) {
+        if (count >= 5) break;
+        if (guard !== unit && guard.team === unit.team &&
+            Math.abs(guard.lane - unit.lane) <= 1 && Math.abs(guard.col - unit.col) <= 1) count++;
       }
+      const pct = 10 * Math.min(5, count);
       const target = pct > 0
-        ? Math.max(1, roundBattleAmount(((unit.baseMaxHp ?? unit.maxHp) * Math.min(50, pct)) / 100))
+        ? Math.max(1, roundBattleAmount(((unit.baseMaxHp ?? unit.maxHp) * pct) / 100))
         : 0;
       const current = unit._treeGuardBonus ?? 0;
       if (target !== current) {
@@ -657,7 +678,7 @@ export class BattleEngine {
     if (!this.canDeploy(lane, col, handIndex)) return false;
     const entry = this.deck[handIndex];
     const card = entry.card;
-    // 2026-10-11（用户：「拥有同类型多个卡牌，选择卡牌 a 进入游戏，带进去的却是另外的卡牌 b」）：
+    // 2026-10-11（：「拥有同类型多个卡牌，选择卡牌 a 进入游戏，带进去的却是另外的卡牌 b」）：
     // 这里原来直接拿 entry.bagIndex 去当前背包取实例，但「整理背包/自动整理」会**重排**背包数组，
     // 下标一错位就会取到**别的卡**的实例（品质/星级/名字前缀全跟着错，看起来就像换了一张卡）。
     // 现在三道防线：① 按指纹（同一张卡 + 品质 + 星级）校验；
@@ -773,7 +794,7 @@ export class BattleEngine {
     for (let i = 0; i < count; i++) {
       const lane = wave.lane != null && count === 1 ? wave.lane : Math.floor(Math.random() * 5);
       if (this.stage.adventure) {
-        // 2026-10-09（用户要求）：冒险补怪按"场上存活数"卡上限
+        // 2026-10-09（要求）：冒险补怪按"场上存活数"卡上限
         // （黑铁土豆雷：普通 ≤3、困难 ≤5）。波次是无限循环的，不卡上限会越堆越多。
         const aliveCap = adventureReinforceAliveCap(this.stage, card.id);
         if (aliveCap != null) {
@@ -830,7 +851,7 @@ export class BattleEngine {
   }
 
   placeEnemyUnit(card, lane, isBoss = false, preferredCol = null) {
-    // 2026-10-13 用户：蘑菇仙人(58) "最大存在 3 个"没生效 —— 查代码发现
+    // 2026-10-13 ：蘑菇仙人(58) "最大存在 3 个"没生效 —— 查代码发现
     // spawnEnemy() 里那份上限只覆盖"波次/滴灌"那条路，而这里是**另一条**出怪路径
     //（new BattleUnit 直接入队，没有任何上限判定）→ 从这里出的怪能绕过上限。
     // 现在把上限判定下沉到本函数（所有敌方出怪的底层入口），任何路径都不可能再超上限。
@@ -960,7 +981,7 @@ export class BattleEngine {
       this.processBattleTick();
     }
 
-    // 2026-10-12 用户：魅惑妖灵魅惑成功后，等攻击动画播完就**从战场移除自己**
+    // 2026-10-12 ：魅惑妖灵魅惑成功后，等攻击动画播完就**从战场移除自己**
     // 与地道工兵/钻地大蒜同一套：不播死亡动画、不走掉血、不计击杀/不掉落
     for (const u of this.units) {
       if (u && u._charmVanishAt && this.time >= u._charmVanishAt) {
@@ -1089,22 +1110,17 @@ export class BattleEngine {
   }
 
   doAreaHeal(lane, col, team, amount, radius = 1) {
+    const centerCol = Math.max(0, Math.min(COLS - 1, Math.round(col)));
+    const healAmt = roundBattleAmount(amount);
     let totalHealed = 0;
-    for (let dr = -radius; dr <= radius; dr++) {
-      for (let dc = -radius; dc <= radius; dc++) {
-        const tr = lane + dr;
-        const tc = col + dc;
-        if (tr < 0 || tr >= 5 || tc < 0 || tc >= COLS) continue;
-        for (const t of this.getUnitsAt(tr, tc)) {
-          if (t.team === team && t.hp < t.maxHp) {
-            const healAmt = roundBattleAmount(amount);
-            const healed = roundBattleAmount(Math.min(healAmt, t.maxHp - t.hp));
-            t.heal(healAmt);
-            this.spawnFloat(tr, tc, healed);
-            totalHealed += healed;
-          }
-        }
-      }
+    for (const target of this.units) {
+      if (!target.alive || target.team !== team || target.hp >= target.maxHp) continue;
+      const targetCol = this.getUnitGridCol(target);
+      if (Math.abs(target.lane - lane) > radius || Math.abs(targetCol - centerCol) > radius) continue;
+      const healed = roundBattleAmount(Math.min(healAmt, target.maxHp - target.hp));
+      target.heal(healAmt);
+      this.spawnFloat(target.lane, targetCol, healed);
+      totalHealed += healed;
     }
     return roundBattleAmount(totalHealed);
   }
@@ -1118,7 +1134,7 @@ export class BattleEngine {
       const flying = enemies.filter((e) => e.unit.isFlying());
       if (flying.length) candidates = flying;
     } else if (Number(unit.atkStyle) === 5) {
-      // 2026-10-12 用户：玉米炮手/幼小玉米的对空**削弱** —— 单独一档(5=弱对空)：
+      // 2026-10-12 ：玉米炮手/幼小玉米的对空**削弱** —— 单独一档(5=弱对空)：
       // 不再"有空中单位就优先打"，只有**空中目标本来就是最近目标**时才让它优先。
       // 这样它们仍能对空（atk_style 3/5 是唯一能打到空中的方式），但不再无脑集火空中。
       const flying = enemies.filter((e) => e.unit.isFlying());
@@ -1181,7 +1197,9 @@ export class BattleEngine {
     return this.units.filter((u) => {
       if (!u.alive || u.team === unit.team) return false;
       if (u.lane !== unit.lane) return false;
-      if (Math.abs(u.col - unit.col) >= contactCol) return false;
+      if (Number(unit.cardId) === 61) {
+        if (this.getUnitGridCol(u) !== this.getUnitGridCol(unit)) return false;
+      } else if (Math.abs(u.col - unit.col) >= contactCol) return false;
       return this.suicideTargetFilter(unit, u);
     });
   }
@@ -1219,7 +1237,7 @@ export class BattleEngine {
     const gridCol = this.getUnitGridCol(unit);
     // player 的敌基地在右侧(col COLS-1)；enemy 的敌基地(我方)在左侧(col 0)
     const atBasePos = unit.team === 'player' ? gridCol >= COLS - 1 : gridCol <= 0;
-    const atHero = (unit.attackingBase || atBasePos) && !this.hasBaseLaneBlocker(unit);
+    const atHero = Number(unit.cardId) !== 61 && (unit.attackingBase || atBasePos) && !this.hasBaseLaneBlocker(unit);
 
     if (!victims.length && !atHero) return false;
 
@@ -1227,7 +1245,7 @@ export class BattleEngine {
     audio.playAttack(unit.cardId, unit);
     // 自爆特效：在自爆单位位置产生爆炸冲击（作用于接触的本体目标）
     const boomCol = Math.round(unit.col);
-    // 2026-09-12（用户要求）：飞行水蜜桃40 / 黑铁土豆雷61 也要有 BOOM。
+    // 2026-09-12（要求）：飞行水蜜桃40 / 黑铁土豆雷61 也要有 BOOM。
     // 40/61/65 自己没有子弹包，就借一个带 baoza 爆炸序列的 res（渲染端用 fx.boomRes 取包，
     // 手绘火环仍按 fx.res 判断），否则只剩一圈手绘火环、看不到爆炸序列。
     this.spawnImpactFx(unit.lane, boomCol, dmg, unit.res, SUICIDE_BOOM_RES[Number(unit.cardId)] ?? null);
@@ -1315,7 +1333,7 @@ export class BattleEngine {
         this.pushLog(`[${unit.name}]吸入失败：${v.name} 免疫负面效果`);
         continue;
       }
-      // 2026-09-12（用户要求）：像大嘴花一样 —— 吸进去就是秒杀，不再让它在场上被慢慢扣血
+      // 2026-09-12（要求）：像大嘴花一样 —— 吸进去就是秒杀，不再让它在场上被慢慢扣血
       v._swallowedByUid = unit.uid;
       v._suicideKilled = true;          // 被吞掉 → 不触发死亡分身(如幻·飞行忍者45)
       v.alive = false;
@@ -1392,7 +1410,7 @@ export class BattleEngine {
         this.pushLog(`[${unit.name}]吸走失败：${v.name} 免疫负面效果`);
         continue;
       }
-      // 2026-09-12（用户要求）：外星哨兵**没有冰冻** —— 吸走期间不再冻结目标，
+      // 2026-09-12（要求）：外星哨兵**没有冰冻** —— 吸走期间不再冻结目标，
       // 目标照常行动，吸收满 5 秒后一起结算。
       this.pushLog(`[${unit.name}]吸走 ${v.name}，吸收中…`);
     }
@@ -1417,7 +1435,7 @@ export class BattleEngine {
   /** 魅惑妖灵：魅惑低品质敌方单位，使其变为己方单位 */
   tryCharm(unit) {
     if (!unit.alive || (unit._charmCdUntil && this.time < unit._charmCdUntil)) return false;
-    // 2026-10-12 用户规则：魅惑妖灵**只能魅惑一个目标**，而且**不是永久**（限时后归还）
+    // 2026-10-12 规则：魅惑妖灵**只能魅惑一个目标**，而且**不是永久**（限时后归还）
     const candidates = this.contactEnemies(unit)
       .filter((u) => (u.quality ?? 1) < 5 && !this.isDebuffImmune(u));
     if (!candidates.length) return false;
@@ -1428,11 +1446,11 @@ export class BattleEngine {
     if (!v) return false;
     unit._charmCdUntil = this.time + 2;
     audio.playSfx('sound/effect/fire/c53.mp3', { tier: 'subtle' });
-    // 2026-10-12 用户澄清：魅惑是**永久**的（之前误改成限时 ✗）—— 但仍**只魅惑一个目标** ✔
+    // 2026-10-12 澄清：魅惑是**永久**的（之前误改成限时 ✗）—— 但仍**只魅惑一个目标** ✔
     v.team = unit.team;
     v._charmed = true;
     this.pushLog(`[${unit.name}]魅惑 ${v.name} → 永久加入我方`);
-    // 2026-10-12 用户：魅惑时**播放攻击动画**，且魅惑成功后**魅惑妖灵自身消失**
+    // 2026-10-12 ：魅惑时**播放攻击动画**，且魅惑成功后**魅惑妖灵自身消失**
     // （攻击动画沿用既有字段 _attackAnimUntil；单位移除复用钻地大蒜那套写法）
     const CHARM_ANIM_SECONDS = 0.6;
     unit._attackAnimUntil = Math.max(Number(unit._attackAnimUntil) || 0, this.time + CHARM_ANIM_SECONDS);
@@ -1442,16 +1460,17 @@ export class BattleEngine {
 
   /** 魔法冰盾：抵挡远程伤害(隐式挡子弹)，靠近的敌方单位被冰冻并减速 */
   tryIceShield(unit) {
-    if (!unit.alive || (unit._iceShieldCdUntil && this.time < unit._iceShieldCdUntil)) return false;
-    const victims = this.contactEnemies(unit);
+    if (!unit.alive) return false;
+    unit._iceShieldFrozenTargets ??= new Set();
+    const victims = this.contactEnemies(unit).filter(v => !unit._iceShieldFrozenTargets.has(v.uid));
     if (!victims.length) return false;
-    unit._iceShieldCdUntil = this.time + 2;
     for (const v of victims) {
       if (this.isDebuffImmune(v)) {
-        this.pushLog(`[${unit.name}]冰冻失败：${v.name} 免疫负面效果`);
+        // Keep immune targets eligible after immunity expires, without logging every frame.
         continue;
       }
       v.frozenUntil = Math.max(v.frozenUntil ?? 0, this.time + 1.5);
+      unit._iceShieldFrozenTargets.add(v.uid);
       v.slowedUntil = Math.max(v.slowedUntil ?? 0, this.time + 4);
       this.pushLog(`[${unit.name}]冰冻 ${v.name}`);
     }
@@ -1600,7 +1619,7 @@ export class BattleEngine {
         unit._firstAttackDone = true;
         const dur = unitAnimPlayer.animDurationOf(unit.res, 'secondAttackStatus', 0.85);
         unitAnimPlayer.triggerState(unit, this, 'secondAttackStatus', dur);
-        if (target.alive) {
+        if (target.alive && !this.isDebuffImmune(target)) {
           target.stunnedUntil = Math.max(target.stunnedUntil ?? 0, this.time + 1.5);
           this.pushLog(`[${unit.name}]首次攻击击晕 ${target.name}`);
         }
@@ -1788,7 +1807,9 @@ export class BattleEngine {
       : (opts.hitCol ?? getProjectileHitFrac(unit.team, target.col));
     const resolveCol = isBaseShot ? baseHitCol : (opts.resolveCol ?? hitCol);
     // 子弹在攻击动画的出手帧(releaseFrame)才发射，与动画动作同步
-    const releaseDelay = unitAnimPlayer.resolveAttackReleaseDelay(unit);
+    const openingShot = unit._cornOpeningShotPending === true;
+    const releaseDelay = openingShot ? 0 : unitAnimPlayer.resolveAttackReleaseDelay(unit);
+    if (openingShot) unit._cornOpeningShotPending = false;
     this.projectiles.push(
       new Projectile({
         owner: unit.team,
@@ -1843,28 +1864,22 @@ export class BattleEngine {
         const dir = p.owner === 'player' ? 1 : -1;
         const lo = Math.min(prevX, p.x);
         const hi = Math.max(prevX, p.x);
-        const collision = this.units
-          .filter((u) => {
-            if (!this.isProjectileCollisionTarget(p, u)) return false;
-            if ((p.x - prevX) * dir < 0) return false;
-            const unitLo = Number(u.col) - 0.5;
-            const unitHi = Number(u.col) + 0.5;
-            if (hi + 1e-6 < unitLo || lo - 1e-6 > unitHi) return false;
-            const contact = dir > 0
-              ? Math.max(prevX, unitLo)
-              : Math.min(prevX, unitHi);
-            const span = p.x - prevX;
-            const ratio = Math.abs(span) > 1e-9 ? (contact - prevX) / span : 0;
-            const contactLane = prevY + (p.y - prevY) * Math.max(0, Math.min(1, ratio));
-            return Math.abs(Number(u.lane) - contactLane) <= 0.5;
-          })
-          .map((unit) => ({
-            unit,
-            front: dir > 0
-              ? Math.max(prevX, Number(unit.col) - 0.5)
-              : Math.min(prevX, Number(unit.col) + 0.5),
-          }))
-          .sort((a, b) => dir > 0 ? a.front - b.front : b.front - a.front)[0];
+        let collision = null;
+        const span = p.x - prevX;
+        if (span * dir >= 0) {
+          for (const unit of this.units) {
+            if (!unit.alive || unit.team === p.owner) continue;
+            const left = Number(unit.col) - .5, right = Number(unit.col) + .5;
+            if (hi + 1e-6 < left || lo - 1e-6 > right) continue;
+            const front = dir > 0 ? Math.max(prevX, left) : Math.min(prevX, right);
+            if (collision && (front - collision.front) * dir >= 0) continue;
+            const ratio = Math.abs(span) > 1e-9 ? (front - prevX) / span : 0;
+            const lane = prevY + (p.y - prevY) * Math.max(0, Math.min(1, ratio));
+            if (Math.abs(unit.lane - lane) <= .5 && this.isProjectileCollisionTarget(p, unit)) {
+              collision = {unit, front};
+            }
+          }
+        }
         if (collision) {
           p.x = collision.front;
           p.y = collision.unit.lane;
@@ -2108,7 +2123,7 @@ export class BattleEngine {
     unit._burrowRefundPending = true;
     const refunded = this.onBurrowReturn?.(unit) === true;
     unit._burrowRefunded = refunded;
-    // 2026-10-10（用户要求）：地道工兵 / 钻地大蒜回到自家基地时不再 unit.hp = 0「掉血死掉」，
+    // 2026-10-10（要求）：地道工兵 / 钻地大蒜回到自家基地时不再 unit.hp = 0「掉血死掉」，
     // 而是**直接从战场移除**（与自爆单位同一套：不播死亡动画、不走掉血、不计击杀/不掉落）。
     // 判定来自服务端 AES-256-GCM 加密下发的规则（这里只读同步缓存），
     // 同时异步向服务端要一份加密结算指令确认（以服务端为准，客户端无法自己编返还）。
@@ -2270,7 +2285,7 @@ export class BattleEngine {
       });
     }
     // 真·西瓜太郎：死亡后爆炸，对周围3x3格范围内敌方单位造成伤害。
-    // 2026-10-07（用户要求）：爆炸伤害 = 1.5 倍单次攻击（原来 1 倍，和普通一拳一样没打击感）。
+    // 2026-10-07（要求）：爆炸伤害 = 1.5 倍单次攻击（原来 1 倍，和普通一拳一样没打击感）。
     if (unit.cardId === 30) {
       this.deathExplosion(unit, 1, unit.atk * 1.5);
     }
@@ -2332,7 +2347,7 @@ export class BattleEngine {
           if (!u.alive || u.team === unit.team || u.isLowTarget?.()) continue;
           const dealt = u.takeDamage(dmg, t);
           this.spawnDamageFloat(u, dealt);
-          if (stunSec && u.alive) u.stunnedUntil = Math.max(u.stunnedUntil ?? 0, t + stunSec);
+          if (stunSec && u.alive && !this.isDebuffImmune(u)) u.stunnedUntil = Math.max(u.stunnedUntil ?? 0, t + stunSec);
           if (!u.alive) this.onUnitDeath(u);
         }
       }
@@ -2351,6 +2366,7 @@ export class BattleEngine {
         if (tr < 0 || tr >= LANES || tc < 0 || tc >= COLS) continue;
         for (const u of this.getUnitsAt(tr, tc)) {
           if (!u.alive || u.team === unit.team) continue;
+          if (this.isDebuffImmune(u)) continue;
           u.stunnedUntil = Math.max(u.stunnedUntil ?? 0, t + stunSec);
         }
       }
@@ -2397,6 +2413,9 @@ export class BattleEngine {
   /** 白光斩(帶刀中尉)：对自身前方所有敌方单位造成伤害 */
   whiteSlashStrike(attacker, damage) {
     if (!attacker?.alive) return;
+    // A dedicated event cannot be merged into an unrelated regular hit by the FX budget.
+    this.impactFx.push({ kind: 'white_slash', lane: attacker.lane, col: attacker.col,
+      amount: 0, res: '76', team: attacker.team, t: 0, life: 0.65 });
     const dir = attacker.team === 'player' ? 1 : -1;
     const selfC = Math.round(attacker.col ?? 0);
     for (const u of this.units) {
@@ -2426,7 +2445,7 @@ export class BattleEngine {
     sourcePattern = undefined,
     sourceRes = null,
     // 2026-09-13：这颗伤害是**什么弹道**打过来的（'straight' / 'parabola' / null=近战）。
-    // 用户要求：反弹效果只对"直线子弹"生效。
+    // 要求：反弹效果只对"直线子弹"生效。
     sourceTrajectory = null,
   } = {}) {
     if (!attacker || !vic || !vic.alive) return 0;
@@ -2471,9 +2490,28 @@ export class BattleEngine {
       if (this.food < MAX_RESOURCE) this.food += 1;
     }
 
-    if (traits.poisonChance && Math.random() < traits.poisonChance && !this.isDebuffImmune(vic)) {
-      vic.dots = vic.dots ?? [];
-      vic.dots.push({ kind: 'poison', dps: traits.poisonDps || 3, until: t + (traits.poisonSec || 5), every: 1 });
+    const areaPoison = Number(attacker.cardId) === 75;
+    // A forward multi-hit swing rolls its special once, not once per victim.
+    const canRollPoison = !areaPoison || attacker._poisonRollAt !== t;
+    if (areaPoison) attacker._poisonRollAt = t;
+    if (traits.poisonChance && canRollPoison && Math.random() < traits.poisonChance) {
+      const dir = attacker.team === 'player' ? 1 : -1;
+      const targets = areaPoison ? this.units.filter(u => {
+        const ahead = dir * (this.getUnitGridCol(u) - this.getUnitGridCol(attacker));
+        return u.alive && !u.bossCommanderOnly && u.team !== attacker.team && Math.abs(u.lane - attacker.lane) <= 1
+          && ahead >= 1 && ahead <= 3 && this.canUnitHitTargetLayer(attacker, u);
+      }) : [vic];
+      for (const target of targets) {
+        if (this.isDebuffImmune(target)) continue;
+        target.dots ??= [];
+        target.dots.push({ kind: 'poison', dps: traits.poisonDps || 3,
+          until: t + (traits.poisonSec || 5), every: 1, nextAt: t + 1 });
+      }
+      // Headless authority does not load sprite sheets; the known state must still be broadcast.
+      if (areaPoison) {
+        unitAnimPlayer.triggerState(attacker, this, 'secondAttackStatus',
+          unitAnimPlayer.animDurationOf(attacker.res, 'secondAttackStatus', 1.5));
+      }
     }
     if (traits.stunChance && Math.random() < traits.stunChance && !this.isDebuffImmune(vic)) {
       vic.stunnedUntil = Math.max(vic.stunnedUntil || 0, t + (traits.stunSec || 1.5));
@@ -2499,12 +2537,12 @@ export class BattleEngine {
     }
 
     // 受害者反射：荆棘战士(87，近战反伤)；巨盾核桃卫兵(21)/战盔巨头怪(27) 只反弹直线子弹
-    // 2026-10-09（用户要求）：子弹反射**只认直线弹道**（抛物线/曲线一律不弹、也不反伤）；
+    // 2026-10-09（要求）：子弹反射**只认直线弹道**（抛物线/曲线一律不弹、也不反伤）；
     //   近战只有带 meleeReflectChance 的卡才反伤 —— 21/27 只有 projectileReflectChance，不再吃近战。
     const vicTraits = getCardTraits(vic.cardId) || {};
-    // 2026-10-09（用户要求）：**只有纯单体直线子弹才反弹** ——
+    // 2026-10-09（要求）：**只有纯单体直线子弹才反弹** ——
     //   ① 抛物线、全屏弹幕、技能直伤一律不弹（靠 sourceTrajectory 标记区分）；
-    //   ② 带溅射/范围图案的子弹也不弹（花生神射手 1x3 row_splash 等 —— 用户反馈
+    //   ② 带溅射/范围图案的子弹也不弹（花生神射手 1x3 row_splash 等 —— 反馈
     //      "还在弹花生神射手的"，就是因为它的弹是直线弹道但带溅射，之前只看了弹道）。
     // 判定：直线弹道 + 无溅射图案。
     const straightBullet = ranged && sourceTrajectory === 'straight' && sourcePattern == null;
@@ -2513,7 +2551,7 @@ export class BattleEngine {
       : (ranged ? 0 : (Number(vicTraits.meleeReflectChance) || 0));
     if (!reflected && attacker.alive && reflectChance && Math.random() < reflectChance) {
       const reflectDmg = roundBattleAmount(Math.max(1, dealt * (vicTraits.reflectRatio ?? 0.5)));
-      // 2026-09-13（用户要求）：
+      // 2026-09-13（要求）：
       //   ① **只反弹直线子弹**；
       //   ② **反弹为本行** —— 弹回去的子弹只走反射者自己这一行，
       //      不跟着原射手跑（原来 hitLane 取的是目标行，射手在别的行就会飞过去）；
@@ -2590,7 +2628,7 @@ export class BattleEngine {
           case 'forward':     return u.lane === selfL && ah >= -0.15 && ah <= pat.cells + 0.5;
           // 小臭鼬(92)/臭鼬王(48)："对自身前方 N 格范围内所有敌方单位造成伤害" —— 覆盖范围内所有行，不限同一行。
           case 'forward_area': return ah >= -0.15 && ah <= pat.cells + 0.5;
-          // 2026-10-12 用户：花生神射手的溅射 = 从命中格开始**向右 3 格**（算上命中格）
+          // 2026-10-12 ：花生神射手的溅射 = 从命中格开始**向右 3 格**（算上命中格）
           case 'row_splash':  return u.lane === primary.lane && dir * (c - ctr) >= -0.5 && dir * (c - ctr) <= 2.5;
           case 'col_splash':  return Math.abs(u.lane - primary.lane) <= pat.radius && Math.abs(c - ctr) <= 0.5;
           case 'square':      return dl <= pat.radius && dc <= pat.radius;
@@ -2662,7 +2700,7 @@ export class BattleEngine {
           case 'forward':     return u.lane === selfL && ah >= -0.15 && ah <= pat.cells + 0.5;
           // 小臭鼬(92)/臭鼬王(48)："对自身前方 N 格范围内所有敌方单位造成伤害" —— 覆盖范围内所有行，不限同一行。
           case 'forward_area': return ah >= -0.15 && ah <= pat.cells + 0.5;
-          // 2026-10-12 用户：花生神射手的溅射 = 从命中格开始**向右 3 格**（算上命中格）
+          // 2026-10-12 ：花生神射手的溅射 = 从命中格开始**向右 3 格**（算上命中格）
           case 'row_splash':  return u.lane === primary.lane && dir * (c - ctr) >= -0.5 && dir * (c - ctr) <= 2.5;
           case 'col_splash':  return Math.abs(u.lane - primary.lane) <= pat.radius && Math.abs(c - ctr) <= 0.5;
           case 'square':      return dl <= pat.radius && dc <= pat.radius;
@@ -2738,7 +2776,7 @@ export class BattleEngine {
       existing.amount = roundBattleAmount(existing.amount + amt);
       return;
     }
-    // 2026-10-12 用户：跳字动画时长延长约 20%（1.2 -> 1.44）
+    // 2026-10-12 ：跳字动画时长延长约 20%（1.2 -> 1.44）
     this.floats.push({ lane, col, amount: amt, life: 2.51, y: 0, targetUid, createdAt: this.time });
     // 卡牌多时浮字数量上限（超出丢最旧，避免每帧渲染大量伤害数字卡顿）
     if (this.floats.length > 40) this.floats.splice(0, this.floats.length - 40);
@@ -2783,8 +2821,8 @@ export class BattleEngine {
   initUnitSpawnFade(unit, { preload = true } = {}) {
     if (unit.cardId === 22 || unit.cardId === 36) unit.nextDandelionHealAt ??= this.time + 5;
     if (unit.atk > 0) {
-      unit.firstAttackReadyAt ??= this.time + (unit.isRanged() ? 1 : 0);
-      // 2026-10-13（用户 ④）：保留"瞬发首攻"，但**原版的首次攻击计时器不再重复触发**。
+      unit.firstAttackReadyAt ??= this.time + (unit.isRanged() && !unit._cornOpeningShotPending ? 1 : 0);
+      // 2026-10-13（ ④）：保留"瞬发首攻"，但**原版的首次攻击计时器不再重复触发**。
       // 原来这里每次调用都 atkTimer = 0 —— 只要 initUnitSpawnFade 被重复调用
       //（预加载路径 preload=true 也会走到这里），冷却就会被反复清零，
       // 于是两套机制各打一枪 -> 单位攻击抽搐。

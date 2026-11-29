@@ -67,7 +67,7 @@ export class AudioManager {
     this._bindAudioUnlock();
   }
 
-  /** 浏览器自动播放限制：首次用户手势后恢复被拦截的 BGM。 */
+  /** 浏览器自动播放限制：首次手势后恢复被拦截的 BGM。 */
   _bindAudioUnlock() {
     if (this._unlockBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     this._unlockBound = true;
@@ -114,7 +114,7 @@ export class AudioManager {
 
   /**
    * 播放 BGM。
-   * 2026-10-09（用户要求）：新增 src 覆盖 —— 大厅音乐可在设置里二选一（音乐A / 音乐B），
+   * 2026-10-09（要求）：新增 src 覆盖 —— 大厅音乐可在设置里二选一（音乐A / 音乐B），
    * 但仍然用同一个 key（'city'）播放，这样「主城 BGM」开关、静音、音量那一套逻辑完全不用动，
    * 只是替换实际播放的音频地址。同一 key 但 src 变了也必须换曲，所以判断里带上 src。
    */

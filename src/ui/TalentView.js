@@ -31,7 +31,7 @@ function talentNodeIcon(node) {
   const override = TALENT_ICON_OVERRIDES.get(node.id);
   if (override != null) return getSkillIcon({ res: override });
   if (node.hpBonus > 0) return getSkillIcon({ res: TALENT_HP_ICON_RES });
-  if (node.mpBonus > 0) return getSkillIcon({ res: TALENT_MP_ICON_RES });
+  if (node.mpBonus > 0 || node.id === 'mana_economy') return getSkillIcon({ res: TALENT_MP_ICON_RES });
   return '◆';
 }
 
@@ -43,6 +43,7 @@ export class TalentView {
     this.onPlayerUpdate = onPlayerUpdate;
     this.onNavigate = onNavigate;
     this.pickSlot = 0;
+    this.slotChosen = false;
   }
 
   render(root) {
@@ -99,15 +100,15 @@ export class TalentView {
             ${TALENT_NODES.map((node) => this.renderTalentNode(node)).join('')}
             </div>
             </div>
+          </div>
             <aside class="talent-hover-card" id="talent-hover-card" aria-live="polite">
               <strong>天赋说明</strong><p>悬浮圆形节点查看消耗、前置条件和效果。</p><small>拖动画布浏览整棵技能树。</small>
             </aside>
-          </div>
           <p id="talent-tip" class="talent-tip">新版天赋已返还旧加点。每升1级获得1点；小节点提升HP/MP，大节点解锁技能与被动。</p>
         </section>
-        <section class="talent-equipped"><h2>战斗技能栏</h2><div class="talent-slots" id="talent-slots"></div></section>
+        <section class="talent-equipped">        <div class="talent-actions"><button type="button" id="talent-reset" class="btn-sm btn-ghost">重置天赋与技能栏</button></div><h2>战斗技能栏</h2><p class="talent-equip-hint">先选一个槽位，再点击下方技能装备或替换。</p><div class="talent-slots" id="talent-slots"></div></section>
         <section class="talent-pool"><h2>已解锁主动技能</h2><div class="talent-pool-grid" id="talent-pool"></div></section>
-        <div class="talent-actions"><button type="button" id="talent-reset" class="btn-sm btn-ghost">重置天赋与技能栏</button></div>
+
       </div>`;
     this.renderSlots(root, loadout);
     this.renderPool(root, pool, loadout);
@@ -346,10 +347,12 @@ export class TalentView {
     });
 
     root.querySelector('#talent-slots')?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-unequip]')) return;
       const button = event.target.closest('[data-slot]');
       if (!button) return;
       audio.playClickCard();
       this.pickSlot = Number(button.dataset.slot);
+      this.slotChosen = true;
       this.refreshSkills(root);
     });
 
@@ -359,7 +362,14 @@ export class TalentView {
       const id = Number(button.dataset.id);
       const loadout = this.heroSkills.getLoadout();
       const existing = loadout.indexOf(id);
-      // 2026-10-15 用户要求：可装备技能要能卸下来 → 再点一次已装备的技能即卸下
+      // 2026-10-15 要求：可装备技能要能卸下来 → 再点一次已装备的技能即卸下
+      if (existing >= 0 && this.slotChosen && existing !== this.pickSlot) {
+        this.heroSkills.swapSlots(existing, this.pickSlot);
+        this.slotChosen = false;
+        audio.playClickCard();
+        this.refreshSkills(root);
+        return;
+      }
       if (existing >= 0) {
         const card = this.heroSkills.getSkillCards().find((c) => Number(c.id) === id);
         this.heroSkills.setSlot(existing, 0);
@@ -368,10 +378,13 @@ export class TalentView {
         tip.textContent = `已卸下「${card?.name ?? '技能'}」`;
         return;
       }
+      const freeSlot = loadout.findIndex(value => !value);
+      if (!this.slotChosen && freeSlot >= 0) this.pickSlot = freeSlot;
       if (!this.heroSkills.setSlot(this.pickSlot, id)) {
         tip.textContent = '该技能尚未解锁。';
         return;
       }
+      this.slotChosen = false;
       audio.playClickCard();
       this.refreshSkills(root);
     });
@@ -398,6 +411,7 @@ export class TalentView {
         this.onPlayerUpdate?.();
       }
       this.pickSlot = 0;
+      this.slotChosen = false;
       audio.playSfx('click');
       this.render(root);
     });

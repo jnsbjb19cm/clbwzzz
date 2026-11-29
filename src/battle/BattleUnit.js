@@ -75,9 +75,11 @@ export class BattleUnit {
     this.attackingBase = false;
     this.renderX = col;
     this.renderY = lane;
+    // The corn gunner's deployment shot shares the normal attack/cooldown path.
+    this._cornOpeningShotPending = Number(this.cardId) === 70;
     // Only the first attack changes; subsequent attacks retain their own cadence.
     if (this.atk > 0) {
-      this.atkTimer = this.isRanged() ? 1 : 0;
+      this.atkTimer = this.isRanged() && !this._cornOpeningShotPending ? 1 : 0;
     }
   }
 
@@ -87,7 +89,7 @@ export class BattleUnit {
   }
 
   isTunnelUnit() {
-    // 2026-10-10（用户要求「这个方法要进行强加密」）：
+    // 2026-10-10（「这个方法要进行强加密」）：
     // 原来这里写死 viewType===7 || atkStyle===6（等于 41 地道工兵 / 43 钻地大蒜）。
     // 现在改成读**服务端 AES-256-GCM 加密下发**的规则（BurrowRulesStore 里是解密后的缓存，
     // 同步读取不阻塞战斗循环）；加密流程不可用时自动退回同一份兜底值，行为不变。
@@ -111,7 +113,7 @@ export class BattleUnit {
     if (this.bossCommanderOnly === true) return true;
     if (FORCED_TARGETABLE_CARD_IDS.has(this.cardId)) return false;
     // 2026-09-12：埋在地里的自爆陷阱(黑铁土豆雷61)不能被锁定 —— 否则近战会停在它前面 1 格
-    // （range=1），永远走不上去、也就触发不了它的爆炸（用户报告）。
+    // （range=1），永远走不上去、也就触发不了它的爆炸（）。
     if (isSuicideCard(this) && !this.isMovable()) return true;
     return this.atkStyle === 9;
   }
@@ -135,7 +137,7 @@ export class BattleUnit {
   }
 
   /**
-   * 2026-09-13（用户要求）：攻击形状以**自身**为中心的 3×3（`square_self`）——
+   * 2026-09-13（）：攻击形状以**自身**为中心的 3×3（`square_self`）——
    * 喷喷怪(62)/超级喷喷怪(101)/藤蔓怪(116) 这类"站在原地喷周围 3×3"的单位。
    * 它们的伤害范围锚在自己身上，所以必须贴脸才能打到，**只能算近战**。
    * （62 原始 atk_style=17 会被当成远程：全图射程 + 发子弹，3×3 反而打不到跨行邻居。）
@@ -156,7 +158,7 @@ export class BattleUnit {
   get range() {
     // 2026-09-12：自爆单位(飞行水蜜桃40/黑铁土豆雷61/热血火龙果65)要**走到接触**才炸。
     // 之前按近战算 range=1，它会停在目标前 1 格（自爆接触窗口只有 0.62 格），
-    // 于是"杵在那里也不自爆"（用户报告：热血火龙果）。
+    // 于是"杵在那里也不自爆"（：热血火龙果）。
     if (isSuicideCard(this)) return 0;
     // 远程：全图；近战：1 格(可攻击相邻格，避免差一格/同速追逐永远打不到)
     return this.isRanged() ? REMOTE_RANGE : 1;

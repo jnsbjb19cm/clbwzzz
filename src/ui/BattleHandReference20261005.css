@@ -1,4 +1,4 @@
-/* 用户的透明卡槽 / 方卡参考。仅负责手牌外观，不修改棋盘坐标或战斗规则。
+/* 槽 / 方卡参考。仅负责手牌外观，不修改棋盘坐标或战斗规则。
  * #hand 标识为旧样式提供明确的覆盖边界；玻璃只在整条 HUD 合成一次。 */
 .top-ui:has(#hand.reference-battle-hand) {
   background: linear-gradient(180deg, rgba(238, 251, 243, .23), rgba(191, 218, 221, .06) 48%, rgba(226, 240, 232, .17)) !important;

@@ -64,6 +64,19 @@ scripts/verify-*.mjs
 !scripts/verify-endless-room-20261021.mjs
 !scripts/verify-endless-room-ui-20261021.mjs
 !scripts/verify-endless-refresh-20261023.mjs
+!scripts/verify-ui-compact-icons-20261024.mjs
+!scripts/verify-skill-target-timing-20261025.mjs
+!scripts/verify-skill-authority-timing-20261025.mjs
+!scripts/verify-instant-skills-20261025.mjs
+!scripts/verify-card-combat-20261026.mjs
+!scripts/verify-card-visuals-20261026.mjs
+scripts/output/card-visuals-20261026.png
+!scripts/verify-instant-authority-20261025.mjs
+!scripts/verify-skill-tooltip-20261025.mjs
+scripts/output/skill-tooltip-*-20261025.png
+scripts/output/skill-target-timing-20261025.png
+scripts/output/card-animation-audit-20261025.json
+scripts/output/quest-icons-20261024.png
 !scripts/verify-endless-db-block-loader-20261021.mjs
 !scripts/verify-node-json-loader-20261007.mjs
 !scripts/verify-corn-obtain-20261021.mjs
@@ -86,6 +99,10 @@ scripts/verify-*.mjs
 !scripts/verify-quest-material-claim-server-20261023.mjs
 !scripts/verify-authority-deploy-quest-20261023.mjs
 !scripts/verify-battle-quest-settlement-20261023.mjs
+!scripts/verify-temple-defense-waves-20261116.mjs
+!scripts/verify-temple-defense-ui-20261116.mjs
+!scripts/prepare-temple-assets-20261116.mjs
+scripts/output/temple-boss-page-20261116.png
 scripts/output/endless-*.png
 scripts/output/ui-res/
 *.spec.mjs
@@ -95,6 +112,7 @@ scripts/output/ui-res/
 
 # 文档与文本（业务文档不入库）
 *.md
+!docs/battle-animation-audit-20261025.md
 !docs/endless-modes-20261020.md
 *.txt
 
@@ -107,6 +125,16 @@ test-results/
 .agents/skills/
 
 # 旧 Android/AIR 遗留 XML（JS 版未使用，不入库）
+!scripts/verify-room-details-20261029.mjs
+!scripts/verify-city-quest-details-20261030.mjs
+!scripts/verify-corn-opening-20261115.mjs
+!scripts/import-corn-video-20261116.mjs
+!scripts/restore-corn-video-20261116.py
+!scripts/verify-corn-video-20261116.mjs
+!scripts/corn-video-preview-20261116.html
+scripts/output/city-details-*.png
+scripts/output/quest-details-*.png
+scripts/output/room-details-*.png
 AndroidManifest.xml
 res/**/*.xml
 assets/META-INF/**/*.xml
@@ -114,4 +142,25 @@ assets/ucgamesdk/**/*.xml
 assets/xml/**/*.xml
 assets/assets/resources/*.xml
 assets/assets/skeletonXML/*.xml
+
+# 本地临时、隧道和生成物（生产环境使用 nginx 反向代理，不入库）
+output/
+scripts/__pycache__/
+cloudflared*
+pinggy*
+serveo*
+lt*.log
+tunnel-*.log
+server-run.*
+borehelp*
+patch_*.py
+test_*.mjs
+e2e_*.mjs
+dump_*.py
+dump_*.mjs
+boss_dump.json
+card_names.tsv
+assets/sprites/unit_anim/77.video*.png
+assets/sprites/unit_anim/77.hd-*.png
+assets/sprites/unit_anim/70.video-*.png
 

@@ -13,6 +13,7 @@ export function installBattleSkillVisualLifetimeFinal() {
 
   const previousShowEffect = BattleSkillSystem.prototype.showEffect;
   BattleSkillSystem.prototype.showEffect = function showOnePassSkillVisual(skillId, effect, target) {
+    if (effect?.kind === 'invuln_all_allies') return;
     const eng = this.engine;
     // 火墙是持续存在的地形，不是单次施法闪光。
     if (effect?.kind === 'fire_wall') return previousShowEffect.call(this, skillId, effect, target);

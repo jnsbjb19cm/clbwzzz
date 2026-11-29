@@ -48,14 +48,14 @@ const CLASSIC_SHOP_PAGE_SIZE = 8;
 
 // Every physical shop item uses a stable inventory id. Rewards and battle buffs
 // are applied only when the player opens/uses the item from the bag.
-// 2026-10-11 用户指定：通用 DNA 固定售价（id 50031~50034 对应 1~4 级）
+// 2026-10-11 指定：通用 DNA 固定售价（id 50031~50034 对应 1~4 级）
 const DNA_PRICE_BY_ID = Object.freeze({ 50031: 1200, 50032: 2500, 50033: 5000, 50034: 6000 });
 
 const SHOP_ITEMS = [
-  // 2026-10-11 用户要求：删除「用金币购买的 金币礼盒」（5 金 → 5000 金，等于刷金币）
+  // 2026-10-11 要求：删除「用金币购买的 金币礼盒」（5 金 → 5000 金，等于刷金币）
   { cat:'货币', name:'红钻礼盒',     desc:'打开获得10钻石',        price:15000, icon:'🎁', effect:{type:'inventory',realId:2,count:1} },
   { cat:'货币', name:'荣誉礼盒',     desc:'打开获得5,000荣誉',     price:8000,  icon:'🎁', effect:{type:'inventory',realId:3,count:1} },
-  // 2026-10-11 用户要求：『豪华金币箱』改为钻石购买（原本 18000 金 → 20000 金，等于用金币刷金币）
+  // 2026-10-11 要求：『豪华金币箱』改为钻石购买（原本 18000 金 → 20000 金，等于用金币刷金币）
   { cat:'货币', name:'超值钻石包',   desc:'打开获得50钻石',        price:65000, icon:'💎', effect:{type:'inventory',realId:60021,count:1} },
   { cat:'货币', name:'经验大礼包',   desc:'打开获得5,000经验值',   price:5000,  icon:'🧪', effect:{type:'inventory',realId:60022,count:1} },
   { cat:'货币', name:'体力药水·大',  desc:'使用后恢复100点体力',   price:4000,  icon:'🧪', effect:{type:'inventory',realId:60023,count:1} },
@@ -111,7 +111,7 @@ const SHOP_ITEMS = [
   { cat:'特殊', name:'装备礼盒',    desc:'打开获得随机装备',     price:7000,  icon:'🎁', effect:{type:'inventory',realId:10,count:1} },
   { cat:'特殊', name:'随机技能书',  desc:'打开后获得随机技能书一本', price:9000, icon:'📖', effect:{type:'inventory',realId:60015,count:1} },
   { cat:'特殊', name:'幸运符',      desc:'提高制作卡牌时的高品质概率', price:12000, icon:'🍀', effect:{type:'inventory',realId:60016,count:1} },
-  // 2026-10-11 用户指定：远古召唤卷 40000 → 100000 金（随机 2~4 级卡，价值更高）
+  // 2026-10-11 指定：远古召唤卷 40000 → 100000 金（随机 2~4 级卡，价值更高）
   { cat:'特殊', name:'远古召唤卷',  desc:'使用后获得随机2~4级卡牌，品质随机', price:100000, icon:'📯', effect:{type:'inventory',realId:60017,count:1} },
 ];
 
@@ -166,7 +166,7 @@ export class ShopView {
         </aside>
         <main class="classic-shop-catalog">
           <div class="classic-shop-subcategories" data-shop-subcategories></div>
-          <div class="classic-shop-title"><h2 data-shop-title>推荐商品</h2><span>点击商品加入购物车</span></div>
+          <div class="classic-shop-title"><h2 data-shop-title>推荐商品</h2></div>
           <div class="classic-shop-products" data-shop-products></div>
           <div class="classic-shop-pager"><button type="button">上一页</button><b>1 / 1</b><button type="button">下一页</button></div>
         </main>
@@ -244,7 +244,7 @@ export class ShopView {
         category: 'item',
         subcategory: '材料',
         data: {
-          // 2026-10-11 用户指定：1级1200 / 2级2500 / 3级5000 / 4级6000 金
+          // 2026-10-11 指定：1级1200 / 2级2500 / 3级5000 / 4级6000 金
           price: DNA_PRICE_BY_ID[Number(item.id)] ?? Math.max(1000, (Number(item.sellPrice) || 200) * 5),
           effect: { type: 'inventory', realId: item.id, count: 1 },
         },
@@ -289,9 +289,15 @@ export class ShopView {
   getClassicVisibleProducts() {
     const products = this.getClassicProducts();
     if (this.classicCategory === 'cart') return [...this.cart.values()].map((entry) => entry.product);
-    if (this.classicCategory === 'recommend') return [...products.filter((product) => product.kind === 'pack').slice(0, 4), ...products.filter((product) => product.kind === 'item').slice(0, 8)];
+    if (this.classicCategory === 'recommend') {
+      const packs = products.filter(product => product.kind === 'pack');
+      const day = Math.floor(Date.now() / 86400000);
+      const first = packs.length ? day % packs.length : 0;
+      const featured = [...packs.slice(first), ...packs.slice(0, first)].slice(0, 4);
+      return [...featured, ...products.filter(product => product.kind === 'item').slice(0, 8)];
+    }
     if (this.classicCategory === 'fitting') return products.filter((product) => product.category === 'fashion').slice(0, 12);
-    // 2026-10-11 用户要求「融合」：折扣商品并入「特惠区」商品列表（排最前），用同一套卡片渲染；
+    // 2026-10-11 要求「融合」：折扣商品并入「特惠区」商品列表（排最前），用同一套卡片渲染；
     // 折扣商品按钮是「购买」（额度校验 + 折后价），普通商品仍是「加入购物车」。
     if (this.classicCategory === 'coupon') {
       const discountProducts = buildDiscountSlots(SHOP_ITEMS)
@@ -404,10 +410,10 @@ export class ShopView {
     const pageStart = this.classicPage * CLASSIC_SHOP_PAGE_SIZE;
     const products = allProducts.slice(pageStart, pageStart + CLASSIC_SHOP_PAGE_SIZE);
     const catalog = root.querySelector('[data-shop-products]');
-    // 2026-10-11 用户要求「融合」：折扣商品不单独一块，直接并进商品列表（见 getClassicVisibleProducts 的 coupon 分支）
-    catalog.innerHTML = products.length ? products.map((product) => `<article class="classic-shop-product">
+    // 2026-10-11 要求「融合」：折扣商品不单独一块，直接并进商品列表（见 getClassicVisibleProducts 的 coupon 分支）
+    catalog.innerHTML = products.length ? products.map((product, i) => `<article class="classic-shop-product${this.classicCategory === 'recommend' && pageStart + i === 0 ? ' shop-featured' : ''}">
       <div class="classic-shop-product-art">${this.renderClassicProductIcon(product)}</div>
-      <div class="classic-shop-product-copy"><h3>${product.name}</h3><p>${product.desc}</p><span>${this.formatClassicPrice(product)}</span></div>
+      <div class="classic-shop-product-copy">${this.classicCategory === 'recommend' && pageStart + i === 0 ? '<small class="shop-feature-label">今日精选</small>' : ''}<h3>${product.name}</h3><p>${product.desc}</p><span>${this.formatClassicPrice(product)}</span></div>
       ${product.discountQuotaKey
         ? `<button type="button" class="shop-buy-btn shop-discount-buy" data-discount-buy data-discount-quota-key="${product.discountQuotaKey}" data-discount-limit="${product.discountLimit}" data-discount-item-id="${Number(product.data?.effect?.realId) || 0}" data-discount-count="${Number(product.data?.effect?.count) || 1}" data-discount-price="${Number(product.price) || 0}">购买</button>`
         : `<button type="button" class="shop-buy-btn" data-add-cart="${product.key}" aria-label="加入购物车：${product.name}">加入购物车</button>`}
@@ -632,7 +638,7 @@ export class ShopView {
       }
       this.player.gold-=price;
       // 2026-10-09：主线8「从商场购买一个任意道具」—— 之前只有 inventory 类道具会上报，
-      // 买金币/钻石/荣誉/经验/体力/增益类商品时点数不涨（用户报「商城购买还是有问题」）。
+      // 买金币/钻石/荣誉/经验/体力/增益类商品时点数不涨（报「商城购买还是有问题」）。
       emitQuestEvent('shop_buy', { count: 1 });
       const e=it.effect;
       switch(e.type){

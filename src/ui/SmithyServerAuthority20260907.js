@@ -1,3 +1,4 @@
+import { showSmithyStar } from './SmithyStarReveal.js';
 import { authStore } from '../core/AuthStore.js';
 import { formatCraftCardName, resolveCraftQuality } from '../core/constants.js';
 import { SmithyView } from './SmithyView.js';
@@ -114,6 +115,9 @@ function bindServerActions(view, root) {
 
   replaceAction(root, '#do-star-upgrade', async () => {
     const route = view.__smithyUpgradeRoute20260907 === 'duplicate' ? 'duplicate' : 'powder';
+    const main = view.cardInventory.getSlots()[view._starMainIdx];
+    const card = view.db.getById(main?.cardId);
+    const before = Number(main?.star ?? main?.strengthLv) || 0;
     const data = await callAuthority(view, '/star-upgrade', {
       route,
       mainIndex: view._starMainIdx,
@@ -127,6 +131,7 @@ function bindServerActions(view, root) {
     view._starSubIdxs = [];
     view.toast(root, data?.message ?? data?.error ?? '升星完成');
     view.renderBody(root);
+    if (data?.ok && data.success) showSmithyStar(root,view,card,before,data.star);
   });
 
   replaceAction(root, '#do-decompose', async () => {

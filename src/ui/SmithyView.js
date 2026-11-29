@@ -1,3 +1,4 @@
+import { showSmithyStar } from './SmithyStarReveal.js';
 import {
   formatCraftCardName,
   resolveCraftQuality,
@@ -78,7 +79,7 @@ const MAT_TYPES = [
   { id: 'powder', label: '强化粉' },
 ];
 
-import { SMITHY_RULES } from './EconomyHelp.js';
+import { SMITHY_RULES, SMITHY_GUIDES } from '../data/SmithyRuleMapper.js';
 
 /** 铁匠铺里带滚动条的容器；renderBody 重绘后要把滚动位置放回同一批元素上。 */
 const SMITHY_SCROLL_SELECTORS = Object.freeze([
@@ -216,12 +217,7 @@ export class SmithyView {
     const body = root.querySelector('#smithy-body');
     const guide = root.querySelector('.smithy-guide');
     if (guide) {
-      const copy = {
-        craft: ['\u9020\u5361\u8bf4\u660e', '\u5728\u53f3\u4fa7\u9009\u62e9\u8981\u5236\u9020\u7684\u5361\u724c\u3002', '\u5728\u4e2d\u592e\u8865\u5145\u7f8a\u76ae\u7eb8\u3001\u5b9d\u77f3\u3001\u4fdd\u62a4\u7b26\u3001\u5e78\u8fd0\u8349\u6216 DNA\u3002', '\u8c03\u6574\u6210\u529f\u7387\u540e\u70b9\u51fb\u5236\u9020\u5361\u724c\u3002'],
-        strengthen: ['\u5f3a\u5316\u8bf4\u660e', '\u5728\u53f3\u4fa7\u9009\u62e9\u8981\u5f3a\u5316\u7684\u5361\u724c\u3002', '\u4e2d\u592e\u653e\u5165\u5f3a\u5316\u7c89\u3001\u526f\u5361\u548c\u4fdd\u62a4\u7b26\u3002', '\u56db\u661f\u540e\u5931\u8d25\u53ef\u80fd\u964d\u661f\uff0c\u4fdd\u62a4\u7b26\u53ef\u907f\u514d\u964d\u661f\u3002'],
-        material: ['\u52a0\u5de5\u8bf4\u660e', '\u5728\u53f3\u4fa7\u9009\u62e9\u5f3a\u5316\u7c89\u3001\u7f8a\u76ae\u7eb8\u6216\u5b9d\u77f3\u3002', '\u4e2d\u592e\u653e\u5165\u6750\u6599\uff0c\u7cbe\u70bc\u77f3\u53ef\u63d0\u9ad8\u52a0\u5de5\u6210\u529f\u7387\u3002'],
-        decompose: ['\u62c6\u89e3\u8bf4\u660e', '\u4ece\u53f3\u4fa7\u80cc\u5305\u4e2d\u9009\u62e9\u5361\u724c\u3002', '\u4e2d\u592e\u4f1a\u663e\u793a\u53ef\u8fd4\u8fd8\u7684\u6750\u6599\uff1b\u5206\u89e3\u540e\u65e0\u6cd5\u64a4\u9500\u3002'],
-      }[this.tab];
+      const copy = SMITHY_GUIDES[this.tab];
       guide.innerHTML = `<h2>${copy[0]}</h2>${copy.slice(1).map((line) => `<p>${line}</p>`).join('')}`;
     }
     root.querySelector('.classic-smithy-screen')?.setAttribute('data-smithy-mode', this.tab);
@@ -254,7 +250,7 @@ export class SmithyView {
           <h3></h3>
           <p></p>
           <div class="smithy-confirm-actions">
-            <!-- 2026-10-09（用户要求）：确认（分解/升星…）在左，取消在右。 -->
+            <!-- 2026-10-09（要求）：确认（分解/升星…）在左，取消在右。 -->
             <button type="button" class="bag-action danger" data-confirm-ok></button>
             <button type="button" class="bag-action" data-confirm-cancel></button>
           </div>
@@ -421,6 +417,7 @@ export class SmithyView {
       this._starSubIdxs = [];
       this.toast(root, result.message ?? result.error ?? '升星完成');
       this.renderBody(root);
+      if (result.success) showSmithyStar(root,this,mainCard,star,result.star);
     });
 
     let restoreId = null;
@@ -822,7 +819,7 @@ export class SmithyView {
   toast(root, msg) {
     const el = root.querySelector('#smithy-toast');
     el.textContent = msg;
-    // 2026-10-09（用户要求「铁匠铺的那些跳字也改成那个」）：
+    // 2026-10-09（要求「铁匠铺的那些跳字也改成那个」）：
     // #smithy-toast 本来就带 .bag-toast 类，但这里没有重播动画，所以只淡出、不飞。
     el.classList.remove('hidden', 'bag-toast-rise');
     void el.offsetWidth;

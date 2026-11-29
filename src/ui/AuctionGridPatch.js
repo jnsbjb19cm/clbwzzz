@@ -47,24 +47,30 @@ export function installAuctionGridPatch() {
           <ol>${AUCTION_RULES.map(([title,text])=>`<li><strong>${esc(title)}：</strong>${esc(text)}</li>`).join('')}</ol>
         </details>
         <div class="economy-grid-workbench">
-          <div class="economy-grid-panel">
-            <h3>我的背包 <span class="muted" id="auction-bag-count">0/${BAG_SLOT_COUNT} · 仅显示可交易的非绑定物品</span></h3>
-            <div id="auction-grid-bag" class="economy-item-grid bag-item-grid"></div>
-          </div>
-          <div class="economy-side-stack">
-            <div class="economy-grid-panel economy-transfer-panel">
-              <h3>待上架物品</h3>
-              <div id="auction-grid-target" class="economy-transfer-card">
-                <div class="empty">从左侧背包点击一个物品，放到这里设置数量与价格。</div>
-              </div>
-            </div>
+          <div class="economy-side-stack auction-listings">
             <div class="economy-grid-panel">
               <h3>正在拍卖</h3>
+              <div class="town-filterbar">
+                <input type="search" data-market-search aria-label="搜索拍卖品" placeholder="搜索拍卖品">
+                <select data-market-order aria-label="拍卖排序"><option value="default">默认顺序</option><option value="low">总价从低到高</option><option value="high">总价从高到低</option></select>
+              </div>
               <div id="auction-grid-market" class="economy-market-grid backpack-market-grid"></div>
             </div>
             <div class="economy-grid-panel">
               <h3>我的上架</h3>
               <div id="auction-grid-mine" class="economy-market-grid backpack-market-grid"></div>
+            </div>
+          </div>
+          <div class="economy-side-stack auction-selling">
+          <div class="economy-grid-panel">
+            <h3>我的背包 <span class="muted" id="auction-bag-count">0/${BAG_SLOT_COUNT} · 仅显示可交易的非绑定物品</span></h3>
+            <div id="auction-grid-bag" class="economy-item-grid bag-item-grid"></div>
+          </div>
+            <div class="economy-grid-panel economy-transfer-panel">
+              <h3>待上架物品</h3>
+              <div id="auction-grid-target" class="economy-transfer-card">
+                <div class="empty">在「我的背包」选中物品后，可设置数量和价格。</div>
+              </div>
             </div>
           </div>
         </div>
@@ -88,13 +94,23 @@ export function installAuctionGridPatch() {
     const bagCount = this.root.querySelector('#auction-bag-count');
     if (bagCount) bagCount.textContent = `${availableItems.length}/${BAG_SLOT_COUNT} · 仅显示可交易的非绑定物品`;
 
-    marketEl.innerHTML = (market.listings ?? []).map((a) => `
+    const search = this.root.querySelector('[data-market-search]');
+    const order = this.root.querySelector('[data-market-order]');
+    const renderMarket = () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      const listings = (market.listings ?? []).filter(row => itemName(row.itemId).toLocaleLowerCase().includes(query));
+      if (order.value !== 'default') listings.sort((a,b) => (a.price - b.price) * (order.value === 'low' ? 1 : -1));
+      marketEl.innerHTML = listings.map((a) => `
       <article class="economy-market-card bag-market-slot">
         <div class="head">${iconMarkup(a.itemId, 42)}<div><strong>${esc(itemName(a.itemId))}</strong><br><small>×${Number(a.count) || 1}</small></div></div>
         <div class="price">${Number(a.price) || 0} 金币</div>
         <small>${esc(a.sellerName || '玩家')} · Lv.${Number(a.sellerLevel) || 1}${a.sellerOnline ? ' · 在线' : ''}</small>
         <button type="button" data-auction-buy="${Number(a.listingId)}">购买</button>
-      </article>`).join('') || '<div class="economy-empty">暂无拍卖品</div>';
+      </article>`).join('') || `<div class="economy-empty">${query ? '没有匹配的拍卖品' : '暂无拍卖品'}</div>`;
+    };
+    search.oninput = renderMarket;
+    order.onchange = renderMarket;
+    renderMarket();
 
     mineEl.innerHTML = (mine.listings ?? []).map((a) => `
       <article class="economy-market-card bag-market-slot">
@@ -111,7 +127,7 @@ export function installAuctionGridPatch() {
         slot.classList.toggle('selected', Number(slot.dataset.auctionItem) === Number(this._gridSelected?.itemId));
       });
       if (!this._gridSelected) {
-        target.innerHTML = '<div class="empty">从左侧背包点击一个物品，放到这里设置数量与价格。</div>';
+        target.innerHTML = '<div class="empty">在「我的背包」选中物品后，可设置数量和价格。</div>';
         return;
       }
       const s = this._gridSelected;
@@ -151,14 +167,16 @@ export function installAuctionGridPatch() {
         renderTarget();
       });
     });
-    marketEl.querySelectorAll('[data-auction-buy]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+    marketEl.onclick = async event => {
+        const btn = event.target.closest('[data-auction-buy]');
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
         try {
           await this.api.post('/auction/buy', { listingId: Number(btn.dataset.auctionBuy) });
           await this.load();
         } catch (error) { alert(error.message || '购买失败'); }
-      });
-    });
+        finally { btn.disabled = false; }
+    };
     mineEl.querySelectorAll('[data-auction-cancel]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         try {

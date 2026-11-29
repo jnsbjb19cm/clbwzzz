@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 import { db, createPlayerData } from '../database.js';
 import { config } from '../config.js';
 import { validateNickname } from '../../src/core/ContentFilter.js';
-/* 此为用户注册 / 登录 / 密码找回 auth.js */
+/* 此为注册 / 登录 / 密码找回 auth.js */
 export const authRouter = Router();
 
 let recoveryTableReady = null;
@@ -102,7 +102,7 @@ authRouter.post('/register', async (req, res) => {
   const nicknameCheck = validateNickname(nickname);
   if (!nicknameCheck.ok) return res.status(400).json({ message: nicknameCheck.message });
   const exists = await db.get('SELECT id FROM users WHERE username=?', [username]);
-  if (exists) return res.status(409).json({ message: '用户名已存在' });
+  if (exists) return res.status(409).json({ message: '名已存在' });
 
   const hash = await bcrypt.hash(password, config.bcryptRounds);
   const result = await db.run('INSERT INTO users(username,password_hash) VALUES(?,?)', [username, hash]);
@@ -130,7 +130,7 @@ authRouter.post('/login', async (req, res) => {
   }
   await db.run('UPDATE users SET last_login=CURRENT_TIMESTAMP WHERE id=?', [user.id]);
 
-  // 老账号升级到新版本时，如果还没有恢复码，只在这一次登录时发一个给用户保存。
+  // 老账号升级到新版本时，如果还没有恢复码，只在这一次登录时发一个给保存。
   const recoveryCode = await issueRecoveryCodeIfMissing(user.id);
   const profile = await db.get('SELECT nickname FROM player_profiles WHERE user_id=?', [user.id]);
   return res.json({

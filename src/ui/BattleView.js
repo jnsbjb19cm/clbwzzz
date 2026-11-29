@@ -239,11 +239,11 @@ export class BattleView {
     this.stageId = stageId;
     this.trainingMode = trainingMode;
     // 2026-09-12：这副牌属于哪一组，必须跟牌一起带进来（界面确认时给的就是它）。
-    // 不带组会按"当前选中组"猜 —— 猜错就把这套牌写进别的战团（用户报告：选战团2 打完，
+    // 不带组会按"当前选中组"猜 —— 猜错就把这套牌写进别的战团（：选战团2 打完，
     // 默认组里出现了这套牌，而战团2 反过来变成默认卡组的牌）。
     this.deckGroup = battleDeckGroup20260912(this, deckGroup);
     if (this.cardInventory) this.cardInventory.__activeDeckGroup20260907 = this.deckGroup;
-    // 训练/冒险模式不覆盖用户卡组（避免打完冒险只剩 6 张卡）
+    // 训练/冒险模式不覆盖（避免打完冒险只剩 6 张卡）
     if (!trainingMode) {
       DeckSelectView.saveDeck(deckSlots, this.cardInventory, this.deckGroup);
     }
@@ -438,7 +438,7 @@ export class BattleView {
 
             <div id="result-overlay" class="result-overlay hidden">
               <div class="result-card">
-                <canvas id="result-icon" width="636" height="214"></canvas>
+                <svg id="result-icon" role="img" viewBox="2 627 636 214"><image href="/atlas/battle.png" width="1024" height="2048"/></svg>
                 <p id="result-desc"></p>
                 <div class="result-actions">
                   <button id="result-retry" class="btn-sm">再战</button>
@@ -536,7 +536,7 @@ export class BattleView {
   getSkillKey() {
     const loadout = this.engine.skillLoadout ?? [];
     const cds = loadout
-      .map((id) => (id ? (this.engine.skills.cooldowns[id] ?? 0).toFixed(0) : '0'))
+      .map(id => id ? [id, (this.engine.skills.cooldowns[id] ?? 0).toFixed(0), this.engine.skills.mpDiscounts?.[id] ?? 0].join('/') : '-')
       .join('|');
     return `${this.engine.heroMp}|${this.engine.heroMpMax}|${cds}|${this.engine.skills?.pendingSkillId ?? ''}|${this.skillPanelOpen}`;
   }
@@ -619,7 +619,8 @@ export class BattleView {
               <span>无效</span>
             </button>`;
         }
-        const mp = getSkillMpCost(card);
+        const mp = getSkillMpCost(card, this.engine.skills?.mpDiscounts);
+        const discount = getSkillMpCost(card) - mp;
         const cd = this.engine.skills.cooldowns[skillId] ?? 0;
         const canCast = this.engine.skills.canCast(skillId).ok;
         const pending = this.engine.skills.pendingSkillId === skillId;
@@ -631,7 +632,8 @@ export class BattleView {
             <em>${hotkey}</em>
             <span class="skill-slot-icon">${getSkillIcon(card)}</span>
             <strong>${card.name}</strong>
-            <small>${mp}</small>
+            <small aria-label="当前消耗${mp}魔力">${mp}</small>
+            ${discount > 0 ? `<b class="skill-mp-saved" aria-label="开源节流已减少${discount}魔力">−${discount}</b>` : ''}
             ${cd > 0 ? `<span class="skill-slot-cd">${cd.toFixed(0)}</span>` : ''}
           </button>`;
       })
@@ -741,6 +743,8 @@ export class BattleView {
   }
 
   syncHud(root) {
+    if (!root || !this.engine) return;
+    this.renderSkillPanel(root);
     const playerHp = root?.querySelector?.('#orb-player-hp');
     const enemyHp = root?.querySelector?.('#orb-enemy-hp');
     const battleTime = root?.querySelector?.('#battle-time');
@@ -767,7 +771,6 @@ export class BattleView {
     if (mpEl) mpEl.textContent = this.engine.heroMp;
     if (mpMaxEl) mpMaxEl.textContent = this.engine.heroMpMax;
 
-    this.renderSkillPanel(root);
 
     this.onResourceChange?.(this.engine.sunlight, this.engine.food);
     this.onHeroHpChange?.(this.engine.heroHp, this.engine.heroMaxHp);
@@ -812,7 +815,9 @@ export class BattleView {
     }
     if (!this._resultReported) {
       this._resultReported = true;
-      this.onBattleResult?.({
+      const settledEngine = this.engine;
+      const settlement = this.onBattleResult?.({
+        inlineRewards: !this.pvp && !this.trainingMode,
         won: win,
         stage: this.engine.stage,
         mode: this.pvp ? (this.pvp.mode || 'pvp') : 'pve',
@@ -821,6 +826,13 @@ export class BattleView {
         durationMs: Math.max(0, Math.round((this.engine.time || 0) * 1000)),
         drops: this.__pvpAuthorityActive ? [] : (this.engine.lootDrops ?? []).map((drop) => ({ ...drop })),
       });
+      if (settlement && !this.pvp && !this.trainingMode) {
+        Promise.resolve(settlement).then(receipt => {
+          if (this.engine !== settledEngine || !root.isConnected || !receipt || receipt.accountChanged) return;
+          settledEngine.rewardReceipt = receipt;
+          this.updateResultOverlay(root);
+        }).catch(() => {});
+      }
       // 任务事件：训练营不计任务；野外冒险只认带 adventure 元数据的正式关卡。
       if (!this.trainingMode && !this.pvp?.spectator) {
         const bossId = this.pvp?.bossId ?? this.boss?.id ?? null;
@@ -877,7 +889,7 @@ export class BattleView {
           this.onQuestEvent?.('battle_variety', { ...questMeta, distinctCards });
           this.onQuestEvent?.('battle_lane_spread', { ...questMeta, lanesUsed });
         }
-        // 2026-10-23（用户要求）：出牌/技能计数在**战斗结算**这里统一入账（含失败结算）。
+        // 2026-10-23（）：出牌/技能计数在**战斗结算**这里统一入账（含失败结算）。
         // 一次战斗只 flush 一次；_resultReported 保证重复结算不会重复计数。
         flushQuestBattleEvents(this, questMeta, (event, data) => this.onQuestEvent?.(event, data));
       }
@@ -896,25 +908,14 @@ export class BattleView {
 
   /** 从 battle.png 图集绘制 win_icon / lose_icon(替代 debug 文字标题) */
   drawResultIcon(root, win) {
-    const iconCanvas = root.querySelector('#result-icon');
-    if (!iconCanvas) return;
-    const img = this.renderer?.battleAtlasImage;
-    const sprite = (battleAtlasData.sprites ?? []).find(
-      (s) => s.name === (win ? 'win_icon' : 'lose_icon'),
-    );
-    if (!img || !sprite) return;
-    const scale = 0.62;
-    const w = Math.round(sprite.width * scale);
-    const h = Math.round(sprite.height * scale);
-    iconCanvas.width = w;
-    iconCanvas.height = h;
-    const ictx = iconCanvas.getContext('2d');
-    ictx.clearRect(0, 0, w, h);
-    ictx.drawImage(
-      img,
-      sprite.x, sprite.y, sprite.width, sprite.height,
-      0, 0, w, h,
-    );
+    const icon = root.querySelector('#result-icon');
+    const name = win ? 'win_icon' : 'lose_icon';
+    if (!icon || icon.dataset.sprite === name) return;
+    const sprite = battleAtlasData.sprites.find(entry => entry.name === name);
+    if (!sprite) return;
+    icon.dataset.sprite = name;
+    icon.setAttribute('aria-label', win ? '战斗胜利' : '战斗失利');
+    icon.setAttribute('viewBox', [sprite.x, sprite.y, sprite.width, sprite.height].join(' '));
   }
 
   isBaseFloatCol(col) {
@@ -1075,7 +1076,7 @@ export class BattleView {
       if (await this.engine.deploy(lane, col, handIndex)) {
         this.questBattleStats?.cardIds?.add?.(Number(entry?.card?.id));
         this.questBattleStats?.lanes?.add?.(Number(lane));
-        // 2026-10-23（用户要求）：出牌次数先记账，**战斗结算时**再统一上报任务（card_use），
+        // 2026-10-23（）：出牌次数先记账，**战斗结算时**再统一上报任务（card_use），
         // 不在出牌瞬间就涨任务进度。野外冒险/联机战斗的权威出牌分支同样走这套记账。
         recordCardUseForQuest(this, entry?.card?.id);
         if (this.pvp) {

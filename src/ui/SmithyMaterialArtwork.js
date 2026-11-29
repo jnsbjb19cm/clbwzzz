@@ -13,7 +13,7 @@ export const SMITHY_MATERIAL_ART = Object.freeze({
     new URL('../../resources/img/parchment4.png', import.meta.url).href,
   ],
   dna: [
-    // 2026-10-10（用户澄清）：**原来的顺序就是对的**（DNA1/2/3/4 = 1/2/3/4 级）。
+    // 2026-10-10（澄清）：**原来的顺序就是对的**（DNA1/2/3/4 = 1/2/3/4 级）。
     // 上一版是我误以为 3/4 级反了，自己把它们换掉了 —— 现在改回原样，以后别再动这四行。
     new URL('../../resources/img/DNA1.webp', import.meta.url).href,   // 1 级
     new URL('../../resources/img/DNA2.webp', import.meta.url).href,   // 2 级
@@ -48,7 +48,7 @@ const GEM_LEVEL_BY_ITEM_ID = Object.freeze({
 
 export function getCraftMaterialImage(itemId) {
   const id = Number(itemId);
-  // 2026-10-10（用户：「你根本没改，你现在的还是原来的一个4级通用DNA图标、一个3级DNA通用图标」）：
+  // 2026-10-10（：「你根本没改，你现在的还是原来的一个4级通用DNA图标、一个3级DNA通用图标」）：
   // **这就是真因** —— 专属 DNA（30001~30058，如 带刀侍卫DNA=30015）以前在这里就被这张常量图拦下了，
   // 返回的是"通用 DNA webp"，所以背包里永远显示通用图，图集里那张**专属图**根本没机会用上。
   // 现在专属 DNA 一律返回 null，让调用方继续往下走，命中图集 ITEM_ATLAS 里 300xx 的专属图标。

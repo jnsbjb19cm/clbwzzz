@@ -1,8 +1,18 @@
 import { defineConfig } from 'vite';
-import path from 'path';
+import path from 'node:path';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Vite resolves imported files to their physical path on Windows junctions.
+const projectRoot = realpathSync.native(path.dirname(fileURLToPath(import.meta.url)));
+
+// The dependency optimizer also keys esbuild outputs relative to process.cwd().
+if (process.platform === 'win32' && realpathSync.native(process.cwd()) === projectRoot && process.cwd() !== projectRoot) {
+  process.chdir(projectRoot);
+}
 
 export default defineConfig({
-  root: '.',
+  root: projectRoot,
   publicDir: 'assets',
   server: {
     port: 5173,
@@ -12,8 +22,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
-      '@data': path.resolve(__dirname, 'src/data'),
+      '@': path.resolve(projectRoot, 'src'),
+      '@data': path.resolve(projectRoot, 'src/data'),
     },
   },
   build: {

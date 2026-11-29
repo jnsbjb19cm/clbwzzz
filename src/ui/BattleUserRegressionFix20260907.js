@@ -122,7 +122,7 @@ function installDeckGroupRuntime() {
     const me = members.find((member) => String(member?.userId) === String(meId));
     // 2026-09-12：环境标记也必须按"房间成员选的 → 否则玩家记住的"来写。
     // 之前是 `me?.selectedDeckNo ?? 0` —— 成员还没选时会被写成 default，
-    // 于是战团3 的玩家一进房间就被"重定向"成默认/别的战团（用户报告）。
+    // 于是战团3 的玩家一进房间就被"重定向"成默认/别的战团（）。
     const group = roomDeckGroup20260912(this);
     if (this.cardInventory) this.cardInventory.__activeDeckGroup20260907 = group;
     globalThis.__clbwzDeckRoomView20260907 = this;
@@ -226,7 +226,7 @@ function installDeckGroupRuntime() {
     });
 
     // 旧 DeckSelectView 会把任何空数组自动替换成 STARTER_DECK。
-    // team1/2/3 天生允许“未配置=空”；default 只有在用户明确保存 [] 后才保持为空。
+    // team1/2/3 天生允许“未配置=空”；default 只有在保存 [] 后才保持为空。
     // 因此首次进入的新账号仍能得到默认初始卡，而已经清空并保存的默认组不会复活旧卡槽。
     if (preserveExplicitEmptyDeck && this._selected.length) {
       this._selected = [];
@@ -379,6 +379,7 @@ function installLootIconRuntime() {
 
   const originalDrawLootDrops = BattleRenderer.prototype.drawLootDrops;
   BattleRenderer.prototype.drawLootDrops = function drawResolvedLootIcons(ctx, engine) {
+    if (engine?.interactiveLoot) return;
     if (!this.itemAtlasImage) void this.requestItemAtlas();
     const drops = engine?.lootDrops ?? [];
     const originals = [];

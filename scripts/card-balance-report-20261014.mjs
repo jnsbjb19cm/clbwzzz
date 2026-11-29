@@ -1,5 +1,5 @@
 /**
- * 生成《卡牌数值与综合评估》Markdown（2026-10-14 用户要求）
+ * 生成《卡牌数值与综合评估》Markdown（2026-10-14 要求）
  *
  * 口径全部来自游戏自身：
  *   · 攻击间隔   getAttackCooldown(atkSpeed)            src/battle/BattleConfig.js

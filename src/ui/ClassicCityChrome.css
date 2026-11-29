@@ -560,6 +560,14 @@
 }
 
 /* Main forest city. */
+@font-face {
+  font-family: 'CityAlibabaPuHuiTi';
+  src: url('../../typeface/AlibabaPuHuiTi-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 .classic-city-screen {
   position: fixed !important;
   inset: 0;
@@ -604,7 +612,9 @@
   cursor: pointer;
   white-space: nowrap;
   background: transparent;
-  font: 900 var(--city-font) / 1 'Microsoft YaHei', sans-serif;
+  font: 900 var(--city-font) / 1 'CityAlibabaPuHuiTi', sans-serif;
+  /* Use the bundled font, independent of global and remote font fallbacks. */
+  font-family: 'CityAlibabaPuHuiTi', sans-serif !important;
   letter-spacing: 1px;
   text-shadow: 0 0 5px #052000, 2px 2px #071600, -2px 2px #071600, 2px -2px #071600;
   transition: color .15s, transform .15s, filter .15s;

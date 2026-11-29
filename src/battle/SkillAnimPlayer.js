@@ -7,6 +7,7 @@ import {
   resolveSkillResourceId,
   shouldInterpolateFrames,
   shouldMirrorFullScreenFx,
+  SKILL_SOURCE_ANCHORS,
 } from './SkillAnimationConfig.js';
 
 const SKILL_ANIM_CACHE_BUST = '20260801-animation-sync';
@@ -231,6 +232,9 @@ class SkillAnimPlayer {
     const scale = size / Math.max(sourceW, sourceH, 1);
     const drawW = sourceW * scale;
     const drawH = sourceH * scale;
+    const anchor = SKILL_SOURCE_ANCHORS[id];
+    const anchorX = anchor ? (anchor.x - bounds.left) * scale : drawW / 2;
+    const anchorY = anchor ? (anchor.y - bounds.top) * scale : drawH / 2;
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.drawImage(
@@ -239,8 +243,8 @@ class SkillAnimPlayer {
       frame.y + bounds.top,
       sourceW,
       sourceH,
-      cx - drawW / 2,
-      cy - drawH / 2,
+      cx - anchorX,
+      cy - anchorY,
       drawW,
       drawH,
     );

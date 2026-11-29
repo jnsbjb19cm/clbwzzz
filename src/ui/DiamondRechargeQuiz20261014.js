@@ -1,5 +1,5 @@
 /**
- * 钻石充值 → 做题充值（2026-10-14 用户需求）
+ * 钻石充值 → 做题充值（2026-10-14 需求）
  *
  * 入口：大厅「钻石充值」按钮（.classic-recharge-btn，可能有多处）
  *   ① 一键充值 → 提示「本游戏完全免费，请勿充值」
@@ -11,7 +11,7 @@ import { authStore } from '../core/AuthStore.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.diamondRechargeQuiz20261014');
 // 注意：authStore.api 已经自带 /api 前缀（其它模块都用 '/player/xxx'），
-// 这里写 /api/player/quiz 会变成 /api/api/player/... → 404（用户反馈：接口不存在）
+// 这里写 /api/player/quiz 会变成 /api/api/player/... → 404（反馈：接口不存在）
 const API = '/player/quiz';
 
 function el(html) {

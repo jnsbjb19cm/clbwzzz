@@ -1,3 +1,4 @@
+import craftRules from '../../src/data/craftRules.json' with { type: 'json' };
 import craftMaterials from '../../src/data/craftMaterials.json' with { type: 'json' };
 import { rollCardDna } from '../../src/core/CardDna.js';
 import { grantPlayerExp } from '../../src/core/PlayerProgression.js';
@@ -8,12 +9,13 @@ function rollUpgradeMaterial(maxTier = 1, rng = Math.random) {
   const tier = 1 + Math.floor(rng() * Math.max(1, Math.min(4, Math.floor(maxTier))));
   const material = craftMaterials.levels.find(row => row.level === tier) ?? craftMaterials.levels[0];
   const roll = rng();
-  // 直接使用铁匠铺材料表：羊皮纸35%、宝石30%、强化粉15%、DNA10%、保护符10%。
+  // 直接使用铁匠铺材料表：羊皮纸35%、宝石30%、强化粉15%、DNA10%、保护符5%、四叶草5%。
   if (roll < 0.35) return material.parchment;
   if (roll < 0.65) return material.gem;
   if (roll < 0.80) return 10000 + tier;
   if (roll < 0.90) return material.dna;
-  return material.charm;
+  if (roll < 0.95) return material.charm;
+  return craftRules.cloverBonus.itemBaseId + tier;
 }
 
 export function attachBattleReport(battle, room) {
@@ -62,7 +64,7 @@ export function attachBattleReport(battle, room) {
     finally { this.__reportSkillCaster = prior; }
   };
   if (room.mode !== 'pvp') return;
-  // 掉落归属在生成时锁定；划过拾取和自动拾取只确认收取，不重复增加奖励。
+  // 掉落归属在生成时锁定；点击拾取和自动拾取只确认收取，不重复增加奖励。
   battle.collectLootDrop = function (userId, dropId) {
     const drop = this.engine.lootDrops.find(drop => Number(drop.id) === Number(dropId));
     if (!drop || Number(drop.recipientUserId) !== Number(userId) || Number(userId) <= 0) throw new Error('该掉落不属于你');
@@ -76,7 +78,7 @@ export function attachBattleReport(battle, room) {
   battle.tick = function (...args) {
     const result = previousTick.apply(this, args);
     for (const drop of this.engine.lootDrops) {
-      if (!drop.collected && (this.engine.time - drop.createdAt >= 3.2 || this.status !== 'playing')) {
+      if (!drop.collected && (this.engine.time - drop.createdAt >= 5 || this.status !== 'playing')) {
         this.collectLootDrop(drop.recipientUserId, drop.id);
       }
     }
@@ -156,6 +158,17 @@ export async function settleBattleReport(conn, battle) {
     const tier = report.mode === 'boss'
       ? ({ '简单': 1, '普通': 2, '困难': 4 }[battle.difficulty] || 1)
       : Math.max(1, Math.min(4, Math.ceil(row.level / 10)));
+    if (report.mode === 'boss') {
+      for (const drop of battle.engine?.lootDrops ?? []) {
+        if (drop.recipientUserId && Number(drop.recipientUserId) !== row.userId) continue;
+        const id = Number(drop.itemId);
+        if (!Number.isInteger(id) || id <= 0) continue;
+        const count = Math.max(1, Math.floor(Number(drop.count) || 1));
+        const item = row.items.find(entry => entry.itemId === id);
+        if (item) item.count += count;
+        else row.items.push({ itemId: id, count });
+      }
+    }
     const itemId = rollUpgradeMaterial(tier);
     const existing = row.items.find(item => item.itemId === itemId);
     if (existing) existing.count += 1;

@@ -1,7 +1,7 @@
 /**
  * 2026-10-09：新道具的「权威使用」接口。
  *
- * 背景（用户报障）：背包点「打开/使用」时，客户端走的是入库权威路径 POST /player/inventory/use，
+ * 背景（报障）：背包点「打开/使用」时，客户端走的是入库权威路径 POST /player/inventory/use，
  * 而服务端那个接口只认 FIXED_GIFTS / 卡蛋 / fn===1&&礼盒，其余一律 400
  * 「该道具需要选择目标，不能直接使用」——所以新手礼包、神秘的蛋、体验卡这些**全都点不动**。
  *
@@ -33,7 +33,7 @@ itemOpenAuthorityRouter20261009.use(requireAuth);
 
 const POOLS = (giftPools && giftPools.default) ? giftPools.default : giftPools;
 // 2026-10-09：礼包奖励里的 50001/50011/53001/10001… 只在 item.json 里，
-// 之前只读 functionalItems.json → 开出来显示「道具50001」这种裸 ID（用户报的就是这个）。
+// 之前只读 functionalItems.json → 开出来显示「道具50001」这种裸 ID（报的就是这个）。
 const ITEM_DEFS = new Map([...itemRows, ...functionalRows].map((row) => [Number(row.item_id), row]));
 const ITEM_NAMES = new Map([...itemRows, ...functionalRows].map((row) => [Number(row.item_id), String(row.item_name ?? row.name ?? '')]));
 
@@ -44,7 +44,7 @@ function itemNameOf(itemId) {
 
 /**
  * 卡牌展示名：卡名 + 几级卡。
- * 2026-10-09（用户要求）：开卡蛋 / 神秘卡蛋要能看出「开出来是什么卡」，统一带上等级。
+ * 2026-10-09（要求）：开卡蛋 / 神秘卡蛋要能看出「开出来是什么卡」，统一带上等级。
  */
 function cardDisplayName(card) {
   const name = String(card?.card_name ?? card?.name ?? '').trim() || `#${card?.card_id}`;
@@ -75,7 +75,7 @@ function clampCount(value) {
 }
 
 function isEffectValueGift(def) {
-  // 2026-10-09（用户报「开礼盒显示获得 0 金币 / 0 钻石」）：
+  // 2026-10-09（报「开礼盒显示获得 0 金币 / 0 钻石」）：
   // 旧礼盒 1 金币礼盒 / 2 红钻礼盒 / 3 荣誉礼盒 也是 fn=2 + show_type=礼盒，但 effect_value=0，
   // 它们本来由旧路由的 FIXED_GIFTS 发放（5000 金币 / 10 红钻 / 5000 荣誉）。
   // 之前这里只判断 fn + show_type，把这几个抢了过来 → 算出 0。
@@ -106,7 +106,7 @@ export {
   itemNameOf as itemNameOf20261009,
 };
 
-/** 2026-10-09：一次性随机道具（用户报「远古召唤卷没法使用」）。 */
+/** 2026-10-09：一次性随机道具（报「远古召唤卷没法使用」）。 */
 const ROULETTE_FUNCTIONS = new Set([
   50, // 藏宝图：随机珍贵物品
   51, // 随机技能书

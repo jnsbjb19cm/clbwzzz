@@ -62,7 +62,7 @@ for (const row of skillPosData ?? []) {
 }
 
 function normalizeName(value) {
-  // 2026-10-10（用户反馈「西瓜太郎和真西瓜太郎应该是一样大的」「极·寒冰椰子还是小」）：
+  // 2026-10-10（反馈「西瓜太郎和真西瓜太郎应该是一样大的」「极·寒冰椰子还是小」）：
   // 原来只去掉了中点「·」，可卡名里用的是**半角点**：真·西瓜太郎 / 极·寒冰椰子 / 幻·飞行忍者。
   // 于是这些卡归一化后是「真·西瓜太郎」，匹配不到名单里的「真西瓜太郎」→ 落到 normal(1.78)，
   // 而它们的本体（西瓜太郎 / 寒冰椰子）是 small(2.22) → 同一张素材却小了 25%。
@@ -75,7 +75,7 @@ function normalizeName(value) {
 }
 
 /**
- * 2026-10-10（用户反馈「西瓜太郎和真西瓜太郎还是不一样大」）：
+ * 2026-10-10（反馈「西瓜太郎和真西瓜太郎还是不一样大」）：
  * 分组原来**只按名字**匹配，而卡名里的点有中点/半角两种写法（真西瓜太郎 / 真·西瓜太郎），
  * 归一化稍微漏一种就会让同一套素材掉到不同档，差 25%。
  * 现在改成「先按 res 锁定分组」—— res 是精灵资源号，稳定且唯一，不可能对不上；
@@ -342,24 +342,10 @@ function updateProjectilesByAssignedLane(dt) {
       && !projectile.visualOnly
       && !projectile.targetBase
     ) {
-      const direction = projectile.owner === 'player' ? 1 : -1;
-      const lowX = Math.min(previousX, projectile.x);
-      const highX = Math.max(previousX, projectile.x);
       const collisionLane = Number.isFinite(Number(projectile.hitLane))
         ? Number(projectile.hitLane)
         : Number(projectile.lane) || 0;
-      const collision = this.units
-        .filter((unit) => {
-          if (unit.team === projectile.owner || !unit.alive || unit.isLowTarget?.()) return false;
-          if (!this.isProjectileCollisionTarget(projectile, unit)) return false;
-          if (Math.abs(unit.lane - collisionLane) > 0.01) return false;
-          const front = direction > 0 ? unit.col - 0.5 : unit.col + 0.5;
-          return highX + 1e-6 >= front
-            && lowX - 1e-6 <= front
-            && (projectile.x - previousX) * direction >= 0;
-        })
-        .map((unit) => ({ unit, front: direction > 0 ? unit.col - 0.5 : unit.col + 0.5 }))
-        .sort((a, b) => direction > 0 ? a.front - b.front : b.front - a.front)[0];
+      const collision = this.firstProjectileContactInLane(projectile, previousX, collisionLane);
 
       if (collision) {
         projectile.x = collision.front;
@@ -471,6 +457,10 @@ export function installBattlefieldAlignmentAuditFinal() {
   globalThis[PATCH_FLAG] = true;
 
   BattleEngine.prototype.updateProjectiles = updateProjectilesByAssignedLane;
+  BattleRenderer.prototype.unitVisualScale = function unitVisualScale(unit, layout) {
+    const scale = unitScale(unit, layout);
+    return { x: scale * displayCompensation(this), y: scale };
+  };
   BattleRenderer.prototype.drawUnitSprite = function drawUnitSpriteFinal(
     ctx,
     engine,

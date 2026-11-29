@@ -1,4 +1,5 @@
 import { BattleView } from './BattleView.js';
+import { bindBattleSkillTooltip } from './SkillTooltip.js';
 import './BattleSkillDock20261013.css';
 const MANA_BOTTLE = new URL('../../resources/img/魔瓶.png', import.meta.url).href;
 
@@ -7,6 +8,11 @@ const PATCH_FLAG = Symbol.for('clbwzzz.referenceSkillDock');
 function syncMpBar(view, root) {
   const panel = root?.querySelector?.('#skill-panel');
   if (!panel || !view?.engine) return;
+  const firstSlot = panel.querySelector('[data-skill-slot]');
+  if (panel.boundTooltipSlot !== firstSlot) {
+    bindBattleSkillTooltip(view, panel);
+    panel.boundTooltipSlot = firstSlot;
+  }
 
   panel.classList.add('reference-skill-dock');
   panel.classList.remove('hidden');
@@ -16,7 +22,7 @@ function syncMpBar(view, root) {
     mp = document.createElement('div');
     mp.className = 'reference-skill-mp';
     mp.innerHTML = `
-      <img class="skill-dock-bottle" src="${MANA_BOTTLE}" alt="魔力" draggable="false" />
+      <span class="skill-dock-bottle"><img src="${MANA_BOTTLE}" alt="魔力" draggable="false" /><i aria-hidden="true"></i></span>
       <b class="skill-dock-mp-value"></b>
     `;
     panel.prepend(mp);
@@ -31,10 +37,11 @@ function syncMpBar(view, root) {
   const current = Math.max(0, Number(view.engine.heroMp) || 0);
   const maximum = Math.max(1, Number(view.engine.heroMpMax) || 1);
   const ratio = Math.max(0, Math.min(1, current / maximum));
+  const key = `${current}/${maximum}`;
+  if (mp.dataset.value === key) return;
+  mp.dataset.value = key;
   mp.querySelector('.skill-dock-mp-value').textContent = String(Math.floor(current));
-  panel.style.setProperty('--mana-ratio', String(ratio));
-  const fill = mp.querySelector('.skill-dock-mp-track > i');
-  if (fill) fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+  mp.style.setProperty('--mana-empty', `${(100 - ratio * 100).toFixed(2)}%`);
   mp.title = `技能能量 ${Math.round(current)}/${Math.round(maximum)}`;
 }
 
@@ -49,7 +56,6 @@ export function installReferenceSkillDock() {
     this.skillPanelOpen = true;
     this.lastSkillKey = '';
     this.renderSkillPanel(root);
-    syncMpBar(this, root);
     return result;
   };
 
@@ -57,12 +63,6 @@ export function installReferenceSkillDock() {
   BattleView.prototype.renderSkillPanel = function renderReferenceSkillDock(root) {
     this.skillPanelOpen = true;
     originalRenderSkillPanel.call(this, root);
-    syncMpBar(this, root);
-  };
-
-  const originalSyncHud = BattleView.prototype.syncHud;
-  BattleView.prototype.syncHud = function syncHudWithReferenceSkillDock(root) {
-    originalSyncHud.call(this, root);
     syncMpBar(this, root);
   };
 }

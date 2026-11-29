@@ -117,7 +117,7 @@ function drawRuntimeEffects(renderer, engine) {
   for (const effect of effects) {
     const progress = 1 - clamp01(effect.life / Math.max(0.001, effect.maxLife));
     const color = effectColor(effect.effectKind ?? effect.kind);
-    // 用户已要求移除攻击/受击/治疗命中的小圈圈点特效，不再绘制 hit/heal。
+    // 已要求移除攻击/受击/治疗命中的小圈圈点特效，不再绘制 hit/heal。
     if (effect.kind === 'hit' || effect.kind === 'heal') continue;
     drawSkillEffect(ctx, effect, progress, color);
   }

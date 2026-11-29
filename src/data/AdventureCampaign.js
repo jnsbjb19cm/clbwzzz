@@ -1,7 +1,7 @@
 import { designedPlantWaves, monsterMirrorWaves, finalAdventureWaves, adventureDesignSummary, applyAdventureDifficulty, dedupeWaveCells } from './AdventureStageDesign.js';
 // Reset specification: independent stage IDs preserve all legacy saves and rewards.
 export const ADVENTURE_DIFFICULTIES = ['简单', '普通', '困难'];
-// 2026-10-11 用户要求开放噩梦模式：
+// 2026-10-11 开放噩梦模式：
 //   · difficulty 0/1/2 = 简单/普通/困难（界面那三个难度按钮）
 //   · difficulty 3      = **噩梦**（由弹层里的「噩梦模式」入口进入，解锁条件＝困难全通）
 //   · 只有「冒险大陆」（含 1-1 到最终关）有噩梦；悲伤密林/海底神殿是另一套，不涉及
@@ -54,7 +54,7 @@ export function isForestUnlocked(cleared = []) {
 /**
  * 噩梦模式解锁条件：通关全部「困难」关卡（两条线的 1-1~4-4 + 困难最终关）。
  *
- * 2026-10-11 用户：「你可以先开一下能直接打（之后再约束能否打噩梦模式）」
+ * 2026-10-11 你可以先开一下能直接打（之后再约束能否打噩梦模式）」
  *   → 现在 NIGHTMARE_OPEN_FOR_ALL = true，**所有人都能直接打**；
  *     等要收紧时把下面这个开关改成 false，就会自动恢复"困难全通才解锁"。
  */
@@ -106,7 +106,7 @@ export function adventureQuality(stage, ordinal = 0) {
   const pool = difficulty === 0 ? [2]
     : difficulty === 1 ? [2, 4]
     : difficulty === 2 ? hardPool
-    // 2026-10-11 用户：噩梦暂时把「**优秀(4) → 完美(5)**」，其余档位不动。
+    // 2026-10-11 梦暂时把「**优秀(4) → 完美(5)**」，其余档位不动。
     // 注意：只能作用于噩梦 —— 上一版我改到共用分支，连带把困难也升成完美了（已修正）。
     : hardPool.map((quality) => (quality === 4 ? 5 : quality));
   return pool[Math.abs(ordinal) % pool.length];

@@ -1,7 +1,7 @@
 /**
  * 2026-10-12：直接查库，找出"战团里有、但 player_cards 里没有"的卡
  *
- * 用户现象：保存战团时服务端返回 {"message":"战团中包含未拥有的卡牌"}
+ * 保存战团时服务端返回 {"message":"战团中包含未拥有的卡牌"}
  * 服务端判定（server/routes/player.js:158-160）：
  *   const owned = new Set((await db.all('SELECT card_id FROM player_cards WHERE user_id=?')).map(r => r.card_id));
  *   if (cards.some(id => !owned.has(id))) -> 403

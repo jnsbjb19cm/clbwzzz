@@ -96,7 +96,7 @@ body.battle-immersive .top-ui .slots-container {
   gap: 0;
   padding: 3px 3px 4px;
   margin: 0;
-  /* 原版透明卡槽 card-bar：半透明白色渐变（保留用户选的下层模糊透出） */
+  /* 原版透明卡槽 card-bar：半透明白色渐变（保留下层模糊透出） */
   background: linear-gradient(to bottom,
     rgba(255,255,255,.105) 0%,
     rgba(243,251,252,.055) 18%,
@@ -358,45 +358,6 @@ body.battle-immersive .top-ui .slots-container {
   opacity: 1;
 }
 
-#hand.video-battle-hand .battle-slot-lock {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 38px;
-  height: 39px;
-  transform: translate(-50%, -50%);
-  border: 3px solid #f1dfb1;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #9d4c2e, #542218);
-  box-shadow: inset 0 0 0 2px #3c1912, 0 2px 2px rgba(0, 0, 0, .55);
-}
-
-#hand.video-battle-hand .battle-slot-lock::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  right: 7px;
-  top: -23px;
-  height: 25px;
-  border: 5px solid #f1dfb1;
-  border-bottom: 0;
-  border-radius: 16px 16px 0 0;
-  box-shadow: inset 0 0 0 2px #3c1912;
-}
-
-#hand.video-battle-hand .battle-slot-lock::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 11px;
-  width: 7px;
-  height: 20px;
-  transform: translateX(-50%);
-  border-radius: 5px;
-  background: #f4d66e;
-  box-shadow: 0 0 0 2px #3a190f;
-}
-
 @media (max-width: 900px) {
   body.battle-immersive .top-ui {
     max-width: calc(100% - 12px);
@@ -415,11 +376,12 @@ body.battle-immersive .top-ui .slots-container {
   opacity: .9;
 }
 
-/* lock.png 图片锁（覆盖 CSS 画的锁） */
+/* 锁定卡槽由 lock.png 绘制。 */
 #hand.video-battle-hand .battle-slot-lock {
   position: absolute;
   left: 50%;
   top: 52%;
+  border: 3px solid #f1dfb1;
   width: 34px;
   height: 34px;
   transform: translate(-50%, -50%);
@@ -429,8 +391,6 @@ body.battle-immersive .top-ui .slots-container {
   border-radius: 6px;
   box-shadow: 0 0 0 1px rgba(241, 223, 177, .7), 0 2px 6px rgba(0, 0, 0, .55);
 }
-#hand.video-battle-hand .battle-slot-lock::before { content: none; }
-#hand.video-battle-hand .battle-slot-lock::after { content: none; }
 #hand.video-battle-hand .battle-slot-lock-img {
   width: 26px;
   height: 26px;

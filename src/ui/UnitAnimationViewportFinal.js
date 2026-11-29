@@ -151,8 +151,8 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   const margin = flying ? 0.94 : 0.98;
   let scale = Math.min(boxW / scaleW, boxH / scaleH) * margin * boost;
 
-  const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
-  const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying });
+  const footAnchored = footY != null || FOOT_ANCHOR_RES.has(resNum(unit));
+  const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying, attacking: isAttackAnimationState(state) });
   const footPad = Number(pack.meta.footOpaqueInset) || 0;
   const mirroredBoundsLeft = frameW - 1 - scaleBounds.right;
   const sourceBodyLeft = flipX ? mirroredBoundsLeft : scaleBounds.left;

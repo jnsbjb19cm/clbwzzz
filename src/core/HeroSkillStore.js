@@ -94,6 +94,13 @@ export class HeroSkillStore {
     return true;
   }
 
+  swapSlots(first, second) {
+    if (![first, second].every(i => Number.isInteger(i) && i >= 0 && i < SKILL_SLOT_COUNT)) return false;
+    [this.loadout[first], this.loadout[second]] = [this.loadout[second], this.loadout[first]];
+    this.save();
+    return true;
+  }
+
   reset() {
     this.loadout = DEFAULT_SKILL_LOADOUT.map(id => this.isSkillUnlocked(id) ? id : null);
     this.save();

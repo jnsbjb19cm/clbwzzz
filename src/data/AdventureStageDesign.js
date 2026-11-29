@@ -35,7 +35,7 @@ export function monsterMirrorWaves(plantWaves) {
 }
 
 /**
- * 关卡级"某张卡刷得太快太多"瘦身（2026-10-09 用户要求）。
+ * 关卡级"某张卡刷得太快太多"瘦身（2026-10-09 要求）。
  *   2-4 花生神射手(18)、3-4 玉米炮手(70) 原来 5 波里出现 6 次、而且有时同一波同时 2 只
  *   → 现在：同一波最多 1 只、整个循环最多 3 只（保留最先出现的 3 次）。
  * 只在植物线模板上做，怪物线是它的镜像，所以两条线一起生效。
@@ -53,7 +53,7 @@ const STAGE_CARD_THINNING = Object.freeze({
 });
 
 /**
- * 全局削数量规则（2026-10-09 用户要求：所有关卡的玉米炮手都要削出怪）。
+ * 全局削数量规则（2026-10-09 要求：所有关卡的玉米炮手都要削出怪）。
  * 玉米炮手(70) 出现在 3-4 / 4-1 / 4-2 / 4-3 / 4-4，统一按"每波最多 1 个、整循环最多 3 个"。
  */
 const GLOBAL_CARD_THINNING = Object.freeze([
@@ -95,7 +95,7 @@ function applyThinRule(waves, cfg) {
 }
 
 /**
- * 关卡级出怪间隔覆盖（秒）。2026-10-09 用户要求：2-4 / 3-4 波次稍微延后。
+ * 关卡级出怪间隔覆盖（秒）。2026-10-09 要求：2-4 / 3-4 波次稍微延后。
  * 只覆盖这两个关卡 index；返回 null 表示用全局 WAVE_INTERVAL(10s)。
  */
 const ADVENTURE_WAVE_INTERVAL_OVERRIDE = Object.freeze({ 8: 12, 12: 12, 13: 12, 14: 14, 15: 12, 16: 12 });
@@ -149,11 +149,11 @@ function lanesTakenAt(wave, col) {
   return new Set(wave.filter((entry) => Number(entry[2]) === col).map((entry) => Number(entry[1])));
 }
 
-/** 一个 5 波循环里最多补多少只（2026-10-09 用户要求：5 波之内最多 8 只）。 */
+/** 一个 5 波循环里最多补多少只（2026-10-09 要求：5 波之内最多 8 只）。 */
 export const ADVENTURE_REINFORCE_MAX_PER_CYCLE = 8;
 
 /**
- * 每波往后排空位补 count 只；该波后排已经 >2 只就整波跳过（用户定的规则）。
+ * 每波往后排空位补 count 只；该波后排已经 >2 只就整波跳过（定的规则）。
  * maxPerCycle：整个循环（5 波）的补充总量上限 —— 困难原本 2/波×5 = 10 只会超，现在封到 8。
  */
 export function reinforceRear(waves, cardId, count, { maxPerCycle = Number.POSITIVE_INFINITY } = {}) {
@@ -243,7 +243,7 @@ export function applyAdventureDifficulty(stage, waves) {
   const a = stage?.adventure;
   if (!a || !Array.isArray(waves) || waves.length === 0) return waves;
   const difficulty = Number(a.difficulty) || 0;
-  // 2026-10-12 用户要求（简单难度）：
+  // 2026-10-12 （简单难度）：
   //   ① 下调花生神射手(18)的出怪数（每波数量减半，最少 1）
   //   ② 简单难度所有波次拉长为原来的 1.3 倍（间隔在 WaveManager 里按难度缩放）
   if (difficulty <= 0) {
@@ -263,12 +263,12 @@ export function applyAdventureDifficulty(stage, waves) {
   const monsterSide = Number(a.route) === 1 || a.final === true;
   const isChallenge = a.final === true || Number(a.node) === 4;
   if (Number(a.route) === 0) {
-    out = reinforceRear(out, MINE_CARD_ID, difficulty >= 2 ? 2 : 1, { maxPerCycle: ADVENTURE_REINFORCE_MAX_PER_CYCLE });
+    out = reinforceRear(out, MINE_CARD_ID, 1, { maxPerCycle: difficulty >= 2 ? 2 : 1 });
   } else if (monsterSide && difficulty === 1 && isChallenge) {
     out = reinforceRear(out, SPRAY_CARD_ID, 1);
   }
   // 2026-10-11 噩梦（difficulty=3）：换更强的敌方阵容 —— 只改卡 id，
-  // 波数 / 每波数量 / 位置全部沿用普通档（用户要求"出怪要合理"）。
+  // 波数 / 每波数量 / 位置全部沿用普通档（要求"出怪要合理"）。
   if (difficulty === NIGHTMARE_DIFFICULTY) {
     out = applyNightmareLineup(out, stage);
   }
@@ -276,25 +276,26 @@ export function applyAdventureDifficulty(stage, waves) {
 }
 
 /**
- * 补怪在**场上**的数量上限（2026-10-09 用户要求）：
- *   黑铁土豆雷 普通 ≤ 5、困难 ≤ 5、噩梦 ≤ 5（2026-10-11 用户：普通模式和困难模式地雷场上最多5个）。
+ * 补怪在**场上**的数量上限（2026-10-09 要求）：
+ *   黑铁土豆雷按简单、普通、困难、噩梦分别限制为 1、2、2、3 只。
  * 波次是无限循环的，光靠"每波补 N 只"会越堆越多，所以在出怪时按场上存活数卡上限。
  */
 export const ADVENTURE_REINFORCE_ALIVE_CAP = Object.freeze({
-  [MINE_CARD_ID]: Object.freeze({ 1: 5, 2: 5, 3: 5 }),   // 普通/困难/噩梦 都是场上最多 5
-  // 2026-10-12 用户：花生神射手最多存在数量要限一下（简单更严）
+  [MINE_CARD_ID]: Object.freeze({ 0: 1, 1: 2, 2: 2, 3: 3 }),
+  // 2026-10-12 ：花生神射手最多存在数量要限一下（简单更严）
   18: Object.freeze({ 0: 2, 1: 3, 2: 3, 3: 3 }),
 });
 
 /**
  * 蘑菇仙人（58）及其怪物线镜像（118）：从 4-2(index 14) 起 + 最终关，**场上最多 3 只**
- * （2026-10-09 用户要求）。超出的一律不出（包括第 18 波那种长周期滴灌）。
+ * （2026-10-09 要求）。超出的一律不出（包括第 18 波那种长周期滴灌）。
  */
 const MUSHROOM_FIELD_CARD_IDS = Object.freeze([58, 118]);
 export const ADVENTURE_FIELD_ALIVE_CAP_MUSHROOM = 3;
 
 /** 返回该卡在当前关卡的"场上存活上限"；没有上限返回 null */
 export function adventureReinforceAliveCap(stage, cardId) {
+  if (!stage?.adventure) return null;
   const id = Number(cardId);
   const table = ADVENTURE_REINFORCE_ALIVE_CAP[id];
   if (table) {
@@ -310,12 +311,12 @@ export function adventureReinforceAliveCap(stage, cardId) {
 }
 
 /**
- * 长周期补偿：4-2 植物线蘑菇仙人(58) 累计 3 个之后，每 18 波补 1 个（2026-10-09 用户要求）。
+ * 长周期补偿：4-2 植物线蘑菇仙人(58) 累计 3 个之后，每 18 波补 1 个（2026-10-09 要求）。
  * 返回 { cardId, everyWaves } 或 null。
  */
 const STAGE_DRIP_CARD = Object.freeze({
   14: [{ cardId: 58, everyWaves: 18 }],
-  // 4-4 战争古树：用户要求"10 波才来 1 只"
+  // 4-4 战争古树：要求"10 波才来 1 只"
   16: [
     { cardId: 55, everyWaves: 10 },
     // 蘑菇仙人 2 只：第 4 波第一只、第 18 波第二只；场上最多 2；死后 9 波再来
@@ -331,7 +332,7 @@ const MONSTER_STAGE_DRIP_CARD = Object.freeze({
 });
 
 /**
- * 把一波拆成小波（2026-10-09 用户要求：4-2 每小波最多 2 个，且时间再延长）。
+ * 把一波拆成小波（2026-10-09 要求：4-2 每小波最多 2 个，且时间再延长）。
  * 返回 { maxPerGroup, gapSec } 或 null（null = 整波同时出）。
  */
 const STAGE_SUBWAVE = Object.freeze({
@@ -383,7 +384,7 @@ export function adventureDesignSummary(route,index) {
 }
 
 /* ========================================================================
- * 噩梦模式敌方阵容（2026-10-11 用户：「噩梦模式…换更强的 NPC 阵容（敌卡池换成高阶卡）
+ * 噩梦模式敌方阵容（2026-10-11 ：「噩梦模式…换更强的 NPC 阵容（敌卡池换成高阶卡）
  *   另外高阶卡问题进行多方面配合（但是出怪要合理）」）
  *
  * 原则：**只换"是谁"，波数 / 每波数量 / 站位一律不动** —— 所以出怪节奏与普通档完全一致，

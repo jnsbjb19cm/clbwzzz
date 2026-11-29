@@ -31,7 +31,7 @@ export const PLAYER_TREE_BEARD_BOTTOM_GAME_Y = 192;
 export const PLAYER_TREE_BEARD_LEFT_FIELD_X = 0;
 export const BOTTOM_ROOT_TOP_FIELD_Y = 645;
 
-/** 用户蓝框(更改意见.png 手绘，非脚本推断的 YouTube 框) */
+/** 蓝框(更改意见.png 手绘，非脚本推断的 YouTube 框) */
 export const GRID_BOX_TOP_FIELD_Y = 81;
 export const GRID_BOX_INNER_W = 977;
 export const GRID_BOX_INNER_H = 574;
@@ -231,12 +231,12 @@ export const RES_FOOD_NUM = {
 export const HAND_SLOT_COUNT = 10;
 export const HAND_SLOTS_LEFT = 113;
 export const HAND_SLOTS_TOP = 33;
-// 2026-10-11 用户：「这个条宽度调细一些」——
+// 2026-10-11 ：「这个条宽度调细一些」——
 // 这是手牌卡槽宽度的**唯一真源头**：BattleView 会把它写成 #hand 的内联样式
 // (--hand-slot-w:74px)，内联样式**任何 CSS 都压不过**，所以只能改这里。
-// 2026-10-11 用户给了参考图（2026-10-10 22:01 的截图）当宽度基准：
+// 2026-10-11 给了参考图（2026-10-10 22:01 的截图）当宽度基准：
 //   实测两张图的卡槽周期几乎一致（参考 133px / 当前(74) 132px）→ 参考图就是 74 的效果，
-//   所以这里**还原为 74**（匹配用户给的参考），我之前的 46 撤销。
+//   所以这里**还原为 74**（匹配给的参考），我之前的 46 撤销。
 // 注意：这是手牌卡槽宽度的唯一真源头（BattleView 写成 #hand 的内联样式 --hand-slot-w，
 //       所以任何 CSS 覆盖都无效）。想改就改这一个数字。
 export const HAND_SLOT_W = 74;   // 唯一真源头（BattleView 写成 #hand 内联样式）
@@ -265,7 +265,7 @@ export const STARTER_DECK = [1, 2, 4, 15, 19, 25, 22, 17, 11, 3];
 
 /** 战斗数值全局缩放(缓解数值膨胀) */
 /**
- * 普通掉落概率全局系数（2026-10-09 用户要求：所有掉落概率削弱 25%）。
+ * 普通掉落概率全局系数（2026-10-09 要求：所有掉落概率削弱 25%）。
  * 1 = 原值；0.75 = 砍掉四分之一。**Boss 专属掉落不走这个系数**（那些表在别处，未改）。
  * 作用于战斗内的普通掉落：强化粉掉落、制作材料（羊皮纸/宝石/DNA）掉落。
  */
@@ -282,12 +282,12 @@ export function roundBattleAmount(n) {
 
 /** 飘字显示：整数不带小数，否则最多两位并去掉末尾 0 */
 export function formatBattleAmount(n) {
-  // 2026-10-15 用户定案：不取整；整数不带小数，有小数则**保留 1 位（四舍五入）**。
+  // 2026-10-15 定案：不取整；整数不带小数，有小数则**保留 1 位（四舍五入）**。
   // 例：10 -> "10"、10.08 -> "10.1"、5.5 -> "5.5"、12.96 -> "13"、0.4 -> "0.4"。
   const v = roundBattleAmount(n);
   if (!Number.isFinite(v)) return '0';
   if (Number.isInteger(v)) return String(v);
-  // 用户追加要求：**不四舍五入，直接进位（向上取整到 1 位小数）** —— 否则精良/普通这种小差距会被磨平。
+  // 追加要求：**不四舍五入，直接进位（向上取整到 1 位小数）** —— 否则精良/普通这种小差距会被磨平。
   const one = Math.ceil(v * 10) / 10;
   return Number.isInteger(one) ? String(one) : one.toFixed(1);
 }
@@ -335,7 +335,7 @@ export function getMoveColPerSec(moveSpeed) {
 }
 
 /**
- * 2026-10-21 用户：飞鞋怪(23) / 跳跃大耳怪(31) 的移速分两段——
+ * 2026-10-21 ：飞鞋怪(23) / 跳跃大耳怪(31) 的移速分两段——
  * 「首次攻击」触发前 0.65 格/秒（移动档位 4），触发后 0.5 格/秒（档位 3 = 卡面现值）。
  * 卡面 move_speed 仍写 3，避免影响"可移动/不可移动"判定和卡面移速显示；
  * 实际移动档位由 getUnitMoveBucket 动态取。

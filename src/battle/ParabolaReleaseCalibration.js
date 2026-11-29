@@ -6,15 +6,16 @@
 // - 70: event="atk" 在 frame 15，soldier70-bullet 只在 frame 15 显示。
 // - 82: event="atk" 在 frame 11，bullet 只在 frame 11 显示。
 // - 9/17/54/72 来自同轮 DragonBones 投掷动作峰值审计。
+import { CORN_VIDEO_ANIMATION } from './CornVideoAnimation.js';
 export const ATTACK_ACTION_FPS = 24;
-export const PARABOLA_RELEASE_SOURCE = 'dragonbones-throw-apex-20260810';
+export const PARABOLA_RELEASE_SOURCE = 'dragonbones-20260810+corn-video-20261116';
 
 export const PARABOLA_RELEASE_FRAME_BY_RES = Object.freeze({
   9: 10,
   17: 9,
   20: 8,
   54: 9,
-  70: 15,
+  70: CORN_VIDEO_ANIMATION.releaseFrame,
   72: 13,
   82: 11,
 });
@@ -26,5 +27,6 @@ export function getParabolaReleaseFrame(res) {
 
 export function getParabolaReleaseDelaySec(res) {
   const frame = getParabolaReleaseFrame(res);
-  return frame == null ? null : frame / ATTACK_ACTION_FPS;
+  const fps = Number(res) === 70 ? CORN_VIDEO_ANIMATION.fps : ATTACK_ACTION_FPS;
+  return frame == null ? null : frame / fps;
 }

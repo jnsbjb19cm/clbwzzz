@@ -12,7 +12,7 @@ export function resNum(resOrUnit) {
 /**
  * 战场绘制倍率（每个 res 一个系数，1 = 原图大小）。
  *
- * 2026-10-10（用户反馈：「西瓜太郎 / 稻草人 / 嗜血稻草人 / 蒲公英精灵 / 飞行水蜜桃 /
+ * 2026-10-10（反馈：「西瓜太郎 / 稻草人 / 嗜血稻草人 / 蒲公英精灵 / 飞行水蜜桃 /
  * 幻·飞行忍者 / 极·寒冰椰子 这些模型有些异常小了，模型要大一些」）：
  * 把这几张卡的系数整体调高约 20~25%。另外飞行单位的上移量是**按立绘高度算的**
  * （见 BattleRenderer 里 portraitY = laneFootY - portraitH * (0.82 + flyLift*0.42)），
@@ -57,6 +57,9 @@ export const RES_DRAW_SCALE = {
   57: 1.08,
   58: 1.12,
   62: 0.86,
+  75: 1.22,
+  76: 1.22,
+  77: 1.40, // Measured video height is ~28% taller than blood scarecrow (32).
   100: 1.1,
   101: 0.88,
   114: 1.12,
@@ -65,14 +68,14 @@ export const RES_DRAW_SCALE = {
 };
 
 /**
- * 2026-10-10（用户反馈）：「蘑菇仙人的坐标向后（也就是自家基地左一些），极·寒冰椰子也是」。
+ * 2026-10-10（反馈）：「蘑菇仙人的坐标向后（也就是自家基地左一些），极·寒冰椰子也是」。
  * 单位是「向后 = 朝自家基地」：玩家单位向左、敌方单位向右（见 drawOffsetXForUnit）。
  * 数值是**框宽的比例**（0.08 ≈ 往后挪半个格子的 16%），只动视觉，不动逻辑坐标。
  */
 /**
- * 2026-10-10（用户反馈）：「蘑菇仙人的坐标向后（自家基地左一些），极·寒冰椰子也是」+
+ * 2026-10-10（反馈）：「蘑菇仙人的坐标向后（自家基地左一些），极·寒冰椰子也是」+
  *   「嗜血稻草人和稻草人的位置也要向左位移，尽量到达中间」。
- * 数值是**框宽的比例**，负 = 屏幕向左（用户描述的都是「向左」），正 = 向右。
+ * 数值是**框宽的比例**，负 = 屏幕向左（描述的都是「向左」），正 = 向右。
  * 只改绘制位置，不动逻辑坐标，不影响命中/攻击距离。
  */
 export const RES_DRAW_OFFSET_X = {
@@ -90,13 +93,13 @@ export function drawOffsetXForUnit(unit, boxW) {
   return (mirrored ? -frac : frac) * boxW;
 }
 
-// 2026-10-11 用户：西瓜太郎浮空了，向下挪一点（dy = stableTop + offsetY，正值向下）
+// 2026-10-11 ：西瓜太郎浮空了，向下挪一点（dy = stableTop + offsetY，正值向下）
 export const RES_DRAW_OFFSET_Y = {
-  // 2026-10-11 用户：「西瓜太郎攻击基地时错误地向下位移一大块」
+  // 2026-10-11 ：「西瓜太郎攻击基地时错误地向下位移一大块」
   // 我上次把 7/30 的 offsetY 从 -0.02 改到 0.06（为了让它别浮空），
   // 但攻击姿态用的是同一个 dy = stableTop + offsetY → 攻击时也被推下去一大块 ✗
   // 所以**还原**为 -0.02（7/30 同素材，保持一致）。
-  // 2026-10-11 用户：「西瓜太郎/真·西瓜太郎仍然浮空，位置还要向下」
+  // 2026-10-11 ：「西瓜太郎/真·西瓜太郎仍然浮空，位置还要向下」
   // 上一次我把它从 -0.02 直接改到 0.06，结果**攻击姿态也被推下去**（攻击基地时错位 ✗）。
   // 这次拆开：待机用下面的值（向下），攻击姿态用 RES_DRAW_OFFSET_Y_ATTACK（不额外位移）。
   7: 0.06,
@@ -173,7 +176,7 @@ export function isDeferredTopLayerUnit(unit) {
 }
 
 /**
- * 2026-09-12（用户要求）：这几张卡要明显"离地"——飞行忍者12 / 幻·飞行忍者45 / 分身60 /
+ * 2026-09-12（要求）：这几张卡要明显"离地"——飞行忍者12 / 幻·飞行忍者45 / 分身60 /
  * 飞行水蜜桃40 / 外星哨兵38。数值是**在原有偏移之上再抬**的高度比例（越大越浮）。
  */
 const HOVER_LIFT_BY_RES = Object.freeze({
@@ -186,7 +189,7 @@ const HOVER_LIFT_BY_RES = Object.freeze({
 
 /**
  * 攻击姿态的专用偏移（默认 0 = 不额外位移）。
- * 2026-10-11 用户：「西瓜太郎/真·西瓜太郎仍然浮空，位置还要向下」——
+ * 2026-10-11 ：「西瓜太郎/真·西瓜太郎仍然浮空，位置还要向下」——
  * 而上次直接改 RES_DRAW_OFFSET_Y 会把"贴地修正"也带进攻击动作（攻击基地时错位 ✗）。
  * 所以拆成两张表：待机用 RES_DRAW_OFFSET_Y（向下贴地），攻击用本表（不动）。
  */
@@ -197,6 +200,9 @@ export const RES_DRAW_OFFSET_Y_ATTACK = Object.freeze({
 
 export function drawOffsetYForUnit(unit, boxH, { footAnchored = false, flying = false, attacking = false } = {}) {
   const res = resNum(unit);
+  // An explicit sprite foot already defines ground contact. Legacy portrait
+  // offsets (including airborne lift after landing) must not be applied twice.
+  if (footAnchored && !flying) return 0;
   // 攻击姿态走专用表（默认 0）：避免把"待机贴地修正"带进攻击动作 ✗
   const resOff = attacking
     ? (RES_DRAW_OFFSET_Y_ATTACK[res] ?? 0)
@@ -275,7 +281,7 @@ export function drawCardFaceOverlay(ctx, cardImg, unit, boxX, boxY, boxW, boxH, 
 
 
 /**
- * 2026-10-10（用户反馈「你倍率一样大，基础大小不一样大」）：
+ * 2026-10-10（反馈「你倍率一样大，基础大小不一样大」）：
  * 两张卡的**精灵基础尺寸/内容比例**不同，倍率相同也会看起来不一样大，
  * 这种只能按观感调。控制台里直接调，不用改代码重发：
  *   __unitScale20261010()          // 打印当前所有倍率
@@ -297,7 +303,7 @@ if (typeof window !== 'undefined') {
   };
 }
 /**
- * 2026-10-10（用户指定）：「品质圆盘就是 resources/img/quality-common.png 这类 quality_xxx 图片」，
+ * 2026-10-10（指定）：「品质圆盘就是 resources/img/quality-common.png 这类 quality_xxx 图片」，
  * 并且「星星位于品质底盘的 2/3 圆圈处，血条要在品质圆盘切线的位置」—— 按**真图**对齐。
  *
  * 真图由 BattleQualityHaloFix20260908 的 paintQualityDisc() 绘制：

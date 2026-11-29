@@ -62,7 +62,7 @@ function drawDamagePop(ctx, pop, cx, topY, cellW, time) {
 /**
  * 单位被"瞬间消除"（没有死亡动画）时，把挂在它身上的伤害数字搬到引擎级队列。
  * 否则这个单位下一帧就不在 engine.units 里了，drawUnitUi 不会被调用，致命一击的数字
- * 就再也画不出来（用户 2026-09-12 反馈的问题）。
+ * 就再也画不出来（ 2026-09-12 反馈的问题）。
  */
 function rescueDamagePops(engine, unit) {
   const pops = unit?.[POP_FIELD];

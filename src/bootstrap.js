@@ -97,7 +97,7 @@ function installSafely(label, install) {
 console.log('[clbwz] 当前版本:', BUILD_STAMP);
 globalThis.__clbwzIconInfo = () => ({ 说明: '1弓 2刀 3盾 4鼓 5特殊 6飞行 7钻地', 映射: CARD_FUNCTION_ICON_FRAMES,
   抽查: { 花生射手: cardFunctionIcon({ card_id: 1 }), 西瓜太郎: cardFunctionIcon({ card_id: 7 }) } });
-// 容错：直接粘贴 __clbwzIconOf() 不带参数也不会报 ReferenceError（之前用户在控制台贴了 __clbwzIconOf(card) 报 card is not defined）
+// 容错：直接粘贴 __clbwzIconOf() 不带参数也不会报 ReferenceError（之前在控制台贴了 __clbwzIconOf(card) 报 card is not defined）
 globalThis.__clbwzIconOf = (card) => {
   if (card == null) return '用法：__clbwzIconOf({ card_id: 7 }) 或 __clbwzIconInfo() 看整张对照表';
   return cardFunctionIcon(card);

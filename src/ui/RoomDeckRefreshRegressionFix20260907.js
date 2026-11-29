@@ -31,7 +31,7 @@ function roomShellChanged(previous, next) {
 function roomDeckGroup(room, userId, fallbackGroup = 'default') {
   // 2026-09-12：**房间成员当前选中的战团优先**。
   // 原来这里是无条件 `remembered`（玩家上次保存的战团）优先，于是房间里已经选中/正在编辑
-  // 战团1 时，界面会被静默拉回记住的默认卡组（用户报告："编辑战团1错误地跳到默认卡组，
+  // 战团1 时，界面会被静默拉回记住的默认卡组（报告："编辑战团1错误地跳到默认卡组，
   // 然后给我战团1覆盖了"）：页面显示的是默认卡组的牌，而"开始/确定"存盘按房间的组名
   // （战团1）写回，于是战团1 被默认卡组覆盖。
   const me = memberFor(room, userId);
@@ -68,7 +68,7 @@ function saveDeckGroup(view, group, selection) {
 /**
  * 把"当前战团"同步给房间成员（房间的 selectedDeckNo 才是这场战斗要用的组）。
  * 不同步的话，房间那边还是旧组，下一次房间刷新/重渲染会把页签拉回旧战团
- * —— 用户报告的"编辑战团1，刷新后跳回别的战团、战团1被覆盖"就是这个原因。
+ * —— 报告的"编辑战团1，刷新后跳回别的战团、战团1被覆盖"就是这个原因。
  */
 function syncRoomDeckGroup(view, group) {
   const roomState = view?._roomState;
@@ -217,8 +217,15 @@ function installStableRoomCallbacks(owner, view) {
     return owner.socket.setReady(!me?.ready);
   })());
   state.onSetDeck = (deckNo) => reportRoomAction(owner, owner.socket.setDeck(deckNo));
-  state.onSetRule = (value) => reportRoomAction(owner, owner.socket.setRule(value));
-  state.onRandomMatch = (value) => reportRoomAction(owner, owner.socket.setRandomMatch(value));
+  state.onSetRule = (value) => reportRoomAction(owner, owner.socket.setRule(value).then((room) => {
+    // setRule 的 ack 已经带了最新房间；不要只等 snapshot，否则房间内联刷新会停留在旧规则。
+    if (room) owner.refreshRoom?.(room);
+    return room;
+  }));
+  state.onRandomMatch = (value) => reportRoomAction(owner, owner.socket.setRandomMatch(value).then((room) => {
+    if (room) owner.refreshRoom?.(room);
+    return room;
+  }));
   state.onChangeMap = (mapId) => reportRoomAction(owner, owner.socket.changeMap(mapId));
   state.onSwitch = () => reportRoomAction(owner, owner.socket.switchTeam());
   state.onStart = () => reportRoomAction(owner, (async () => {
@@ -343,6 +350,8 @@ function syncRoomInsideInPlace(owner, room) {
   if (allowRule) allowRule.checked = Boolean(room.allowUnbalanced);
   const randomMatch = root.querySelector('#random-match');
   if (randomMatch) randomMatch.checked = Boolean(room.randomMatch);
+  const ruleRandomMatch = root.querySelector('#rule-random-match');
+  if (ruleRandomMatch) ruleRandomMatch.checked = Boolean(room.randomMatch);
   syncMapButton(root, room.mapId);
 
   const group = roomDeckGroup(room, userId, view._deckTab ?? 'default');

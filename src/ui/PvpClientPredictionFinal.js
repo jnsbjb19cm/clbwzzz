@@ -99,8 +99,10 @@ function predictFlyShoe(view, unit, data, now) {
     targetUid: Number(target.uid),
   };
   unitAnimPlayer.triggerState(unit, view.engine, 'secondAttackStatus', duration);
-  target.stunnedUntil = Math.max(finite(target.stunnedUntil), now + FLY_SHOE_STUN_SEC);
-  target.__pvpPredictedStunFrom = Number(unit.uid);
+  if (!view.engine.isDebuffImmune(target)) {
+    target.stunnedUntil = Math.max(finite(target.stunnedUntil), now + FLY_SHOE_STUN_SEC);
+    target.__pvpPredictedStunFrom = Number(unit.uid);
+  }
 
   const audit = ensureAudit(view);
   audit.predicted += 1;

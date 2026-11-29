@@ -1,27 +1,24 @@
+import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossGuardCard } from './BossDeployment.js';
 import { CoopBossBattle } from './CoopBossBattle.js';
 
 const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
 
 const PATCH_FLAG = Symbol.for('clbwzzz.bossSummonRules20260819');
-const ENEMY_DEPLOY_MIN_COL = 7;
-const ENEMY_DEPLOY_MAX_COL = 11;
 const ALIEN_SENTINEL_CARD_ID = 38;
 const ALIEN_SENTINEL_DELAY = 5;
 const STONE_GIANT_CARD_ID = 35;
 const MONSTER_TOASTER_CARD_ID = 20;
 const WALNUT_GUARD_CARD_ID = 2;
 const BURROW_CARD_IDS = new Set([43, 41]); // 钻地大蒜 / 地道工兵
-const REAR_SUPPORT_CARD_IDS = new Set([36]); // 蒲公英精灵
 const PHANTOM_FLYING_NINJA_CARD_ID = 45; // 幻·飞行忍者
 const GIANT_HEAD_CARD_ID = 5; // 巨头怪
 const SLIME_NINJA_CARD_ID = 28; // 软泥忍者怪
 const DANDELION_CARD_ID = 36; // 蒲公英精灵
 
 // 循环波次里的特殊召唤数量：简单/普通/困难。
-const DIFFICULTY_BURROW_COUNT = Object.freeze({ 简单: 1, 普通: 2, 困难: 5 });
 const DIFFICULTY_FLYING_NINJA_COUNT = Object.freeze({ 简单: 3, 普通: 5, 困难: 5 });
 
-// 每个 BOSS 固定最多 10 种部署卡，单位数量另外计算。
+// 各 BOSS 的出怪卡池由关卡和自身阵容共同决定。
 const FIXED_HIGH_CARD_IDS = Object.freeze([36, 32, 54, 41, 43, 45, 64, MONSTER_TOASTER_CARD_ID]);
 const RANDOM_HIGH_CARD_IDS = Object.freeze([73, 46, 105, 100, 102]);
 const LOW_CARD_IDS = Object.freeze([5, 28, 12, 16, 69, 3, 25, 27, 21]);
@@ -81,7 +78,7 @@ const BOSS_ROSTERS = Object.freeze({
  * 主批次严格是 3 / 5 个，而不是“若干个 3/5 人 group”。
  * 普通难度在 3 与 5 之间交替；困难固定 5。
  * 石巨人是例外：场上最多 1 个。
- * 钻地大蒜/地道工兵是渗透单位：一次只出 1 个，并且场上不能同时存在二者。
+ * 钻地大蒜/地道工兵是渗透单位：按难度分列出场，普通补兵会避开已在场的渗透小队。
  * 品质/星级还会随波数缓慢成长，但各难度区间互相错开。
  */
 const DIFFICULTY_SUMMON_PROFILE = Object.freeze({
@@ -106,13 +103,10 @@ function uniqueIds(values) {
   return [...new Set((values ?? []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
 }
 
-const FORMATION = Object.freeze([
-  { id: 2, lanes: [0, 1, 2, 3, 4], col: 7 },
-  { id: 36, lanes: [1, 2, 3], col: 9 },
-  { id: 20, lanes: [1, 2, 3], col: 10 },
-  { id: 35, lanes: [2], col: 8 },
-  { id: 25, lanes: [2], col: 11 },
-]);
+const FORMATION = [
+  {id: 2, cap: 5}, {id: 21, cap: 5}, {id: 32, cap: 3},
+  {id: 36, cap: 3}, {id: 35, cap: 1},
+];
 
 function fullPoolOf(battle) {
   if (battle.__bossDeckIds) return battle.__bossDeckIds;
@@ -124,8 +118,8 @@ function fullPoolOf(battle) {
     ...roster.random,
     ...roster.fixed,
     ...roster.bonus,
-    ...BOSS_MINION_CARD_IDS,
-  ]).filter((id) => battle.db?.getById?.(id)).slice(0, 10);
+    ...BOSS_FORMATION_CARDS,
+  ]).filter((id) => battle.db?.getById?.(id) && (id !== 18 || (battle.bossInfo.order >= 4 && battle.bossInfo.minionCardIds?.includes(id))));
   return battle.__bossDeckIds;
 }
 
@@ -137,11 +131,11 @@ function cardPoolOf(battle, movable) {
 }
 
 function activeCardCount(battle, cardId) {
-  return battle.activeBossMinions().filter((unit) => Number(unit.cardId) === Number(cardId)).length;
+  return [...battle.activeBossMinions(), ...(battle.pendingMinions || [])].filter((unit) => Number(unit.cardId) === Number(cardId)).length;
 }
 
 function activeBurrowCount(battle) {
-  return battle.activeBossMinions().filter((unit) => BURROW_CARD_IDS.has(Number(unit.cardId))).length;
+  return [...battle.activeBossMinions(), ...(battle.pendingMinions || [])].filter((unit) => BURROW_CARD_IDS.has(Number(unit.cardId))).length;
 }
 
 function effectiveMinionCap(battle) {
@@ -156,51 +150,6 @@ function instanceForWave(battle, wave) {
   const craftQuality = Math.min(profile.craftMax, profile.craftBase + Math.floor(growth / 2));
   const star = Math.min(profile.starMax, profile.starBase + growth);
   return { craftQuality, strengthLv: star, star };
-}
-
-function laneOrder(count, wave) {
-  if (count >= 5) return [0, 1, 2, 3, 4];
-  if (count === 1) return [Math.max(0, wave - 1) % 5];
-  const variants = [
-    [0, 1, 2],
-    [1, 2, 3],
-    [2, 3, 4],
-  ];
-  return variants[Math.max(0, wave - 1) % variants.length].slice(0, Math.max(1, count));
-}
-
-function cellFree(battle, lane, col) {
-  return !(battle.engine.getUnitsAt?.(lane, col) ?? []).some((unit) =>
-    unit?.alive
-      && unit.pvpNeutral !== true
-      && unit.bossCommanderOnly !== true
-      && unit.pvpBoss !== true
-      && unit.isBoss !== true,
-  );
-}
-
-function isRangedCard(card) {
-  const atkStyle = Number(card?.atkStyle ?? card?.atk_style);
-  const viewType = Number(card?.viewType ?? card?.card_view_type);
-  return [2, 3, 17, 18, 19].includes(atkStyle) || viewType === 1 || Number(card?.id ?? card?.card_id) === 46;
-}
-
-function columnOrderForCard(card, { staticUnit = false } = {}) {
-  const cardId = Number(card?.id ?? card?.card_id);
-  if (cardId === WALNUT_GUARD_CARD_ID) return [7, 8, 9, 10, 11];
-  if (REAR_SUPPORT_CARD_IDS.has(cardId)) return [9, 8, 10];
-  if (isRangedCard(card)) return [11, 10, 9, 8, 7];
-  if (staticUnit) return [8, 7, 9, 10, 11];
-  return [10, 9, 11, 8, 7];
-}
-
-function chooseColumn(battle, lanes, { staticUnit = false, card = null } = {}) {
-  const columns = columnOrderForCard(card, { staticUnit });
-  return columns.find((col) =>
-    col >= ENEMY_DEPLOY_MIN_COL
-      && col <= ENEMY_DEPLOY_MAX_COL
-      && lanes.every((lane) => cellFree(battle, lane, col)),
-  ) ?? null;
 }
 
 function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } = {}) {
@@ -219,10 +168,11 @@ function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } 
 function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpecial = false } = {}) {
   if (!battle.bossUnit?.alive || !card) return null;
   if (battle.activeBossMinions().length >= effectiveMinionCap(battle)) return null;
-  // 循环波次特殊召唤（钻地/幻飞）即使不在固定 10 卡池内也允许生成。
+  // 特殊波次直接使用关卡指定的卡牌。
   if (!forceSpecial && !fullPoolOf(battle).includes(Number(card.id))) return null;
   const formation = FORMATION.find(slot => slot.id === Number(card.id));
-  if (formation && activeCardCount(battle, card.id) >= formation.lanes.length) return null;
+  if ([39, 51].includes(Number(card.id)) && activeCardCount(battle, card.id)) return null;
+  if (formation && activeCardCount(battle, card.id) >= formation.cap) return null;
 
   // 多特/沃里尔 BOSS 战中，敌方蒲公英精灵固定为普通品质、0 星。
   const isDandelion = isTargetBoss(battle) && Number(card.id) === DANDELION_CARD_ID;
@@ -235,7 +185,6 @@ function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpeci
       ? { craftQuality: 2, strengthLv: 0, star: 0 }
       : instanceForWave(battle, wave),
   });
-  unit.uid = ++battle.uidSeq;
   unit.pvpBossMinion = true;
   unit.pvpOwnerUserId = null;
 
@@ -252,10 +201,19 @@ function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpeci
     unit._alienSentinelResolved = false;
   }
 
+  if (battle.pendingMinions) battle.pendingMinions.push(unit);
+  else deployMinion(battle, unit);
+  return unit;
+}
+
+function deployMinion(battle, unit) {
+  const {lane, col} = unit;
+  const sentinel = unit._alienSentinelResolveAt != null;
+  unit.uid = ++battle.uidSeq;
   battle.engine.units.push(unit);
   battle.engine.initUnitSpawnFade?.(unit);
   battle.engine.pushDeployEffect?.(lane, col, Math.max(1, Number(unit.craftQuality) || 1));
-  battle.engine.pushLog?.(`[${battle.bossInfo.name}]召唤 ${card.name}`);
+  battle.engine.pushLog?.(`[${battle.bossInfo.name}]召唤 ${unit.name}`);
   battle.bossMinionCount += 1;
   battle.pushVisualEvent?.({
     kind: 'boss-summon',
@@ -265,95 +223,58 @@ function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpeci
     target: { lane, col },
     duration: sentinel ? ALIEN_SENTINEL_DELAY : 0.8,
   });
-  return unit;
 }
 
-function batchCountForCard(battle, card, wave) {
-  const cardId = Number(card?.id ?? card?.card_id);
-  if (cardId === STONE_GIANT_CARD_ID) return 1;
-  if (isTargetBoss(battle) && (cardId === GIANT_HEAD_CARD_ID || cardId === SLIME_NINJA_CARD_ID)) return 5;
-  if (BURROW_CARD_IDS.has(cardId)) return 1;
+function groupSize(battle, id, wave) {
+  if ([35, 39, 51].includes(id)) return 1;
+  if (id === SLIME_NINJA_CARD_ID) return 5;
   return profileOf(battle).batch(wave);
 }
 
-function spawnMainBatch(battle, wave, limit = profileOf(battle).batch(wave)) {
-  if (limit <= 0) return [];
-  const movablePool = cardPoolOf(battle, true).filter(id => !FORMATION.some(slot => slot.id === id));
-  const card = chooseCard(battle, movablePool, wave - 1);
-  if (!card) return [];
-
-  const cardId = Number(card?.id ?? card?.card_id);
-  const target = batchCountForCard(battle, card, wave);
-  // 多特/沃里尔 BOSS 战中，巨头怪/软泥忍者怪固定 5 只，不因普通波批次上限被压到 3。
-  const count = (isTargetBoss(battle) && (cardId === GIANT_HEAD_CARD_ID || cardId === SLIME_NINJA_CARD_ID))
-    ? target
-    : Math.min(limit, target);
-  const lanes = laneOrder(count, wave);
-  const col = chooseColumn(battle, lanes, { card });
-  if (col == null) return [];
-
-  return lanes.map((lane) => spawnUnit(battle, card, lane, col, wave)).filter(Boolean);
+function stageGroup(battle, wave, id, count = groupSize(battle, id, wave), scheduled = false) {
+  const card = battle.db.getById(id);
+  if (!card || (!scheduled && BURROW_CARD_IDS.has(id) && activeBurrowCount(battle))) return false;
+  const cells = bossDeploymentCells(battle, card, wave % 5).slice(0, count);
+  if (cells.length !== count) return false;
+  const start = battle.pendingMinions.length;
+  for (const cell of cells) {
+    if (!spawnUnit(battle, card, cell.lane, cell.col, wave, {forceSpecial: true})) {
+      battle.pendingMinions.length = start;
+      return false;
+    }
+  }
+  return true;
 }
 
 function spawnFormation(battle, wave, limit) {
   const spawned = [];
-  for (const slot of FORMATION) {
+  const first = (wave - 1) % FORMATION.length;
+  const order = [...FORMATION.slice(first), ...FORMATION.slice(0, first)];
+
+  if (wave % 16 === 0) order.unshift(FORMATION.find(slot => slot.id === DANDELION_CARD_ID));
+  for (const slot of order) {
+    if (spawned.length >= limit) break;
+    if ([2, 21].includes(slot.id) && slot.id !== bossGuardCard(battle.bossInfo.id, wave)) continue;
+    if (slot.id === DANDELION_CARD_ID && wave % 16 !== 0) continue;
     const card = battle.db?.getById?.(slot.id);
     if (!card) continue;
-    // 蒲公英精灵每 16 波补一次；怪物面包机每 7 波补一次。
-    if (Number(slot.id) === DANDELION_CARD_ID && wave % 16 !== 0) continue;
-    if (Number(slot.id) === MONSTER_TOASTER_CARD_ID && wave % 7 !== 0) continue;
-    for (const lane of slot.lanes) {
-      if (spawned.length >= limit) return spawned;
-      // 已移动的石巨人仍计入数量，补阵不会叠加同类支援卡。
-      if (activeCardCount(battle, slot.id) >= slot.lanes.length) break;
-      if (!cellFree(battle, lane, slot.col)) continue;
-      const unit = spawnUnit(battle, card, lane, slot.col, wave);
-      if (unit) spawned.push(unit);
-    }
+    if (activeCardCount(battle, slot.id) >= slot.cap) continue;
+    const cell = bossDeploymentCell(battle, card, (wave + spawned.length) % 5);
+    if (!cell) continue;
+    const unit = spawnUnit(battle, card, cell.lane, cell.col, wave);
+    if (unit) spawned.push(unit);
   }
   return spawned;
 }
 
 // 循环波次特殊召唤：
-// - 第 4 波（4,14,24...）加钻地大蒜/地道工兵：简单1 / 普通2 / 困难5
+// - 第 4 波（4,14,24...）加钻地大蒜/地道工兵：简单3 / 普通3或5 / 困难5
 // - 第 11 波（11,21,31...）加幻·飞行忍者：简单3 / 普通5 / 困难5
-function spawnWaveSpecific(battle, wave) {
-  const spawned = [];
-  const bossId = String(battle.bossInfo?.id || '');
-  // 仅针对多特/沃里尔（格拉沃）这两个 BOSS 生效，不影响其他 BOSS。
-  if (!['boss_dot', 'boss_gravo'].includes(bossId)) return spawned;
-  const difficulty = String(battle.difficulty || '简单');
-
-  if (wave % 10 === 4) {
-    const count = Math.max(1, Number(DIFFICULTY_BURROW_COUNT[difficulty]) || 1);
-    const burrowIds = [...BURROW_CARD_IDS];
-    for (let i = 0; i < count; i += 1) {
-      const cardId = burrowIds[i % burrowIds.length];
-      const card = battle.db?.getById?.(cardId);
-      if (!card) continue;
-      const lane = Math.max(0, (wave + i) % 5);
-      const col = chooseColumn(battle, [lane], { card });
-      if (col == null) continue;
-      const unit = spawnUnit(battle, card, lane, col, wave, { forceSpecial: true });
-      if (unit) spawned.push(unit);
-    }
-  }
-
-  if (wave > 10 && wave % 10 === 1) {
-    const count = Math.max(1, Number(DIFFICULTY_FLYING_NINJA_COUNT[difficulty]) || 3);
-    const card = battle.db?.getById?.(PHANTOM_FLYING_NINJA_CARD_ID);
-    if (!card) return spawned;
-    const lanes = laneOrder(count, wave);
-    const col = chooseColumn(battle, lanes, { card });
-    if (col == null) return spawned;
-    for (const lane of lanes) {
-      const unit = spawnUnit(battle, card, lane, col, wave, { forceSpecial: true });
-      if (unit) spawned.push(unit);
-    }
-  }
-
-  return spawned;
+function scheduledCard(battle, wave) {
+  if (!isTargetBoss(battle)) return null;
+  if (wave % 10 === 4) return Math.floor(wave / 10) % 2 === 0 ? 43 : 41;
+  if (wave > 10 && wave % 10 === 1) return PHANTOM_FLYING_NINJA_CARD_ID;
+  return null;
 }
 
 export function installBossSummonRules20260819() {
@@ -391,23 +312,57 @@ export function installBossSummonRules20260819() {
 
   CoopBossBattle.prototype.spawnBossMinion = function spawnBossMinionLatest() {
     const wave = Math.max(1, Number(this.bossMinionWave || 0) + 1);
-    const card = chooseCard(this, cardPoolOf(this, true), this.bossMinionCount);
+    const card = chooseCard(this, cardPoolOf(this, true).filter(id => id !== SLIME_NINJA_CARD_ID && id !== MONSTER_TOASTER_CARD_ID), this.bossMinionCount);
     if (!card) return null;
     const lane = this.bossMinionCount % 5;
-    const col = chooseColumn(this, [lane], { card });
-    return col == null ? null : spawnUnit(this, card, lane, col, wave);
+    const cell = bossDeploymentCell(this, card, lane);
+    return cell ? spawnUnit(this, card, cell.lane, cell.col, wave) : null;
   };
 
   CoopBossBattle.prototype.spawnBossMinionBatch = function spawnBossMinionBatch() {
     if (!this.bossUnit?.alive) return [];
     const wave = Math.max(0, Number(this.bossMinionWave) || 0) + 1;
+    const mainPool = fullPoolOf(this).filter(id => id !== MONSTER_TOASTER_CARD_ID && !FORMATION.some(slot => slot.id === id));
+    const free = effectiveMinionCap(this) - this.activeBossMinions().length;
+    const spawned = this.pendingMinions = [];
+    try {
+      if (wave === 1) {
+        if (!stageGroup(this, wave, bossGuardCard(this.bossInfo.id, wave))) return [];
+      } else {
+        const scheduled = scheduledCard(this, wave);
+        if ((wave === 2 && isTargetBoss(this)) || wave % 7 === 0) {
+          if (!stageGroup(this, wave, MONSTER_TOASTER_CARD_ID)) {
+            // An existing battery can still hold every legal cell.
+            if (!activeCardCount(this, MONSTER_TOASTER_CARD_ID)) return [];
+          }
+        }
+        if (scheduled) {
+          const count = scheduled === PHANTOM_FLYING_NINJA_CARD_ID
+            ? DIFFICULTY_FLYING_NINJA_COUNT[this.difficulty] ?? 3 : profileOf(this).batch(wave);
+          if (!stageGroup(this, wave, scheduled, count, true)) return [];
+        }
+        const assault = postWorrierAssaultCard(this.bossInfo, wave);
+        if (assault && !spawned.length && !stageGroup(this, wave, assault, groupSize(this, assault, wave), true)) return [];
+        if (wave % 16 === 0 || (!spawned.length && wave % 3 === 0)) {
+          spawnFormation(this, wave, wave % 16 === 0 ? 1 : profileOf(this).batch(wave));
+        }
+        if (!spawned.length) {
+          for (let i = 0; i < mainPool.length; i++) {
+            const index = ((this.bossPoolCursor ?? 0) + i) % mainPool.length;
+            const id = mainPool[index];
+            if (groupSize(this, id, wave) <= free && stageGroup(this, wave, id)) {
+              this.bossPoolCursor = (index + 1) % mainPool.length;
+              break;
+            }
+          }
+        }
+      }
+      if (!spawned.length || spawned.length > free) return [];
+    } finally {
+      delete this.pendingMinions;
+    }
     this.bossMinionWave = wave;
-
-    // 等待正常召唤间隔，阵型和主力共享每批 3/5 个的预算，不能一次铺满。
-    const budget = profileOf(this).batch(wave);
-    const spawned = spawnFormation(this, wave, Math.ceil(budget / 2));
-    spawned.push(...spawnMainBatch(this, wave, budget - spawned.length));
-    spawned.push(...spawnWaveSpecific(this, wave));
+    for (const unit of spawned) deployMinion(this, unit);
     this.engine.pushLog?.('[' + this.bossInfo.name + ']第' + wave + '批：补充' + spawned.length + '个单位（卡池' + fullPoolOf(this).length + '种）');
     return spawned;
   };

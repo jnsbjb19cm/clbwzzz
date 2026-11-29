@@ -123,7 +123,7 @@ export function preferredRoomDeckGroup20260911(serverDeckNo) {
  */
 export function resolveDeckGroup20260911(cardInventory, group = null) {
   if (group != null) return normalizeDeckGroup20260906(group);
-  // 2026-10-11（用户：「选 a 进游戏却是 b」仍是这个问题）：
+  // 2026-10-11（：「选 a 进游戏却是 b」仍是这个问题）：
   // 以前这里**先看 `cardInventory.__activeDeckGroup20260907`** —— 而这个环境标记会被
   // BattleCriticalFixes / BattleRoomFlowPatch / BattleRoomDeckUiV3 / AdventureCoopBridge /
   // BattleUserRegressionFix 等 6 处到处写，很容易残留成**上一场/房间**的战团，
@@ -139,7 +139,7 @@ export function resolveDeckGroup20260911(cardInventory, group = null) {
 
 export function loadBattleDeckSlots20260911(cardInventory, db, group = null) {
   const normalized = resolveDeckGroup20260911(cardInventory, group);
-  // 2026-10-11：用户反复报「选 a 进游戏却是 b」。为了不再靠猜，这里把**实际用到的牌组**
+  // 2026-10-11：反复报「选 a 进游戏却是 b」。为了不再靠猜，这里把**实际用到的牌组**
   // 打点出来（战团来源、每个战团键里的内容、最终拿到的每张卡的 cardId/品质/星级）。
   // 控制台里搜 `[deck]` 即可看到；也可以随时执行 __clbwzDeckDebug() 打印最近一次。
   const record = describeDeckResolve20261011(cardInventory, db, normalized, group);
@@ -222,21 +222,21 @@ if (typeof window !== 'undefined') {
  * 玩家此刻选中的那套卡组：**组名 + 槽位一起给出**。
  *
  * 战斗入口必须成对使用这两个值 —— 槽位决定"打什么牌"，组名决定"打完写回哪一组"。
- * 拆成两次调用就会出现"按 A 组取牌、按 B 组写回"的串组：2026-09-12 用户报告的
+ * 拆成两次调用就会出现"按 A 组取牌、按 B 组写回"的串组：2026-09-12 报告的
  * 「界面选战团1、开打却用默认组，而且战团1 被写成了默认组」就是 PVP 战斗入口
  * 自己按默认组取牌，而保存时按"当前选中组=战团1"落盘造成的。
  */
 /**
  * 2026-09-12：**房间里"这场战斗要用哪套卡组"**。
  *
- * 规则（用户要求"界面看到哪套、打的就是哪套"）：
+ * 规则（要求"界面看到哪套、打的就是哪套"）：
  *   1. 房间成员当前选中的战团 → 用它（房间里玩家自己选的，最高优先）；
  *   2. 成员还没有选择（服务端刚按账号重建成员）→ 用玩家记住的战团；
  *   3. 再没有 → default。
  *
  * 注意**不要**用 `cardInventory.__activeDeckGroup20260907` 当依据：那是个会被各路
  * 流程到处写的环境标记，很容易是上一场的残留，从而把玩家重定向到别的战团
- * （用户报告："在默认/战团1/战团3，重定向就重定向战团2"）。
+ * （报告："在默认/战团1/战团3，重定向就重定向战团2"）。
  */
 export function roomDeckGroup20260912(view) {
   const room = view?.room ?? view?._roomState ?? null;
@@ -254,7 +254,7 @@ export function roomDeckGroup20260912(view) {
  * 优先级：显式指定（战斗入口带进来的）→ 房间战斗交接（`__roomBattleDeckSelection20260908`）
  *        → 玩家当前选中的组（单机冒险就是它）。
  *
- * 用户报告：「选战团2 进游戏，退出后默认组里居然是上次的卡牌；切到战团2 又发现战团2 变成了默认卡组的牌」
+ * 报告：「选战团2 进游戏，退出后默认组里居然是上次的卡牌；切到战团2 又发现战团2 变成了默认卡组的牌」
  * 就是因为"手里这副牌"和"写回哪一组"来自两个不同的来源。
  */
 export function battleDeckGroup20260912(view, explicit = null) {
@@ -275,7 +275,7 @@ const START_GUARD_FLAG = Symbol.for('clbwz.deckGroupStartGuard20260911');
 const DECK_GROUP_LABEL = { default: '默认', team1: '战团1', team2: '战团2', team3: '战团3' };
 
 /**
- * 空战团不允许开打（用户要求）：选中战团还没配置卡牌时，
+ * 空战团不允许开打（要求）：选中战团还没配置卡牌时，
  * 点"开始战斗"只弹提示、不真的开始，避免打起来发现手上没牌。
  * 挂在 SocketClient.startGame 上，房间内所有开始入口都会被拦到。
  */
@@ -322,7 +322,7 @@ function accountDeckIndices20260911(deckNo, cardInventory, localFingerprints = [
   const slots = cardInventory.getSlots() ?? [];
   const used = new Set();
   const selected = [];
-  // 2026-10-11（用户实测数据）：花生射手本来是【完美(品质5)】，进战斗却变成【品质2】那张。
+  // 2026-10-11（实测数据）：花生射手本来是【完美(品质5)】，进战斗却变成【品质2】那张。
   // 原因：账号牌组里**只有 cardId**（服务端没存品质/星级），换算时落到"第一张同 id 的卡"。
   // 所以这里先记下**玩家本地已经选过的那些卡**（哪个品质、在哪个槽），
   // 换算时优先复用本地那一格 —— 账号数据只用来决定"这一组有哪些卡"，不再决定"用哪一张实例"。

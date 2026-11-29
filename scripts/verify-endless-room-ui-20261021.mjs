@@ -56,10 +56,14 @@ try{
     await page.evaluate(mode=>{const app=globalThis.__clbwzAppInstance;app.navigate('endless',{mode});const v=app.views.endless;v.start('balanced');if(v.run.phase!=='ready')v.commit({...v.run,phase:'ready'});v.render(v.root);},mode);
     await page.evaluate(owned=>{globalThis.__clbwzAppInstance.views.endless.cardInventory={getSlots:()=>owned};},owned);
     await page.screenshot({path:`scripts/output/endless-refresh-${mode}.png`});
-    await page.locator('[data-battle]').click();
+    await page.locator(mode==='trial'?'[data-room-swap]':'[data-battle]').click();
     await page.waitForFunction(()=>globalThis.__clbwzAppInstance.views.endless.child?.room,null,{timeout:30000});
     assert.equal(await page.locator('#lobby-room-inside .game-room').count(),1,'Use the existing multiplayer preparation UI, not a separate custom waiting page');
     const skip=page.locator('.asset-anim-loading__skip');if(await skip.isVisible())await skip.click();
+    if(mode==='trial'){
+      assert.equal(await page.evaluate(()=>globalThis.__clbwzAppInstance.views.endless.child.deckSelect._drawerOpen),true,'Direct swap opens the original room drawer in one action');
+      await page.locator('[data-v3-action="cancel"]').click();
+    }
     await page.evaluate(()=>{const r=globalThis.__clbwzAppInstance.views.endless.child;r.refreshRoom({...r.room,members:r.room.members.map(m=>({...m,selectedDeckNo:3}))});});
     assert.equal(await page.evaluate(()=>{const r=globalThis.__clbwzAppInstance.views.endless.child;return JSON.stringify(r.deckSelect._selected)===JSON.stringify(r.run.deck.map(uid=>r.run.roster.findIndex(c=>c.uid===uid)));}),true,'Room snapshots must not replace the run deck with saved account groups');
     assert.equal(await page.locator('.room-lobby-invite-btn-20260906:visible').count(),0);

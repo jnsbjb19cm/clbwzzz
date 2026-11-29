@@ -23,7 +23,7 @@ export function drawBattleFloatText(ctx, amount, x, y, { alpha = 1, size = 20 } 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  // 2026-10-12 用户：2px 描边会被填色盖住内侧一半（外露黑边仅约 1px），改为 4px ✔
+  // 2026-10-12 ：2px 描边会被填色盖住内侧一半（外露黑边仅约 1px），改为 4px ✔
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#000000';
   ctx.fillStyle = amount > 0 ? '#32e63b' : '#ef2929';

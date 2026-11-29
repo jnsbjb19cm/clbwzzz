@@ -1,10 +1,18 @@
 import { getSharedImage, loadSharedImage } from '../core/SharedImageAssets20261013.js';
 import { frostFrameAt } from './OriginalSequenceAnimations.js';
+import { drawFrostArrowVolley, IMPACT_TIME } from './FrostArrowVisual.js';
 
-// Original eight-pose sequence at the target. No travelling projectile is added.
+// Original ice burst plus overhead ice arrows, all local to the hit target.
+// Damage stays instant; these decorations never create travelling projectiles.
 export function drawFrostImpact(renderer, ctx, fx, x, y, cellWidth) {
   const progress = Math.min(1, Math.max(0, Number(fx.t) || 0) / Math.max(.001, Number(fx.life) || .8));
   if (progress >= 1) return false;
+  const burstDrawn = progress >= IMPACT_TIME &&
+    drawIceBurst(renderer, ctx, (progress - IMPACT_TIME) / (1 - IMPACT_TIME), x, y, cellWidth);
+  return drawFrostArrowVolley(ctx, progress, x, y, cellWidth) || burstDrawn;
+}
+
+function drawIceBurst(renderer, ctx, progress, x, y, cellWidth) {
   const atlas = getSharedImage('/atlas/soldier.png');
   if (atlas) {
     const frame = frostFrameAt(progress);

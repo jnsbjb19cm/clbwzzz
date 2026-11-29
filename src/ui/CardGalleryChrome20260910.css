@@ -33,7 +33,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* 2026-09-10：与设置页一致，去掉竖向木纹线（用户反馈“竖条太瘆人”），只留柔和暖光。 */
+  /* 2026-09-10：与设置页一致，去掉竖向木纹线（反馈“竖条太瘆人”），只留柔和暖光。 */
   background: radial-gradient(circle at 50% 0%, rgba(255, 226, 150, .14), transparent 52%);
 }
 

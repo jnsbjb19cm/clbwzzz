@@ -1,10 +1,10 @@
-import { getExpToNextLevel } from '../core/PlayerProgression.js';
+﻿import { getExpToNextLevel } from '../core/PlayerProgression.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
-// 2026-10-11 用户：血量 = 我方基地血量 = 玩家等级决定的战场英雄生命（1级200，每级+30）
+// 2026-10-11 量 = 我方基地血量 = 玩家等级决定的战场英雄生命（1级200，每级+30）
 import { calcPlayerHeroHp } from '../battle/BattleConfig.js';
 
 /**
- * 2026-10-11 用户：
+ * 2026-10-11
  *   · 上榜（荣誉榜只回前 50 名）→ 显示「第 xx 名」
  *   · 未上榜 → 显示「xxxx 积分」（也就是该玩家的荣誉值）
  */
@@ -16,7 +16,7 @@ function honorRankText20261011(player) {
 }
 
 /**
- * 2026-10-11 用户：血量/魔法要显示真实值 —— 缺失就显示 —，不再编造默认值。
+ * 2026-10-11 量/魔法要显示真实值 —— 缺失就显示 —，不再编造默认值。
  */
 function realStatText20261011(value) {
   const num = Number(value);
@@ -24,7 +24,7 @@ function realStatText20261011(value) {
 }
 
 /**
- * 2026-10-11 用户：经验显示两个数字（当前绝对经验 / 升到下一级所需经验），
+ * 2026-10-11 验显示两个数字（当前绝对经验 / 升到下一级所需经验），
  * 鼠标悬停显示「还需 X 经验升级 · 当前进度 Y%」。
  */
 function expInfo20261011(player) {
@@ -164,13 +164,13 @@ export class BagView {
           </aside>
           <!-- 2026-10-09：储藏室独立容器。
                之前把储藏室渲染进 #bag-grid，会继承背包格子的 grid 样式，
-               结果整块被塞进一个格子、其余格子空着（用户报「格子占用全是空的/被压缩」）。 -->
+               结果整块被塞进一个格子、其余格子空着（格子占用全是空的/被压缩」）。 -->
           <section id="bag-storage-panel" class="bag-storage-panel" hidden></section>
         </div>
         <footer class="classic-bag-footer">
-          <span class="bag-currency bag-currency-gem">◆ ${Math.max(0, Number(this.player?.gem) || 0)}</span>
-          <span class="bag-currency bag-currency-coupon">♢ ${Math.max(0, Number(this.player?.coupon) || 0)}</span>
-          <span class="bag-currency bag-currency-gold">● ${Math.max(0, Number(this.player?.gold) || 0)}</span>
+          <span class="bag-currency bag-currency-gem"><small>红钻</small><b data-wallet="gem">${Math.max(0, Number(this.player?.gem) || 0).toLocaleString('zh-CN')}</b></span>
+          <span class="bag-currency bag-currency-coupon"><small>点券</small><b data-wallet="coupon">${Math.max(0, Number(this.player?.coupon) || 0).toLocaleString('zh-CN')}</b></span>
+          <span class="bag-currency bag-currency-gold"><small>金币</small><b data-wallet="gold">${Math.max(0, Number(this.player?.gold) || 0).toLocaleString('zh-CN')}</b></span>
           <button type="button" id="bag-footer-sell">出售物品</button>
           <button type="button" id="bag-footer-organize">背包整理</button>
           <button type="button" id="bag-footer-split">拆分物品</button>
@@ -180,13 +180,13 @@ export class BagView {
     `;
 
     root.querySelector('#bag-profile-level').textContent = `Lv.${Math.max(1, Number(this.player?.level) || 1)}`;
-    // 2026-10-11 用户：血量显示真实血量（原来 hp 缺失时硬编码 1000 是假的）
-    // 2026-10-11 用户：血量显示**我方基地血量**（= 玩家等级决定的战场英雄生命：1级 200，此后每级 +30）
+    // 2026-10-11 量显示真实血量（原来 hp 缺失时硬编码 1000 是假的）
+    // 2026-10-11 量显示**我方基地血量**（= 玩家等级决定的战场英雄生命：1级 200，此后每级 +30）
     root.querySelector('#bag-profile-hp').textContent = calcPlayerHeroHp(this.player?.level);
     root.querySelector('#bag-profile-honor').textContent = Math.max(0, Number(this.player?.honor) || 0);
-    // 2026-10-11 用户：竞技积分就是荣誉 → 直接显示荣誉值（不再用 player.arena 这个假字段）
+    // 2026-10-11 技积分就是荣誉 → 直接显示荣誉值（不再用 player.arena 这个假字段）
     root.querySelector('#bag-profile-arena').textContent = Math.max(0, Number(this.player?.honor) || 0);
-    // 2026-10-11 用户：经验值显示两个 —— 当前绝对经验 / 升到下一级所需经验；
+    // 2026-10-11 验值显示两个 —— 当前绝对经验 / 升到下一级所需经验；
     // 悬停显示：还差多少经验 + 当前百分比。
     const expCell = root.querySelector('#bag-profile-exp');
     if (expCell) {
@@ -536,6 +536,9 @@ export class BagView {
   }
 
   refresh(root, { rebuildToolbar = true } = {}) {
+    for (const amount of root.querySelectorAll('[data-wallet]')) {
+      amount.textContent = Math.max(0, Number(this.player?.[amount.dataset.wallet]) || 0).toLocaleString('zh-CN');
+    }
     root.querySelectorAll('.bag-mode-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === this.mode);
     });
@@ -549,7 +552,7 @@ export class BagView {
     // 同时隐藏格子区与详情栏，容器自己横跨剩余两列。
     const storagePanel = root.querySelector('#bag-storage-panel');
     if (this.mode === 'storage') {
-      // 2026-10-09（用户要求）：储藏室页签把左侧「人物 + 装备」收起来，储藏室独占整行。
+      // 2026-10-09（）：储藏室页签把左侧「人物 + 装备」收起来，储藏室独占整行。
       root.querySelector('.bag-body')?.classList.add('bag-body-storage');
       root.querySelector('#bag-grid')?.classList.add('bag-grid-hidden');
       root.querySelector('#bag-detail')?.classList.add('bag-detail-hidden');

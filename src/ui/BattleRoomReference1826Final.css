@@ -839,7 +839,7 @@ body:has(.game-room.room-exact) {
   opacity: .72 !important;
 }
 
-/* ===== 底部栏：按用户要求不改其业务/结构；只确保不会盖住上方三大按钮 ===== */
+/* ===== 底部栏：按不改其业务/结构；只确保不会盖住上方三大按钮 ===== */
 .game-room.room-exact .room-bottom-bar {
   z-index: 35 !important;
 }

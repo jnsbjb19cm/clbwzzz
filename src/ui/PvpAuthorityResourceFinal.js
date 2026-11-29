@@ -1,4 +1,5 @@
 import { BattleView } from './BattleView.js';
+import { applyPersonalBattleState } from './PvpAuthoritySyncFinal.js';
 import { getSkillEffect, getSkillMpCost } from '../core/SkillRegistry.js';
 import { audio } from '../core/AudioManager.js';
 import { recordCardUseForQuest, recordSkillCastForQuest } from '../battle/QuestBattleSettlement20261023.js';
@@ -31,41 +32,13 @@ function canonicalTarget(view, target) {
   };
 }
 
-function applyAuthorityState(view, snapshot) {
-  if (!view?.pvp || !view.engine || !snapshot) return;
-  // 观战没有个人资源/技能，也不渲染手牌技能 UI。
-  if (view.pvp?.spectator) return;
-  const resources = snapshot.resources;
-  if (resources) {
-    view.engine.sunlight = Math.max(0, finite(resources.sun, view.engine.sunlight));
-    view.engine.food = Math.max(0, finite(resources.food, view.engine.food));
+function applyActionResponse(view, response) {
+  const snapshot = response?.snapshot;
+  if (snapshot) applyPersonalBattleState(view, snapshot);
+  else if (response?.skill || response?.result?.skill) {
+    applyPersonalBattleState(view, { skill: response.skill ?? response.result.skill });
   }
-
-  const skill = snapshot.skill;
-  if (skill) {
-    view.engine.heroMp = Math.max(0, finite(skill.mp, view.engine.heroMp));
-    view.engine.heroMpMax = Math.max(1, finite(skill.maxMp, view.engine.heroMpMax));
-    if (Array.isArray(skill.loadout)) view.engine.skillLoadout = [...skill.loadout];
-    if (view.engine.skills) view.engine.skills.cooldowns = { ...(skill.cooldowns ?? {}) };
-    if (skill.deployCooldowns && view.engine.deck) {
-      for (let index = 0; index < view.engine.deck.length; index += 1) {
-        const cardId = Number(view.engine.deck[index]?.card?.id);
-        if (!Number.isFinite(cardId)) continue;
-        view.engine.cooldowns[index] = Math.max(0, finite(
-          view.pvp?.endless && Array.isArray(skill.deploySlotCooldowns) ? skill.deploySlotCooldowns[index] : skill.deployCooldowns[String(cardId)], 0));
-      }
-    }
-  }
-
-  view.lastHandKey = '';
-  view.lastInfoKey = '';
-  view.lastSkillKey = '';
-  if (view.viewRoot) {
-    view.renderHand(view.viewRoot);
-    view.renderCardInfo(view.viewRoot);
-    view.renderSkillPanel(view.viewRoot);
-    view.syncHud(view.viewRoot);
-  }
+  if (view.viewRoot && view.engine) view.syncHud(view.viewRoot);
 }
 
 function showAuthoritySkill(view, payload = {}) {
@@ -108,8 +81,8 @@ async function sendSkillCast(view, skillId, target = null) {
     });
     view.engine.skills?.cancelTargeting?.();
     view.engine.skillTargetError = '';
-    applyAuthorityState(view, response?.snapshot ?? view.__pvpLatestSnapshot);
-    // 2026-10-23（用户要求）：技能次数先记账，战斗结算时统一上报 skill_cast（失败也计）。
+    applyActionResponse(view, response);
+    // 2026-10-23（要求）：技能次数先记账，战斗结算时统一上报 skill_cast（失败也计）。
     recordSkillCastForQuest(view);
     return true;
   } catch (error) {
@@ -154,21 +127,17 @@ function installResourceSync(view) {
   view.__pvpResourceSyncInstalled = true;
 
   if (view.pvpSocket?.on) {
-    view.__pvpResourceSnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => applyAuthorityState(view, snapshot));
-    view.__pvpResourceFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => applyAuthorityState(view, snapshot));
     view.__pvpSkillCastUnsub = view.pvpSocket.on('pvp:authority:skill-cast', (payload) => showAuthoritySkill(view, payload));
   }
 
   installSkillTargetCapture(view);
   startVisualFxLoop(view);
-  requestAnimationFrame(() => applyAuthorityState(view, view.__pvpLatestSnapshot));
-  setTimeout(() => applyAuthorityState(view, view.__pvpLatestSnapshot), 150);
 
   if (view.pvpSocket?.emitAck) {
     // maxMp 只能由服务器账号/天赋状态推导，客户端不再上报一个可篡改数字。
     void view.pvpSocket.emitAck('pvp:authority:set-loadout', {
       loadout: [...(view.engine?.skillLoadout ?? [])],
-    }).then((response) => applyAuthorityState(view, response?.snapshot ?? view.__pvpLatestSnapshot))
+    }).then((response) => applyActionResponse(view, response))
       .catch((error) => {
         view.engine.skillTargetError = error?.message || '技能配置同步失败';
         view.lastInfoKey = '';
@@ -178,11 +147,7 @@ function installResourceSync(view) {
 }
 
 function cleanupResourceSync(view) {
-  view.__pvpResourceSnapshotUnsub?.();
-  view.__pvpResourceFinishedUnsub?.();
   view.__pvpSkillCastUnsub?.();
-  view.__pvpResourceSnapshotUnsub = null;
-  view.__pvpResourceFinishedUnsub = null;
   view.__pvpSkillCastUnsub = null;
   if (view.__pvpAuthorityFxRaf) cancelAnimationFrame(view.__pvpAuthorityFxRaf);
   view.__pvpAuthorityFxRaf = null;
@@ -258,8 +223,8 @@ export function installPvpAuthorityResourceFinal() {
         awakened: Boolean(instance.awakened),
       });
       // 冷却只采用服务器 snapshot.skill.deployCooldowns；不再由客户端公式自行宣布最终值。
-      applyAuthorityState(this, response?.snapshot ?? this.__pvpLatestSnapshot);
-      // 2026-10-23（用户要求）：出牌次数先记账，战斗结算时统一上报 card_use；
+      applyActionResponse(this, response);
+      // 2026-10-23（要求）：出牌次数先记账，战斗结算时统一上报 card_use；
       // 野外冒险全部走权威战斗，之前这里没有任务上报点，主线18「使用 3 次幼小玉米」永远不涨。
       this.questBattleStats?.cardIds?.add?.(Number(card.id));
       this.questBattleStats?.lanes?.add?.(Number(lane));
@@ -306,7 +271,7 @@ export function installPvpAuthorityResourceFinal() {
       this.renderCardInfo(this.viewRoot);
       return;
     }
-    const mpCost = getSkillMpCost(card);
+    const mpCost = getSkillMpCost(card, this.engine.skills?.mpDiscounts);
     const cooldown = finite(this.engine.skills?.cooldowns?.[skillId]);
     if (this.engine.heroMp < mpCost) {
       this.engine.skillTargetError = `MP不足(需要 ${mpCost})`;

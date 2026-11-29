@@ -32,3 +32,14 @@ body .talent-tree-v2 .talent-tree-board::after { display:none !important; }
 body .talent-tree-v2 .classic-talent-node strong { font-size:16px !important; width:96px !important; }
 body .talent-tree-v2 .classic-talent-node.locked { opacity:.75; }
 body .talent-tree-v2 .talent-tree-viewport { background:#101f17 !important; }
+
+body .classic-talent-screen.talent-tree-v2 #talent-hover-card {display:block!important;position:static!important;transform:none;opacity:1;visibility:visible;width:auto;min-height:0;max-width:none!important;pointer-events:none;margin-top:6px;padding:8px 14px}
+.talent-equipped .talent-actions {float:right}.talent-equip-hint {margin:0 0 6px;color:#efddaa}
+body .talent-tree-v2 :is(.talent-slot,.talent-pool-card,#talent-reset):focus-visible {outline:3px solid #ffd76a;outline-offset:-3px}
+body .talent-tree-v2 .talent-unequip {min-width:28px;min-height:28px;display:grid;place-items:center;background:#743f36;color:white}
+
+body .talent-tree-v2 .classic-talent-tree {grid-template-rows:auto minmax(0,1fr) auto auto}
+body .talent-tree-v2 .classic-talent-tree #talent-tree-viewport {min-height:0}
+body .talent-tree-v2 .talent-equipped .talent-actions {position:static!important;inset:auto;float:right;margin:0}
+body .talent-tree-v2 #talent-reset {padding:7px 12px;min-height:36px;background:#613e30;color:#fff3c2;border:1px solid #bd9457}
+body .talent-tree-v2 #talent-hover-card :is(p,small) {margin:2px 0;line-height:1.3}

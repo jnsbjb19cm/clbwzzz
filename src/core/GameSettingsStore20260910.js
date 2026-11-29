@@ -12,6 +12,8 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
   /** 图鉴：未获得的卡是否显示为剪影。默认关 —— 也就是正常显示立绘。 */
   gallerySilhouetteUnowned: false,
   classicCardTooltip: true,
+  cityRiverMotion: 'system',
+  smithyStarReveal: true,
   /** 全屏技能特效大小（1 = 铺满整个画布）。0.72 与代码默认值一致。 */
   fullscreenFxScale: 0.72,
   /** 画质预设：low / medium / high（选中后批量写入下面这些真实开关）。 */
@@ -19,7 +21,7 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
   /** 战斗内飘出伤害数字。默认关（与改动前的观感一致）。 */
   showDamageNumbers: false,
   /**
-   * 2026-10-13 用户：是否显示「普通 / 劣质」品质底座。
+   * 2026-10-13 ：是否显示「普通 / 劣质」品质底座。
    * 默认关（= 不画）：劣质(1) / 普通(2) 的单位不画品质圆盘；精品(3) 及以上照常显示。
    */
   showLowQualityPedestal: false,
@@ -34,7 +36,7 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
   bgmRoom: true,
   bgmBattle: true,
   /**
-   * 2026-10-09（用户要求）：大厅（主城）音乐用哪一首。
+   * 2026-10-09（）：大厅（主城）音乐用哪一首。
    * 'A' = resources/newsound/homehall.wav（新大厅曲，默认）
    * 'B' = 原来的主城音乐 /assets/sound/music/scene.mp3
    */
@@ -56,6 +58,7 @@ function clampFxScale(value) {
 }
 
 function normalize(key, value) {
+  if (key === 'cityRiverMotion') return ['system', 'play', 'still'].includes(value) ? value : 'system';
   if (key === 'fullscreenFxScale') return clampFxScale(value);
   if (key === 'graphicsQuality') {
     const raw = String(value ?? '');

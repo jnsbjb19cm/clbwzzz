@@ -68,3 +68,12 @@
 .reset-boss-difficulty [data-nightmare]{background:#5a2b3a;border-color:#c9986a}
 .reset-boss-difficulty [data-nightmare]:hover{background:#6d3446}
 .reset-boss-difficulty [data-nightmare][data-locked='true']{opacity:.6}
+/* 2026-11-16：野外冒险·海底神殿改成「场景图 + 5 张 BOSS 角色图」的分布（只改冒险页，不改战斗内地图）。 */
+.reset-temple-frame{flex:1;min-width:0;min-height:0;display:grid;place-items:center;container-type:size}
+.reset-temple-map{position:relative;width:min(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;background:url('/adventure-reset/temple-boss-bg.webp') center/100% 100% no-repeat}
+.reset-temple-map .reset-boss-choice{position:absolute;left:var(--boss-x);top:var(--boss-y);transform:translate(-50%,-100%);width:var(--boss-width);padding:0;border:0;background:none;gap:0}
+.reset-temple-map .reset-boss-portrait{width:100%;height:auto;aspect-ratio:var(--boss-ratio)}
+.reset-temple-map .reset-boss-name{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0d2b3ad9;border-radius:4px;padding:2px 6px;opacity:0;pointer-events:none}
+.reset-temple-map .reset-boss-choice:hover .reset-boss-name,.reset-temple-map .reset-boss-choice:focus-visible .reset-boss-name{opacity:1}
+.adventure-scene .reset-temple{padding:0}
+.adventure-scene .reset-temple>header{position:absolute;left:8px;top:8px;z-index:3;padding:4px 8px;border-radius:8px;background:#123329dc}

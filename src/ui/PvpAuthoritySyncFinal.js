@@ -1,4 +1,5 @@
 import { App } from './App.js';
+import { authStore } from '../core/AuthStore.js';
 import { BattleView } from './BattleView.js';
 import { BattleUnit } from '../battle/BattleUnit.js';
 import { Projectile } from '../battle/Projectile.js';
@@ -128,7 +129,7 @@ function setStatus(view, text, synced = false) {
   status?.classList.toggle('synced', synced);
 }
 
-function updateUnitFromSnapshot(view, unit, data, immediate) {
+export function updateUnitFromSnapshot(view, unit, data, immediate) {
   const engine = view.engine;
   const targetCol = localCol(view, data.col);
   const targetLane = finite(data.lane);
@@ -140,6 +141,15 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.hp = finite(data.hp, unit.hp);
   unit.maxHp = Math.max(1, finite(data.maxHp, unit.maxHp));
   unit.atk = finite(data.atk, unit.atk);
+  unit.isBoss = data.boss === true;
+  unit.pvpBoss = data.boss === true;
+  // Older boss servers omit the explicit flag; their boss models are also display-only.
+  unit.bossCommanderOnly = data.bossCommanderOnly === true || data.boss === true;
+  if (unit.bossCommanderOnly) {
+    unit.moveSpeed = 0;
+    unit.atk = 0;
+    unit.attackingBase = false;
+  }
   const state = data.animState || data.state || 'default';
   const alive = data.alive !== false && state !== 'death';
   unit.craftQuality = Math.max(
@@ -150,7 +160,8 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.star = unit.strengthLv;
   unit.customName = sanitizeCustomCardName(data.customName);
   const snapshot = view.__pvpLatestSnapshot;
-  const timeOffset = Number(engine.time) - Number(snapshot?.t || engine.time);
+  const timeOffset = Number(engine.time) - Number(snapshot?.t ?? engine.time);
+  unit.debuffImmuneUntil = data.debuffImmuneUntil > 0 ? data.debuffImmuneUntil + timeOffset : 0;
   unit.slowedUntil = Math.max(Number(unit.slowedUntil || 0), Math.max(0, finite(data.slowedUntil) + timeOffset));
   unit.frozenUntil = Math.max(Number(unit.frozenUntil || 0), Math.max(0, finite(data.frozenUntil) + timeOffset));
   unit.stunnedUntil = Math.max(Number(unit.stunnedUntil || 0), Math.max(0, finite(data.stunnedUntil) + timeOffset));
@@ -160,6 +171,9 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
     every: finite(dot?.every, 1),
     until: finite(dot?.until),
   }));
+  if (unit.debuffImmuneUntil > engine.time) {
+    unit.slowedUntil = unit.frozenUntil = unit.stunnedUntil = 0;
+  }
   unit.alive = alive;
   if (!alive) {
     unit._deathAnimStartedAt = finite(data.deathStartedAt, engine.time);
@@ -192,7 +206,7 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.renderX = unit.col;
   unit.renderY = unit.lane;
 
-  unit.attackingBase = Boolean(data.attackingBase);
+  unit.attackingBase = !unit.bossCommanderOnly && Boolean(data.attackingBase);
   if (data.jumpedOnce || state === 'jump') unit._jumpedOnce = true;
   if ('aerialLandingRequested' in data || state === 'toGround') {
     unit._aerialWasFlying = Boolean(data.aerialWasFlying || data.aerialLandingRequested || state === 'toGround');
@@ -282,6 +296,39 @@ function buildOrUpdateProjectile(view, existing, data, immediate, snapshotDt) {
   return projectile;
 }
 
+// A cast acknowledgement can arrive before the next world update. Only a newer
+// personal snapshot may change the bottle, hand resources or skill cooldowns.
+export function applyPersonalBattleState(view, snapshot) {
+  const engine = view.engine;
+  if (!engine || view.pvp?.spectator || !snapshot) return;
+  const seq = Number(snapshot.seq) || 0;
+  if (seq && seq <= (view.__pvpPersonalSeq || 0)) return;
+  const userId = snapshot.viewerUserId ?? view.pvp?.userId ?? authStore.user?.id ?? authStore.snapshot?.profile?.userId;
+  const skill = snapshot.skill ?? snapshot.skillsByUser?.[userId];
+  const resources = snapshot.resources ?? snapshot.resourcesByUser?.[userId];
+  if (!resources && !skill) return;
+  if (seq) view.__pvpPersonalSeq = seq;
+  if (resources) {
+    engine.sunlight = Math.max(0, finite(resources.sun, engine.sunlight));
+    engine.food = Math.max(0, finite(resources.food, engine.food));
+  }
+  if (!skill) return;
+  engine.heroMpMax = Math.max(1, finite(skill.maxMp, engine.heroMpMax));
+  engine.heroMp = Math.min(engine.heroMpMax, Math.max(0, finite(skill.mp, engine.heroMp)));
+  if (Array.isArray(skill.loadout)) engine.skillLoadout = [...skill.loadout];
+  if (engine.skills && skill.cooldowns) engine.skills.cooldowns = { ...skill.cooldowns };
+  if (engine.skills && skill.mpDiscounts) engine.skills.mpDiscounts = { ...skill.mpDiscounts };
+  if (skill.deployCooldowns && engine.deck) {
+    for (const [index, entry] of engine.deck.entries()) {
+      const cardId = entry?.card?.id;
+      if (cardId == null) continue;
+      const cd = view.pvp?.endless && Array.isArray(skill.deploySlotCooldowns)
+        ? skill.deploySlotCooldowns[index] : skill.deployCooldowns[cardId];
+      engine.cooldowns[index] = Math.max(0, finite(cd));
+    }
+  }
+}
+
 function applySnapshot(view, snapshot, { force = false } = {}) {
   if (!view.engine || !snapshot) return;
   const seq = Number(snapshot.seq) || 0;
@@ -360,13 +407,16 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
     if (finite(unit._deathUntil) > engine.time) units.push(unit);
   }
   engine.units = units;
-  engine.lootDrops = (snapshot.lootDrops ?? engine.lootDrops ?? []).map((drop) => ({
-    ...drop,
-    lane: finite(drop.lane),
-    col: localCol(view, drop.col),
-    createdAt: finite(drop.createdAt),
-    collected: Boolean(drop.collected || view.__collectedLootIds?.has(Number(drop.id))),
-  }));
+  if (Array.isArray(snapshot.lootDrops)) {
+    const viewerId = Number(snapshot.viewerUserId ?? view.__pvpLatestSnapshot?.viewerUserId);
+    engine.lootDrops = snapshot.lootDrops.map(drop => ({
+      ...drop,
+      lane: finite(drop.lane),
+      col: localCol(view, drop.col),
+      createdAt: finite(drop.createdAt),
+      collected: Boolean(drop.collected || drop.collectedBy?.includes(viewerId) || view.__collectedLootIds?.has(Number(drop.id))),
+    }));
+  }
 
   // 周期压缩快照可以省略 projectiles；此时绝不能清空客户端正在按
   // projectile-spawn/despawn 时间轴播放的子弹。只有加入/恢复快照明确带了数组时才重建。
@@ -389,9 +439,12 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
   engine.heroMaxHp = Math.max(1, finite(snapshot.heroMaxHp?.[ownTeam], engine.heroMaxHp));
   engine.enemyHeroMaxHp = Math.max(1, finite(snapshot.heroMaxHp?.[enemyTeam], engine.enemyHeroMaxHp));
 
-  const energy = finite(snapshot.energy?.[ownTeam], engine.sunlight);
-  engine.sunlight = energy;
-  engine.food = energy;
+  if (!view.__pvpPersonalSeq && !snapshot.resources && !snapshot.resourcesByUser && snapshot.energy) {
+    const energy = finite(snapshot.energy[ownTeam], engine.sunlight);
+    engine.sunlight = energy;
+    engine.food = energy;
+  }
+  applyPersonalBattleState(view, snapshot);
 
   engine.status = snapshot.status === 'finished'
     ? (snapshot.winner === ownTeam ? 'win' : 'lose')
@@ -600,6 +653,7 @@ function installAuthorityForView(view) {
 
 function cleanupAuthority(view) {
   view.__pvpAuthorityActive = false;
+  view.__pvpPersonalSeq = 0;
   clearTimeout(view.__pvpAuthorityResultTimer);
   view.__pvpAuthorityResultTimer = null;
   view.__pvpHiddenWallClockMs = null;
@@ -683,7 +737,7 @@ export function installPvpAuthoritySyncFinal() {
         entry.instance?.attributeRoll ?? null,
       );
       this.engine.cooldowns[handIndex] = Math.max(0, finite(stats.cd));
-      // 2026-10-23（用户要求）：出牌次数先记账，战斗结算时统一上报 card_use。
+      // 2026-10-23（要求）：出牌次数先记账，战斗结算时统一上报 card_use。
       this.questBattleStats?.cardIds?.add?.(Number(entry.card.id));
       this.questBattleStats?.lanes?.add?.(Number(lane));
       recordCardUseForQuest(this, entry.card.id);

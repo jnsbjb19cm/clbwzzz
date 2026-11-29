@@ -1,4 +1,5 @@
 import { BattleEngine } from '../../src/battle/BattleEngine.js';
+import { consumeFieldDamageTicks } from '../../src/battle/FieldDamageTicks.js';
 import { BattleUnit } from '../../src/battle/BattleUnit.js';
 import { BattleSkillSystem } from '../../src/systems/BattleSkillSystem.js';
 import { PvpBattle } from './PvpBattle.js';
@@ -159,8 +160,11 @@ export function installPvpNeutralDamageOwnership20260903() {
   BattleEngine.prototype.applyCardHit = function applyCardHitWithNeutralOwnership(attacker, victim, damage, options = {}) {
     const source = sourceFromUnit(attacker);
     const dotStart = Array.isArray(victim?.dots) ? victim.dots.length : 0;
+    const areaStarts = Number(attacker?.cardId) === 75
+      ? (this.units ?? []).filter(isNeutralBarrier).map(unit => [unit, unit.dots?.length ?? 0]) : [];
     const result = withDamageSource(source, () => previousApplyCardHit.call(this, attacker, victim, damage, options));
     tagNewDots(victim, dotStart, source);
+    for (const [unit, start] of areaStarts) tagNewDots(unit, start, source);
     return result;
   };
 
@@ -261,20 +265,22 @@ export function installPvpNeutralDamageOwnership20260903() {
   PvpBattle.prototype.tickSkillFields = function tickSkillFieldsWithNeutralOwnership(dt) {
     const now = this.engine.time;
     this.skillFields = (this.skillFields ?? []).filter((field) => {
-      if (now >= field.until) return false;
       if (field.kind === 'fire_wall') {
+        const ticks = consumeFieldDamageTicks(field, now);
         const source = normalizeSource({
           team: field.__pvpSourceTeam,
           ownerUserId: field.__pvpSourceOwnerUserId,
         });
-        for (const unit of [...this.engine.units]) {
-          if (!unit.alive) continue;
-          if (unit.team !== field.targetTeam && !isNeutralBarrier(unit)) continue;
-          if (Math.abs(unit.col - field.col) >= 0.55) continue;
-          withDamageSource(source, () => this.engine.skills.applyContinuousDamage(unit, field.dps * dt));
+        for (let tick = 0; tick < ticks; tick += 1) {
+          for (const unit of [...this.engine.units]) {
+            if (!unit.alive) continue;
+            if (unit.team !== field.targetTeam && !isNeutralBarrier(unit)) continue;
+            if (Math.abs(unit.col - field.col) >= 0.55) continue;
+            withDamageSource(source, () => this.engine.skills.applyContinuousDamage(unit, field.dps));
+          }
         }
       }
-      return true;
+      return now < field.until;
     });
   };
 }

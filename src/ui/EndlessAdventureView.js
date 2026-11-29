@@ -7,6 +7,7 @@ import { ENDLESS_NAMES, STARTER_TEAMS, RUN_ITEMS, RUN_CONTRACTS, EVENT_LABELS, c
   beginRunBattle, settleRunBattle, repairTrialCamp,
   runScout, runContractChoices, chooseRunContract, runBountyChoices, chooseRunBounty, runContractModifiers } from '../data/EndlessAdventureRules.js';
 import './EndlessAdventureView.css';
+import './EndlessCompact.css';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const owner = () => authStore.user?.id ?? authStore.snapshot?.profile?.userId;
@@ -43,7 +44,7 @@ export class EndlessAdventureView {
     this.root = root;
     try { this.run = this.load(); } catch (error) { this.notice = error.message; this.run = null; }
     const run = this.run;
-    root.innerHTML = `<section class="endless-page endless-${this.mode}"><header class="endless-header"><div><small>野外冒险 / ${this.mode==='trial'?'攀登挑战':'分岔旅程'}</small><h1>${ENDLESS_NAMES[this.mode]}</h1></div><button data-home>返回野外冒险</button></header>
+    root.innerHTML = `<section class="endless-page endless-compact endless-${this.mode}"><header class="endless-header"><div><small>野外冒险 / ${this.mode==='trial'?'攀登挑战':'分岔旅程'}</small><h1>${ENDLESS_NAMES[this.mode]}</h1></div><button data-home>返回野外冒险</button></header>
       <nav class="endless-tabs">${Object.entries(ENDLESS_NAMES).map(([id,name])=>`<button data-mode="${id}" class="${id===this.mode?'selected':''}">${name}</button>`).join('')}</nav>
       <div class="endless-meta"><span>单人挑战</span><span>本局资产独立</span><span>准备房间选卡</span><details><summary>存档与奖励说明</summary><p>进度按账号保存在本机；卡牌、道具和远征币仅本局有效，不扣永久资产，不计正式排行或主线奖励。刷新从未结算的本场开头重进。</p></details></div>
       ${this.notice?`<p role="alert" class="endless-error">${escape(this.notice)}</p>`:''}
@@ -59,6 +60,7 @@ export class EndlessAdventureView {
       if (window.confirm('结束这次挑战？本局卡牌、道具和远征币不会进入永久背包。')) this.act(() => this.commit({ ...this.run, phase: 'ended', attempt: null }));
     });
     root.querySelector('[data-battle]')?.addEventListener('click', () => this.launchBattle());
+    root.querySelector('[data-room-swap]')?.addEventListener('click', () => this.launchBattle({ openSwap: true }));
     const preview = (kind, id) => {
       this.pendingChoice = { kind, id, runId: this.run.id, step: this.run.step }; this.render(root);
       root.querySelector('.endless-confirm')?.scrollIntoView({ block: 'nearest' });
@@ -131,14 +133,17 @@ export class EndlessAdventureView {
     }
     else {
       const fight=buildEndlessEncounter(run,this.db),counts=new Map();for(const row of fight.roster)counts.set(row.cardId,(counts.get(row.cardId)||0)+1);
-      body=`<article class="endless-panel"><h2>${escape(fight.title)}</h2><p>敌军共 ${fight.total} 张 · 同时在场上限 ${fight.aliveCap} · 敌方攻击 ×${fight.atkScale.toFixed(2)} / 生命 ×${fight.hpScale.toFixed(2)}</p><div class="endless-cards">${[...counts].map(([id,count])=>`<div>${this.portrait({cardId:id})}<b>×${count}</b></div>`).join('')}</div><p>清除全部敌军或击破敌方基地即获胜；基地归零或超过 7 分钟失败。无英雄主动技能与局外天赋加成。</p><div class="endless-battle-actions">${prepare}<button class="primary" data-battle>${run.phase==='battle'?'重进本场准备房间':'进入准备房间 →'}</button></div></article>${this.bountyMarkup(run)}${this.scoutMarkup(run)}`;
+      body=`<article class="endless-panel endless-encounter"><h2>${escape(fight.title)}</h2><p>敌军共 ${fight.total} 张 · 同时在场上限 ${fight.aliveCap} · 敌方攻击 ×${fight.atkScale.toFixed(2)} / 生命 ×${fight.hpScale.toFixed(2)}</p><div class="endless-cards">${[...counts].map(([id,count])=>`<div>${this.portrait({cardId:id})}<b>×${count}</b></div>`).join('')}</div><p>清除全部敌军或击破敌方基地即获胜；基地归零或超过 7 分钟失败。无英雄主动技能与局外天赋加成。</p><div class="endless-battle-actions">${prepare}<button class="primary" data-battle>${run.phase==='battle'?'重进本场准备房间':'进入准备房间 →'}</button></div></article>${this.bountyMarkup(run)}${this.scoutMarkup(run)}`;
     }
-    return this.journeyMarkup(run)+header+progress+body+this.choiceMarkup(run)+`<details class="endless-loadout"><summary>查看本局卡组、道具与旅程记录</summary><div class="endless-bottom"><section><h3>本局上阵卡组</h3><div class="endless-cards">${run.deck.map(uid=>this.portrait(this.card(uid))).join('')}</div><h3>本局道具 ${run.items.length}/12</h3><p>基础攻击 ×${bonus.atk.toFixed(2)} · 基础生命 ×${bonus.hp.toFixed(2)} · 开战双资源 +${bonus.resource}</p>${run.items.length?run.items.map(id=>`<p class="endless-item"><b>${escape(RUN_ITEMS[id]?.name)}</b> [${RUN_ITEMS[id]?.kind}] ${escape(RUN_ITEMS[id]?.text)}</p>`).join(''):'<p>暂未获得道具</p>'}${this.contractSummary(run)}</section><aside><h3>旅程记录</h3>${run.journal.map(line=>`<p>${escape(line)}</p>`).join('')}</aside></div></details>${run.phase!=='ended'?'<button class="danger" data-end>结束本次挑战</button>':''}`;
+    return this.journeyMarkup(run)+header+progress+this.rosterMarkup(run)+body+this.choiceMarkup(run)+`<details class="endless-loadout"><summary>查看本局卡组、道具与旅程记录</summary><div class="endless-bottom"><section><h3>本局上阵卡组</h3><div class="endless-cards">${run.deck.map(uid=>this.portrait(this.card(uid))).join('')}</div><h3>本局道具 ${run.items.length}/12</h3><p>基础攻击 ×${bonus.atk.toFixed(2)} · 基础生命 ×${bonus.hp.toFixed(2)} · 开战双资源 +${bonus.resource}</p>${run.items.length?run.items.map(id=>`<p class="endless-item"><b>${escape(RUN_ITEMS[id]?.name)}</b> [${RUN_ITEMS[id]?.kind}] ${escape(RUN_ITEMS[id]?.text)}</p>`).join(''):'<p>暂未获得道具</p>'}${this.contractSummary(run)}</section><aside><h3>旅程记录</h3>${run.journal.map(line=>`<p>${escape(line)}</p>`).join('')}</aside></div></details>${run.phase!=='ended'?'<button class="danger" data-end>结束本次挑战</button>':''}`;
+  }
+  rosterMarkup(run) {
+    if (run.phase==='ended') return '';
+    const canSwap = (run.phase==='camp' && run.swapsLeft>0) || (run.mode==='trial' && run.cleared===0 && run.phase==='ready');
+    return `<section class="endless-rosterstrip"><b>本局战团</b><div class="endless-roster-thumbs">${run.deck.map(uid=>`<span title="${escape(this.cardName(this.card(uid)))}">${this.portrait(this.card(uid))}</span>`).join('')}</div><button data-room-swap ${canSwap?'':'disabled'} title="${canSwap?'直接打开准备房间选卡界面':'到换卡节点后可调整'}">${canSwap?'换卡':'换卡未开放'}</button></section>`;
   }
   journeyMarkup(run) {
-    const stages = run.mode==='trial' ? ['逐层挑战', '五层整备', '准备房间', '进入战斗'] : ['选择路线', '处理事件', '准备房间', '进入战斗'];
-    const current = run.phase==='route'?0:['event','camp','contract'].includes(run.phase)?1:run.phase==='battle'?3:2;
-    return `<div class="endless-journey"><div><small>${run.mode==='trial'?'下一场试炼':'当前旅程'}</small><strong>${run.mode==='trial'?'第 '+run.floor+' 层':'第 '+run.step+' 节点'}</strong><span>${PHASE_NAMES[run.phase]}</span></div><ol>${stages.map((title,i)=>`<li class="${i===current?'current':''}"><b>${i+1}</b>${title}</li>`).join('')}</ol></div>${run.journal[0]?`<p class="endless-latest">最近：${escape(run.journal[0])}</p>`:''}`;
+    return `<div class="endless-journey"><strong>${run.mode==='trial'?'第 '+run.floor+' 层':'第 '+run.step+' 节点'}</strong><span>${PHASE_NAMES[run.phase]}</span><small>${run.mode==='trial'?'每五层可换一张卡':'先选择路线，再确认行动'}</small></div>`;
   }
   contractMarkup(run) {
     const choices=runContractChoices(run);
@@ -159,20 +164,20 @@ export class EndlessAdventureView {
   bountyMarkup(run) {
     if(run.phase!=='ready')return '';
     const current=run.bounty??null;
-    return `<article class="endless-panel endless-bounties"><div class="endless-section-heading"><div><small>本场可选赏金</small><h3>达成条件额外发远征币</h3></div>${current?'<button data-bounty-clear>取消选择</button>':''}</div>
+    return `<details class="endless-secondary" ${current?'open':''}><summary>本场赏金 · 可选${current?'（已选择）':''}</summary><article class="endless-panel endless-bounties"><div class="endless-section-heading"><div><small>本场可选赏金</small><h3>达成条件额外发远征币</h3></div>${current?'<button data-bounty-clear>取消选择</button>':''}</div>
       <p>赏金失败不会有任何惩罚，只影响本场额外奖励。每场开战前重新选择。</p>
-      <div class="endless-bounty-options">${runBountyChoices(run).map(b=>`<button data-bounty="${b.id}" aria-pressed="${current===b.id}" class="${current===b.id?'selected':''}"><strong>${b.name}</strong><small>${b.text}</small><em>+${b.gold} 远征币</em></button>`).join('')}</div></article>`;
+      <div class="endless-bounty-options">${runBountyChoices(run).map(b=>`<button data-bounty="${b.id}" aria-pressed="${current===b.id}" class="${current===b.id?'selected':''}"><strong>${b.name}</strong><small>${b.text}</small><em>+${b.gold} 远征币</em></button>`).join('')}</div></article></details>`;
   }
   scoutMarkup(run) {
     let scout;
     try{scout=runScout(run,this.db);}catch{return '';}
     const themes=[...new Set(scout.floors.map(f=>f.theme))].join(' / ');
-    return `<article class="endless-panel endless-scout"><div class="endless-section-heading"><div><small>五层侦察</small><h3>第 ${scout.bandStart}–${scout.bandEnd} 战预告</h3></div></div>
+    return `<details class="endless-secondary"><summary>敌军侦察 · 第 ${scout.bandStart}–${scout.bandEnd} 战</summary><article class="endless-panel endless-scout"><div class="endless-section-heading"><div><small>五层侦察</small><h3>第 ${scout.bandStart}–${scout.bandEnd} 战预告</h3></div></div>
       <p>主力敌军：${scout.enemies.map(e=>`${escape(e.name)} ×${e.count}`).join(' · ')}</p>
       <p>敌军主题：${escape(themes)}</p>
-      ${scout.eliteFloor?`<p class="endless-scout-elite">第 ${scout.eliteFloor} 战为精英战：敌军生命 ×1.2、攻击 ×1.1。</p>`:'<p>本区间没有精英战。</p>'}</article>`;
+      ${scout.eliteFloor?`<p class="endless-scout-elite">第 ${scout.eliteFloor} 战为精英战：敌军生命 ×1.2、攻击 ×1.1。</p>`:'<p>本区间没有精英战。</p>'}</article></details>`;
   }
-  async launchBattle() {
+  async launchBattle({ openSwap = false } = {}) {
     if (this.closed || this.child) return;
     try {
       this.store.assertOwner();
@@ -182,7 +187,7 @@ export class EndlessAdventureView {
       const prepared = beginRunBattle({ ...this.run, phase: 'ready' });
       prepared.preparation = { swapsLeft: camp ? this.run.swapsLeft : 0 };
       const attempt=prepared.attempt;
-      const child=new EndlessRoomView(this.db,prepared,{inventory:this.cardInventory, preparationOnly,
+      const child=new EndlessRoomView(this.db,prepared,{inventory:this.cardInventory, preparationOnly, openSwap,
         onDeckUpdate: updated => {
           if(this.closed)return;
           const current=this.load();

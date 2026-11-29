@@ -41,6 +41,7 @@ export class StorageView20261009 {
     this.capacity = 2000;
     this.used = 0;
     this.busy = false;
+    this.query = '';
     this.toastText = '';
     this.loaded = false;
   }
@@ -79,7 +80,7 @@ export class StorageView20261009 {
           <h3>储藏室</h3>
           <p>已用 <b>${this.used}</b> / <b>${this.capacity}</b> 格</p>
         </header>
-        <p class="storage-hint">储藏室与背包互转，容量按格子算（不同道具各占一格）。</p>
+        <div class="town-filterbar"><input type="search" data-storage-search aria-label="搜索背包和储藏室" placeholder="搜索背包和储藏室" value="${escapeHtml(this.query)}"><progress aria-label="储藏室已用容量" value="${this.used}" max="${this.capacity}"></progress></div>
         <div class="storage-columns">
           <section class="storage-col">
             <h4>背包</h4>
@@ -92,6 +93,31 @@ export class StorageView20261009 {
         </div>
         <p class="storage-toast">${escapeHtml(this.toastText)}</p>
       </div>`;
+    const search = this.container.querySelector('[data-storage-search]');
+    const lists = this.container.querySelectorAll('.storage-list');
+    const filter = () => {
+      this.query = search.value;
+      const term = this.query.trim().toLocaleLowerCase();
+      for (const list of lists) {
+        const rows = list.querySelectorAll('.storage-row');
+        let visible = 0;
+        for (const row of rows) {
+          row.hidden = !row.querySelector('.storage-name').textContent.toLocaleLowerCase().includes(term);
+          if (!row.hidden) visible++;
+        }
+        let empty = list.querySelector('[data-no-match]');
+        if (!empty && rows.length) {
+          empty = document.createElement('p');
+          empty.className = 'storage-empty';
+          empty.dataset.noMatch = '';
+          empty.textContent = '没有匹配的物品';
+          list.append(empty);
+        }
+        if (empty) empty.hidden = visible > 0;
+      }
+    };
+    search.oninput = filter;
+    filter();
     this.container.querySelectorAll('[data-storage-move]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [itemId, bound, count] = String(btn.dataset.storageMove).split(':');

@@ -4,7 +4,7 @@ import { BattleSkillSystem } from '../../src/systems/BattleSkillSystem.js';
 import { PvpBattle } from './PvpBattle.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpRound2Gameplay');
-// 2026-10-11 用户：中间柱血量怎么是 220？卡片里明明是 1400 ✗
+// 2026-10-11 ：中间柱血量怎么是 220？卡片里明明是 1400 ✗
 // -> 这里原先把柱子血量强行覆盖成 220 ✗。改为**使用卡片自身配置**（1400 ✔），取不到才回退 220
 const BARRIER_HP_FALLBACK = 220;
 const SPIRIT_HP = 220;
@@ -52,7 +52,7 @@ function normalizeBarrier(unit) {
 
 function normalizeSpirit(unit) {
   if (!unit || !SPIRIT_IDS.has(Number(unit.cardId))) return;
-  // 2026-10-11 用户：「火焰地图配的是火焰小精灵 检查其数值和技能是否正确」
+  // 2026-10-11 ：「火焰地图配的是火焰小精灵 检查其数值和技能是否正确」
   // 原来这里把精灵的 血/攻 硬编码成 SPIRIT_HP(220)/SPIRIT_ATK(8)，**覆盖了卡牌自身数值** ✗
   // （所以刚调过的火精灵 80/4 在 PVP 里根本不生效 ✗）
   // 改成：优先使用卡牌自身数值（首次进入时 unit.maxHp / unit.atk 还是卡牌数据），
@@ -136,7 +136,7 @@ function unitsInAura(engine, spirit, sameTeam) {
 function applySpiritAura(engine, spirit) {
   const now = engine.time;
   const allies = unitsInAura(engine, spirit, true);
-  const enemies = unitsInAura(engine, spirit, false);
+  const enemies = unitsInAura(engine, spirit, false).filter(unit => !engine.isDebuffImmune(unit));
   switch (Number(spirit.cardId)) {
     case 1005:
       for (const unit of enemies) unit.slowedUntil = Math.max(Number(unit.slowedUntil) || 0, now + 1.25);

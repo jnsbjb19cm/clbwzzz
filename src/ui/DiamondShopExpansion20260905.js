@@ -5,7 +5,7 @@ const PATCH_FLAG = Symbol.for('clbwz.diamondShopExpansion20260905');
 // 固定钻石套餐：保留成“批量优惠包”，同时下方会为商城现有道具自动生成单独的钻石购买版本。
 const DIAMOND_PRODUCTS = Object.freeze([
   {
-    // 2026-10-11 用户要求：豪华金币箱改为钻石购买
+    // 2026-10-11 ：豪华金币箱改为钻石购买
     key: 'gem-item:gold-box-big',
     name: '豪华金币箱',
     desc: '钻石购买；打开后获得 20,000 金币',
@@ -98,7 +98,7 @@ const DIAMOND_PRODUCTS = Object.freeze([
 ]);
 
 // 部分常用功能道具给出明确的单件钻石价，让上面的批量包始终有批量优惠。
-// 2026-10-11 用户要求「钻石购买也削弱，上调购买价格、个数也减少」：
+// 2026-10-11 「钻石购买也削弱，上调购买价格、个数也减少」：
 // 单件钻石底价统一 ×1.5（3→5 / 8→12 / 18→27 / 4→6 / 2→3）
 const SINGLE_ITEM_GEM_PRICE = new Map([
   [1, 5],
@@ -137,7 +137,7 @@ function diamondPriceForProduct(product) {
   }
 
   // 其余金币道具统一折算为钻石价。最低 3 钻，避免低价商品变成 0 钻石。
-  // 2026-10-11 用户要求削弱钻石购买：折算比例由 3000金=1钻 改为 **1500金=1钻**（同样翻倍变贵）。
+  // 2026-10-11 削弱钻石购买：折算比例由 3000金=1钻 改为 **1500金=1钻**（同样翻倍变贵）。
   const goldPrice = Math.max(0, Number(product?.data?.price) || 0);
   return Math.max(3, Math.ceil(goldPrice / 1500));
 }
@@ -206,7 +206,8 @@ export function installDiamondShopExpansion20260905() {
     if (this.classicCategory !== 'recommend') return visible;
     const diamond = this.getClassicProducts().filter((product) => product.kind === 'gem-item').slice(0, 4);
     const seen = new Set(diamond.map((product) => product.key));
-    return [...diamond, ...visible.filter((product) => !seen.has(product.key))];
+    const [featured, ...rest] = visible;
+    return [...(featured ? [featured] : []), ...diamond.filter(product => product.key !== featured?.key), ...rest.filter(product => !seen.has(product.key))];
   };
 
   const previousFormatClassicPrice = ShopView.prototype.formatClassicPrice;

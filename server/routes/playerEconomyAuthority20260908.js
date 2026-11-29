@@ -259,7 +259,7 @@ playerEconomyAuthorityRouter20260908.post('/inventory/use', async (req, res) => 
         const card = def.card_pool_quality ? pickExactTierCard(COLLECTIBLE_CARDS, def.card_pool_quality) : pickWeightedCard(def.quality ?? 2);
         await consumeItem(conn, userId, itemId, 1, requestedBound);
         await addCard(conn, userId, card.card_id);
-        // 2026-10-09（用户要求）：开卡蛋要能看出「开出来是什么卡」，带上几级卡。
+        // 2026-10-09（要求）：开卡蛋要能看出「开出来是什么卡」，带上几级卡。
         return { message: `获得卡牌「${card.card_name}（${Number(card.card_quality) || 1}级卡）」`, cardId: Number(card.card_id), cards: [{ cardId: Number(card.card_id) }] };
       }
 
@@ -267,7 +267,7 @@ playerEconomyAuthorityRouter20260908.post('/inventory/use', async (req, res) => 
         const rewardId = RANDOM_ITEM_POOL[Math.floor(Math.random() * RANDOM_ITEM_POOL.length)];
         await consumeItem(conn, userId, itemId, 1, requestedBound);
         await addItem(conn, userId, rewardId, 1, false);
-        // 不再显示裸 ID（用户报「显示 xxxx，不知道是哪个道具」）。
+        // 不再显示裸 ID（报「显示 xxxx，不知道是哪个道具」）。
         const rewardName = String(itemDef(rewardId)?.item_name ?? itemDef(rewardId)?.name ?? `#${rewardId}`);
         return { message: `获得「${rewardName}」`, rewardItemId: rewardId };
       }
@@ -346,7 +346,7 @@ playerEconomyAuthorityRouter20260908.post('/shop/buy-item', async (req, res) => 
   const count = clampInt(req.body?.count ?? 1, 1, 9999);
   const goldCost = clampInt(req.body?.goldCost ?? 0, 0, 2_000_000_000);
   const gemCost = clampInt(req.body?.gemCost ?? 0, 0, 2_000_000_000);
-  // 2026-10-11（用户：额度校验放后端）：特惠/打折专区每日限购由服务端权威记账
+  // 2026-10-11（：额度校验放后端）：特惠/打折专区每日限购由服务端权威记账
   const dealQuotaKey = String(req.body?.dealQuotaKey ?? '').trim().slice(0, 64);
   const dealLimit = clampInt(req.body?.dealLimit ?? 0, 0, 999);
   const dealDay = new Date().toISOString().slice(0, 10);

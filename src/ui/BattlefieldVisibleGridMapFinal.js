@@ -1,8 +1,10 @@
+import { getElementArrowImpactTime } from '../battle/SkillAnimationConfig.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { BattleView } from './BattleView.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
 import { getSkillEffect } from '../core/SkillRegistry.js';
 import { drawFrostImpact } from '../battle/FrostImpactVisual.js';
+import { drawWhiteSlash } from '../battle/WhiteSlashVisual.js';
 import { drawRowSkillVisual } from '../battle/RowSkillVisual.js';
 import { drawFullScreenSkillFx, skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
 import skillPosData from '../data/skillPosition.json' with { type: 'json' };
@@ -11,7 +13,6 @@ const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldVisibleGridMapFinal');
 const COLS = 12;
 const LANES = 5;
 const CACTUS_BULLET_RES = new Set([4, 25]);
-const TOMATO_SKILL_ID = 500;
 
 const SKILL_POSITION = new Map();
 for (const row of skillPosData ?? []) {
@@ -25,6 +26,47 @@ for (const row of skillPosData ?? []) {
  * 全屏技能（陨石雨自然下落 / 暴风雪扫入 / 重复播放 / 尾段硬切）统一走
  * SkillAnimPlayer.drawFullScreenSkillFx，避免再出现「改了不生效」。
  */
+
+const arrowColors = {
+  526: ['#e64b20','#ffb847','#fff4bb'],
+  527: ['#6b46c9','#b59aff','#f6f2ff'],
+  528: ['#257eaa','#80e3ff','#f4ffff'],
+};
+
+function drawElementArrow(ctx, id, point, size, elapsed, duration) {
+  const impact = getElementArrowImpactTime(id);
+  const fall = Math.min(impact, 0.22);
+  const [edge, light, core] = arrowColors[id];
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  ctx.scale(size, size);
+  if (elapsed < impact) {
+    const travel = Math.max(0, (elapsed - impact + fall) / fall);
+    const tip = -1.65 * (1 - travel * travel);
+    ctx.globalAlpha = travel > 0 ? 1 : Math.min(.65, elapsed * 3);
+    ctx.fillStyle = edge;
+    ctx.beginPath(); ctx.moveTo(0, tip); ctx.lineTo(-.115,tip-.26); ctx.lineTo(-.035,tip-.21);
+    ctx.lineTo(-.027,tip-.86); ctx.lineTo(-.115,tip-1.02); ctx.lineTo(0,tip-.96);
+    ctx.lineTo(.115,tip-1.02); ctx.lineTo(.027,tip-.86); ctx.lineTo(.035,tip-.21);
+    ctx.lineTo(.115,tip-.26); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = light; ctx.lineWidth = .033;
+    ctx.beginPath();ctx.moveTo(0,tip-.93);ctx.lineTo(0,tip-.06);ctx.stroke();
+    ctx.fillStyle = core;ctx.beginPath();ctx.moveTo(0,tip);ctx.lineTo(0,tip-.23);ctx.lineTo(.081,tip-.21);ctx.fill();
+  } else {
+    const t = Math.min(1,(elapsed-impact)/Math.max(.05,duration-impact));
+    ctx.globalAlpha = (1-t)*(1-t);ctx.lineCap='round';
+    for (let i=0;i<13;i++) {
+      const angle=i*2.40, reach=(.12+t*(.32+(i%4)*.09));
+      const x=Math.cos(angle)*reach, y=Math.sin(angle)*reach*.72-.18*t+.14*t*t;
+      ctx.strokeStyle=i%3===0?core:light;ctx.lineWidth=.024+(i%3)*.012;
+      ctx.beginPath();ctx.moveTo(x*.65,y*.65);
+      if (id===527) ctx.lineTo(x*.82+.043,y*.86-.032);
+      ctx.lineTo(x,y);ctx.stroke();
+    }
+    ctx.fillStyle=core;ctx.beginPath();ctx.arc(0,0,.14*(1-t),0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
 
 function finite(value, fallback = 0) {
   const n = Number(value);
@@ -56,9 +98,8 @@ function clientToField(renderer, clientX, clientY, canvasRect = null) {
   };
 }
 
-function fieldToClient(renderer, x, y) {
+export function fieldToClient(renderer, x, y, rect = renderer?.canvas?.getBoundingClientRect?.()) {
   const canvas = renderer?.canvas;
-  const rect = canvas?.getBoundingClientRect?.();
   if (!canvas || !rect?.width || !rect?.height) return { x: 0, y: 0 };
   const scale = Math.max(0.0001, finite(renderer.fieldScale, 1) || 1);
   const px = x * scale + finite(renderer.fieldOffsetX, 0);
@@ -262,7 +303,7 @@ function targetOf(effect) {
   const nested = effect?.target ?? effect?.targetCell ?? {};
   return {
     lane: clamp(Math.round(finite(effect?.targetLane ?? effect?.lane ?? nested?.lane ?? nested?.row, 2)), 0, LANES - 1),
-    col: clamp(Math.round(finite(effect?.targetCol ?? effect?.col ?? nested?.col ?? nested?.column, 5)), 0, COLS - 1),
+    col: clamp(finite(effect?.targetCol ?? effect?.col ?? nested?.col ?? nested?.column, 5), 0, COLS - 1),
   };
 }
 
@@ -304,6 +345,8 @@ export function installBattlefieldVisibleGridMapFinal() {
     const dy = newCellBottom - layout.cellBottom;
     return {
       ...layout,
+      cellW: g.cellW,
+      cellH: g.cellH,
       cellTop: newCellTop,
       cellBottom: newCellBottom,
       cx: center.x,
@@ -378,7 +421,9 @@ export function installBattlefieldVisibleGridMapFinal() {
       const point = gridPoint(this, fx.col, clamp(Math.round(finite(fx.lane)), 0, LANES - 1));
       let usedSourceAnimation = false;
       let unsafeSourceAnimation = false;
-      if (Number(fx.res) === 77) {
+      if (fx.kind === 'white_slash') {
+        usedSourceAnimation = drawWhiteSlash(this, ctx, fx, point.x, point.y, g.cellW);
+      } else if (Number(fx.res) === 77) {
         usedSourceAnimation = drawFrostImpact(this, ctx, fx, point.x, point.y, g.cellW);
       } else if (fx.res != null) {
         const pack = this.bulletAnims.get(String(fx.res));
@@ -418,7 +463,7 @@ export function installBattlefieldVisibleGridMapFinal() {
       const unit = [...(engine.units ?? [])].reverse().find((candidate) => candidate.alive && candidate.lane === fx.lane && Math.abs(candidate.col - fx.col) < 0.7);
       const layout = unit ? this.computeUnitLayout(engine, unit) : null;
       const point = layout ? { x: layout.cx, y: layout.footY } : gridPoint(this, fx.col, fx.lane);
-      // 召唤瞬间的透明法阵细线已按用户要求移除，保留品质底座/闪光特效。
+      // 召唤瞬间的透明法阵细线已按要求移除，保留品质底座/闪光特效。
       this._runtimeCoordinateDeployAudit.push({ lane: fx.lane, col: fx.col, effectX: point.x, effectY: point.y, unitX: point.x, unitFootY: point.y });
     }
   };
@@ -440,6 +485,10 @@ export function installBattlefieldVisibleGridMapFinal() {
       if (remain <= 0) continue;
       const alpha = elapsed < 0.05 ? elapsed / 0.05 : Math.min(1, remain * 4);
       const kind = effect.kind ?? getSkillEffect(skillId)?.kind;
+      if (arrowColors[skillId]) {
+        drawElementArrow(ctx, skillId, targetPoint, g.cellH, elapsed, duration);
+        continue;
+      }
       if (kind === 'row_damage') {
         const left = g.x0 - g.cellW / 2;
         const width = g.stepX * (COLS - 1) + g.cellW;
@@ -470,7 +519,6 @@ export function installBattlefieldVisibleGridMapFinal() {
         // fixedX 是旧 FIELD 像素；按可见格子的首尾跨度映射到当前视觉战场。
         drawX = g.x0 + (Number(effect.fixedX) / 977) * g.stepX * (COLS - 1);
       }
-      if (skillId === TOMATO_SKILL_ID) drawY -= g.cellH * 0.36;
 
       const size = Math.max(g.cellW, g.cellH) * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35);
       if (positionType === 4) {

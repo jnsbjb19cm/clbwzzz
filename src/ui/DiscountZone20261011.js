@@ -1,7 +1,7 @@
 import discountZoneData from '../data/discountZone.json';
 
 /**
- * 打折专区（2026-10-11 用户要求）：出一个打折的位置，但限购，每天最多买 N 个；
+ * 打折专区（2026-10-11 要求）：出一个打折的位置，但限购，每天最多买 N 个；
  * 低等级打折力度低、高等级打折力度高。配置在 src/data/discountZone.json。
  *
  * 设计：
@@ -146,7 +146,7 @@ function showTip(text) {
 }
 
 /**
- * 左栏「打折专区」面板的 HTML（2026-10-11 用户：别占分类页签的位置，放左边）。
+ * 左栏「打折专区」面板的 HTML（2026-10-11 ：别占分类页签的位置，放左边）。
  * 左栏是商城的 aside.classic-shop-profile —— 放这里不会挤掉原来的分类页签。
  */
 export function discountPanelHtml(shopItems) {

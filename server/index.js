@@ -157,20 +157,30 @@ if (fs.existsSync(resourcesDir)) {
 
 const distDir = path.resolve(__dirname, '../dist');
 const indexHtml = path.join(distDir, 'index.html');
-if (fs.existsSync(indexHtml)) {
-  app.use(express.static(distDir, {
-    maxAge: '1d',
-    setHeaders(res, filePath) {
-      if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    },
-  }));
-  app.get(/.*/, (req, res, next) => {
-    if (req.path.startsWith('/api')) return next();
-    return res.sendFile(indexHtml);
+app.use(express.static(distDir, {
+  maxAge: '1d',
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  },
+}));
+
+// SPA fallback: 只处理前端路由；API 和缺失的静态资源不返回 index.html。
+app.get(/.*/, (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path.startsWith('/api')) return next();
+  if (path.extname(req.path)) return res.status(404).end();
+  if (!fs.existsSync(indexHtml)) {
+    return res.status(503).type('text/plain').send('前端未构建，请先执行 npm run build:deploy');
+  }
+  return res.sendFile(indexHtml, (err) => {
+    if (err) next(err);
   });
+});
+
+if (fs.existsSync(indexHtml)) {
   console.log(`[clbwzzz] serving client from ${distDir}`);
 } else {
-  console.warn(`[clbwzzz] dist 不存在，远程访问请先执行: npm run build`);
+  console.warn('[clbwzzz] dist/index.html 不存在：远程访问请先执行 npm run build:deploy');
 }
 
 app.use('/api', (_req, res) => res.status(404).json({ message: '接口不存在' }));

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
 import Database from 'better-sqlite3';
@@ -8,6 +9,17 @@ const isMysql = config.db.client === 'mysql';
 
 let sqlite = null;
 let pool = null;
+const sqliteTransaction = new AsyncLocalStorage();
+let sqliteQueue = Promise.resolve();
+
+// SQLite shares one connection. Unrelated requests must wait through COMMIT or ROLLBACK.
+// A helper called within the current transaction can keep using db.get/run on that connection.
+function useSqlite(operation) {
+  if (sqliteTransaction.getStore()?.active) return operation();
+  const result = sqliteQueue.then(operation);
+  sqliteQueue = result.catch(() => {});
+  return result;
+}
 
 function mustInit() {
   if (isMysql) {
@@ -114,7 +126,7 @@ async function execRaw(sql) {
     const [result] = await pool.query(sql);
     return mysqlResult(result);
   }
-  return sqliteRun(sql);
+  return useSqlite(() => sqliteRun(sql));
 }
 
 /**
@@ -170,7 +182,7 @@ export async function run(sql, params = []) {
     const [result] = await pool.query(sql, params);
     return mysqlResult(result);
   }
-  return sqliteRun(sql, params);
+  return useSqlite(() => sqliteRun(sql, params));
 }
 
 export async function get(sql, params = []) {
@@ -180,7 +192,7 @@ export async function get(sql, params = []) {
     const [rows] = await pool.query(sql, params);
     return rows[0];
   }
-  return sqliteGet(sql, params);
+  return useSqlite(() => sqliteGet(sql, params));
 }
 
 export async function all(sql, params = []) {
@@ -190,22 +202,27 @@ export async function all(sql, params = []) {
     const [rows] = await pool.query(sql, params);
     return rows;
   }
-  return sqliteAll(sql, params);
+  return useSqlite(() => sqliteAll(sql, params));
 }
 
 export async function withTransaction(fn) {
   await ensureReadyForQuery();
   mustInit();
   if (!isMysql) {
-    await run('BEGIN');
-    try {
-      const result = await fn(sqliteConn());
-      await run('COMMIT');
-      return result;
-    } catch (error) {
-      await run('ROLLBACK');
-      throw error;
-    }
+    return useSqlite(async () => {
+      sqlite.exec('BEGIN');
+      const owner = { active: true };
+      try {
+        const result = await sqliteTransaction.run(owner, () => fn(sqliteConn()));
+        sqlite.exec('COMMIT');
+        return result;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      } finally {
+        owner.active = false;
+      }
+    });
   }
   const connection = await pool.getConnection();
   try {

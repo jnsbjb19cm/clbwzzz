@@ -138,7 +138,7 @@ export class RoomView {
    *
    * 玩家刷新页面 / 断线重连后立刻再进"野外冒险"时，服务端可能还挂着上一条
    * （其实已经断开的）连接，于是回一句"你已经在其他房间中" —— 原来这里直接
-   * 放弃并退回大厅，界面就成了"没有邀请按钮、也看不到房间"的朴素大厅（用户报告的
+   * 放弃并退回大厅，界面就成了"没有邀请按钮、也看不到房间"的朴素大厅（报告的
    * "野外冒险多人战斗被覆盖消失了"）。
    * 现在：这种"连接还没回收"的失败会**重试几次**（服务端回收后就能正常接回原房间），
    * 其它错误照旧提示。
@@ -305,7 +305,10 @@ export class RoomView {
     overlay.id = 'lobby-tool-overlay';
     overlay.style.cssText = 'position:absolute;inset:4%;z-index:100000;background:rgba(12,30,35,.94);border:2px solid #b9df67;border-radius:14px;overflow:auto;color:#fff;';
     overlay.innerHTML = `<button type='button' id='lobby-tool-close' style='position:sticky;float:right;top:10px;right:12px;z-index:2;font-size:24px'>×</button><div id='lobby-tool-content' style='min-height:100%;padding:18px'></div>`;
-    this.root.querySelector('.lobby-stage')?.append(overlay);
+    this.root.append(overlay);
+    Object.assign(overlay.style, {position:'fixed', inset:'0', border:'0', borderRadius:'0'});
+    overlay.querySelector('#lobby-tool-content').style.cssText = 'height:100%;box-sizing:border-box;overflow:auto;';
+    overlay.querySelector('#lobby-tool-close').style.position = 'absolute';
     overlay.querySelector('#lobby-tool-close')?.addEventListener('click', () => overlay.remove());
     const content = overlay.querySelector('#lobby-tool-content');
 
@@ -660,7 +663,7 @@ export class RoomView {
     this.myTeam = this.room.members?.find((m) => String(m.userId) === String(this.currentUserId()))?.team ?? this.myTeam;
     // 房主随机地图广播（room.mapId）→ 全员同步场景（2=草地、4=冰川、7=黄沙）
     if (this.room.mode === 'pvp' && typeof window !== 'undefined') {
-      // 2026-10-11 用户：柱子还在随机 -> 这张表只有老 3 张地图 ✗，新地图查不到导致场景飘 ✗
+      // 2026-10-11 ：柱子还在随机 -> 这张表只有老 3 张地图 ✗，新地图查不到导致场景飘 ✗
       const sceneByMap = {
         '2': 'grass', '4': 'ice', '7': 'rock',
         '8': 'forest', '9': 'fire', '10': 'beach', '11': 'temple',

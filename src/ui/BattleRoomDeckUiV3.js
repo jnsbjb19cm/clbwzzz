@@ -182,7 +182,7 @@ function readGroupKeyedDefault(view) {
  *
  * 聚合（clbwz_room_decks_v4）是界面自己的一套草稿副本，任何一条流程没同步到它，
  * 界面就会以为某组是空的 —— 然后玩家一点页签，`captureHandler` 就把"空草稿"
- * 回写进这一组，卡组当场被清空（用户报告：选战团2 打完，战团2 的卡没了 /
+ * 回写进这一组，卡组当场被清空（：选战团2 打完，战团2 的卡没了 /
  * 默认组里出现上次的卡牌）。这里对 4 个组都按"按组存档优先"来取。
  */
 function readGroupKeyedDeck(view, group) {
@@ -263,7 +263,7 @@ function initializeState(view, incomingDeck) {
   const decks = cloneDeckMap(stored.decks);
   // 2026-09-11：传进来的卡组属于"当前选中的组"（可能是战团2/3）。
   // 原来这里写的是 `if (!decks.default.length) decks.default = incoming;`，
-  // 于是默认组为空时会被别的战团的卡组顶替（用户报告的"默认卡组变成其他战团卡组"）。
+  // 于是默认组为空时会被别的战团的卡组顶替（的"默认卡组变成其他战团卡组"）。
   const incomingGroup = resolveDeckGroup20260911(view?._cardInventory, null);
   if (!decks[incomingGroup]?.length) decks[incomingGroup] = incoming;
 
@@ -304,12 +304,12 @@ function commitDrafts(view) {
   persistCommittedState(view);
   // 提交时带上当前组：不带组会按 __activeDeckGroup 猜，猜错就把卡组写进别的组。
   view.__originalSaveDeck?.(view._selected, view._cardInventory, view._deckTab);
-  // 保存哪个战团，就把它记住：下次进来直接用这个战团（用户要求"保存了就一定按它来"）。
+  // 保存哪个战团，就把它记住：下次进来直接用这个战团（"保存了就一定按它来"）。
   rememberDeckGroup20260911(view._deckTab);
   if (view._cardInventory) view._cardInventory.__activeDeckGroup20260907 = view._deckTab;
   // 2026-09-12：把"当前战团"同步给房间成员（房间的 selectedDeckNo 才是这场战斗要用的组）。
   // 不同步的话，房间那边还是旧组，下一次房间刷新/重渲染会把页签拉回旧战团
-  // —— 用户报告的"编辑战团1，刷新后跳回别的战团、战团1被覆盖"就是这个。
+  // —— 的"编辑战团1，刷新后跳回别的战团、战团1被覆盖"就是这个。
   const deckNo = deckGroupToNumber20260906(view._deckTab);
   const roomState = view._roomState;
   const owner = view.__roomOwner20260912;
@@ -679,7 +679,7 @@ function bindBaseRoomEvents(view, root) {
     if (!isOwner) diceBtn.disabled = true;
     diceBtn.addEventListener('click', () => {
       if (!isOwner) return;
-      // 2026-10-11 用户：「随机 roll 是在战斗准备房间 roll 的，你也没接入」
+      // 2026-10-11 随机 roll 是在战斗准备房间 roll 的，你也没接入」
       // 这里才是房间随机地图的**真正池子**（原来写死 3 张 ✗）
       const scenes = [
         { key: 'grass', label: '草地' },
@@ -920,7 +920,7 @@ export function installBattleRoomDeckUiV3() {
   // 现在统一按"本次请求的组"读写：组参数照传下层，聚合里只动自己那一组。
   DeckSelectView.loadSavedDeck = function loadConfirmedV4Deck(cardInventory, db, group) {
     const normalized = resolveDeckGroup20260911(cardInventory, group);
-    // 2026-10-11（用户实测数据：牌组键里明明是「完美花生射手 @20 q5」，进战斗却拿到 slot0 的 q2）：
+    // 2026-10-11（数据：牌组键里明明是「完美花生射手 @20 q5」，进战斗却拿到 slot0 的 q2）：
     // 本函数以前**先读聚合草稿 clbwz_room_decks_v4**，聚合里若还留着旧条目就直接返回，
     // 取到的就是旧实例 —— 也就是玩家看到的「选 a 进 b」。
     // 本文件 2026-09-12 的注释早就写明「按组存档（battle_deck_v2[_teamN]）比聚合草稿更可信」，

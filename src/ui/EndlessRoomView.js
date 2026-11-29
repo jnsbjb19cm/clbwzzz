@@ -5,11 +5,12 @@ import { DeckSelectView } from './DeckSelectView.js';
 // Reuse the live multiplayer room, authority sync, renderer and controls. The
 // run owns its deck: the shared drawer never saves permanent account groups.
 export class EndlessRoomView extends RoomView {
-  constructor(db, run, { onExit, onResult, onDeckUpdate, onStart, inventory, preparationOnly = false }) {
+  constructor(db, run, { onExit, onResult, onDeckUpdate, onStart, inventory, preparationOnly = false, openSwap = false }) {
     super(db, { player: authStore.snapshot?.profile ?? { level: 1 }, onNavigate: () => this.exitBattle() });
     this.run = run; this.onExitRun = onExit; this.onRunResult = onResult; this.closed = false;
     this.onDeckUpdate = onDeckUpdate; this.onStartRun = onStart; this.ownedInventory = inventory;
     this.preparationOnly = preparationOnly;
+    this.openSwapOnReady = openSwap;
     this.socket.startGame = () => this.socket.emitAck('room:start').then(data => data.room);
   }
   refreshRooms() {} // Private room: never show or join the public lobby.
@@ -107,6 +108,11 @@ export class EndlessRoomView extends RoomView {
     const swap = panel.querySelector('#swap-card-btn');
     const canSwap = this.run.preparation?.initial || this.run.preparation?.swapsLeft > 0;
     if (swap) { swap.textContent = canSwap ? '调整本局战团' : '查看本局卡牌'; swap.title = '只影响本次挑战，不修改永久战团'; }
+    if (this.openSwapOnReady && canSwap && swap) {
+      this.openSwapOnReady = false;
+      this.deckSelect._activeSwapSlot = 0;
+      swap.click();
+    }
     const ready = panel.querySelector('#room-ready-btn');
     if (ready && this.preparationOnly) ready.textContent = '完成整备';
     const note = document.createElement('div'); note.className = 'endless-room-note';

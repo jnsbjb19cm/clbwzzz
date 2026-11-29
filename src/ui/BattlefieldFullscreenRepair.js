@@ -79,7 +79,7 @@ function installGeometry(root, view) {
 
   // 背景/柱子按场景（PVP dice 随机 / 默认黄沙）：grass=草地+蘑菇柱，ice=冰川+冰柱，rock=黄沙+岩柱
   // BOSS 的稳定身份优先于普通 PVP 随机场景，避免晚到的布局刷新把多特覆盖回黄沙。
-  // 2026-10-13 用户要求：**冒险大陆固定草地**。本模块自带场景表，之前不看冒险规则，
+  // 2026-10-13 要求：**冒险大陆固定草地**。本模块自带场景表，之前不看冒险规则，
   // 而且会读 view.pvp.mapScene / viewport.dataset.bossId 这些**上一局残留**，
   // 于是从房间回来后冒险关被画成冰川/黄沙（而且它是用 !important 的 CSS 变量落地，
   // 所以别处改了也看不出来 —— 这就是"界面还是没变"的原因）。
@@ -88,7 +88,7 @@ function installGeometry(root, view) {
   const isEndlessStage = Boolean(stage?.endless);
   const isTrainingView = Boolean((view?.trainingMode || view?.trainingMap) && !view?.pvp);
 
-  // 2026-10-21 用户：「新手教程地图」和「双无尽模式」都显示成同一张黄沙图。
+  // 2026-10-21 ：「新手教程地图」和「双无尽模式」都显示成同一张黄沙图。
   // 真因：这里的场景表只认识 PVP/BOSS 的 mapScene。训练营/新手教程/无尽都不是 PVP，
   // mapScene 为空 → 落到最后的 'rock' 兜底 → --ice-back-url 被写成 backrock.png（黄沙），
   // 而且这条变量带 !important，BattleBackground 里给教程/无尽算好的草地被它盖掉。
@@ -207,9 +207,8 @@ function disableNativeHandDrag(root) {
   const hand = root?.querySelector?.('#hand');
   if (!hand) return;
   hand.classList.add('pointer-drag-hand');
-  for (const item of hand.querySelectorAll('[data-hand-idx], img')) {
+  for (const item of hand.querySelectorAll('[data-hand-idx]:not([draggable="false"]),img:not([draggable="false"])')) {
     item.setAttribute('draggable', 'false');
-    item.draggable = false;
     item.style.setProperty('-webkit-user-drag', 'none');
   }
 }
@@ -445,12 +444,6 @@ export function installBattlefieldFullscreenRepair() {
     const mapped = pointerToReferenceCell(event, this.viewRoot);
     if (mapped.lane >= 0 && mapped.col >= 0) return mapped;
     return originalPointerToCell.call(this, event, canvas);
-  };
-
-  const originalSyncGrid = BattleView.prototype.syncPlaceGridOverlay;
-  BattleView.prototype.syncPlaceGridOverlay = function syncReferenceGrid(root) {
-    originalSyncGrid.call(this, root);
-    addZoneClasses(root);
   };
 
   const originalRenderHand = BattleView.prototype.renderHand;

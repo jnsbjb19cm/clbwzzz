@@ -4,7 +4,7 @@
  * 2026-09-03 卡槽最终视觉：
  * - 战斗手牌与准备房空槽都保持之前确认的透明玻璃材质；
  * - 锁定槽不再变成红褐色实心块；
- * - 锁只显示从用户卡槽参考图裁出的 slot_lock.png，不再套 CSS 方形锁底。
+ * - 锁只显示从卡槽参考图裁出的 slot_lock.png，不再套 CSS 方形锁底。
  */
 
 body.battle-immersive #hand.video-battle-hand,
@@ -40,7 +40,7 @@ body.pvp-battle-active #hand.video-battle-hand .deck-slot.locked {
   filter: none !important;
 }
 
-/* 锁本体只用用户参考图裁切素材，不再叠加程序绘制的暗色方块。 */
+/* 锁本体只用参考图裁切素材，不再叠加程序绘制的暗色方块。 */
 body.battle-immersive #hand.video-battle-hand .battle-slot-lock,
 body.pvp-battle-active #hand.video-battle-hand .battle-slot-lock {
   left: 50% !important;

@@ -7,10 +7,10 @@ import { renderCardRadar } from './CardRadar.js';
 const PAGE_SIZE = 24;
 /**
  * 图鉴展示全部可见卡；经验卡不进图鉴，新增红色冷萃机保留独立的 6 级分组。
- * 要额外隐藏哪些卡，填 GALLERY_HIDDEN_CARD_IDS（用户圈选后由这里过滤）。
+ * 要额外隐藏哪些卡，填 GALLERY_HIDDEN_CARD_IDS（圈选后由这里过滤）。
  */
 const GALLERY_MAX_QUALITY = 6;
-/** 手动屏蔽的卡（用户圈选），默认空。 */
+/** 手动屏蔽的卡（圈选），默认空。 */
 const GALLERY_HIDDEN_CARD_IDS = new Set([]);
 /** 图鉴里品质从低到高分组显示：1 级卡在最前。 */
 const GALLERY_QUALITY_ORDER = [1, 2, 3, 4, 5, 6];

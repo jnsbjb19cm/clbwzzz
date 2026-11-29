@@ -23,15 +23,15 @@ function parseHexColor(hex) {
 
 /**
  * 战场品质底座：只在当前主 Canvas 画几何图形，不创建 radialGradient / 离屏 Canvas / DOM 读取。
- * 这样保留战斗热路径性能约束，同时恢复用户要求的“品质底座 + 品质闪烁”。
+ * 这样保留战斗热路径性能约束，同时恢复要求的“品质底座 + 品质闪烁”。
  */
 export function drawCraftQualityPedestal(ctx, unit, layout) {
   if (!layout || layout.isDying) return;
-  // 2026-10-10（用户反馈「品质图片还是没有」）：本补丁在 main.js 里最后安装，
+  // 2026-10-10（反馈「品质图片还是没有」）：本补丁在 main.js 里最后安装，
   // 会把 bootstrap 阶段 installBattleQualityHaloFix20260908 设的 drawUnitHalo（那个才是
   // 画**真图** resources/img/quality-*.png 的实现）覆盖掉 —— 所以玩家一直看不到品质圆盘图。
   // 现在在这里先把真图画上（居中于 (cx, footY+1)，尺寸 112x84），下面的几何图形退化为底层光晕。
-  // 2026-10-13 用户：开关默认关闭 -> 劣质(1)/普通(2) 不画品质底座；精品及以上照常。
+  // 2026-10-13 ：开关默认关闭 -> 劣质(1)/普通(2) 不画品质底座；精品及以上照常。
   const _qualityForPedestal = Number(unit?.craftQuality) || 1;
   const _showLowPedestal = gameSettings.get('showLowQualityPedestal') === true;
   if (_showLowPedestal || _qualityForPedestal > 2) {
@@ -58,7 +58,7 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
 
   ctx.beginPath();
   ctx.ellipse(x, y, width * 0.49, height * 0.48, 0, 0, Math.PI * 2);
-  // 2026-10-10（用户反馈「品质图片还是没有」）：原来 0.24 太淡，几乎看不见 → 提到 0.44。
+  // 2026-10-10（反馈「品质图片还是没有」）：原来 0.24 太淡，几乎看不见 → 提到 0.44。
   ctx.globalAlpha = 0.44 + quality * 0.045;
   ctx.fillStyle = `rgb(${Math.round(r * 0.62)},${Math.round(g * 0.62)},${Math.round(b * 0.62)})`;
   ctx.fill();

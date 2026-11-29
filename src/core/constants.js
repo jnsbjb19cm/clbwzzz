@@ -8,7 +8,7 @@ export const CRAFT_QUALITY = {
 
 /**
  * 品质倍率 P。编号与 CRAFT_QUALITY 一致：2=普通 / 3=精良 / 4=优秀 / 5=完美。
- * 2026-10-15 用户定案（先试试）：1.00 / 1.08 / 1.20 / 1.40，并删掉旧的 1（兼容档）与 6（预留档）。
+ * 2026-10-15 定案（先试试）：1.00 / 1.08 / 1.20 / 1.40，并删掉旧的 1（兼容档）与 6（预留档）。
  * 注意：这张表同时被 CardStatFormula（战斗属性）与 AdventureCampaign（冒险敌方血量）使用 ——
  * 所以调它会让敌我一起变，不是单方面增强玩家。
  */
@@ -101,7 +101,7 @@ export function getInstanceStatMultiplier(craftQuality = 2, strengthLv = 0) {
 
 /** 前5星收益不变；第6星起小幅收紧成长，不改星级、品质和强化成本。 */
 /**
- * 三段式星级成长（2026-10-15 用户《强化削弱.md》第一轮方案）：
+ * 三段式星级成长（2026-10-15 《强化削弱.md》第一轮方案）：
  *   +1~+5 用 rate1、+6~+10 用 rate2、+11~+15 用 rate3，全部按**原始属性**加算，不复利。
  */
 function getStarGrowthBonus(stars, rate1, rate2, rate3) {

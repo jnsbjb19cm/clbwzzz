@@ -1,3 +1,4 @@
+import { mergeQuestState } from '../data/QuestStateMerge.js';
 import { authStore } from '../core/AuthStore.js';
 import { HeroSkillStore } from '../core/HeroSkillStore.js';
 import { DEFAULT_SKILL_LOADOUT } from '../core/SkillRegistry.js';
@@ -112,6 +113,13 @@ export function installPlayerStateDatabaseBridge20260908() {
     }
     if (token !== authStore.token) return;
     if (remote?.state && typeof remote.state === 'object') {
+      if (stateKey === 'quest') {
+        const local = parseStored(originalGetItem.call(globalThis.localStorage, storageKey)) || {};
+        const merged = mergeQuestState(remote.state, local);
+        originalSetItem.call(globalThis.localStorage, storageKey, JSON.stringify(merged));
+        await authStore.api.put('/player/state/quest', { state: merged }).catch(() => {});
+        return;
+      }
       originalSetItem?.call(globalThis.localStorage, storageKey, JSON.stringify(remote.state));
       if (stateKey === 'hero_skills') HERO_STORES.forEach((store) => applyHeroState(store, remote.state));
       if (stateKey === 'player_meta') APPS.forEach((app) => applyPlayerMeta(app, remote.state));

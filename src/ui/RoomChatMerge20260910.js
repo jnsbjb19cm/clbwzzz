@@ -1,6 +1,6 @@
 /**
  * 2026-09-10：战斗准备房间聊天合并。
- * 2026-09-11：改为「单一合并日志」并加清屏（按用户反馈）。
+ * 2026-09-11：改为「单一合并日志」并加清屏（按反馈）。
  *
  * 房间里有好几套聊天补丁叠在一起，历史问题：
  *   - 大厅聊天 `.lobby-chat` 进房间后只是被 hidden，DOM 还在；
@@ -224,7 +224,7 @@ async function loadPrivateTargets(view) {
 }
 
 /**
- * 切换频道：只改发送目标与高亮，**不碰日志内容**（用户明确要求切换不刷新信息）。
+ * 切换频道：只改发送目标与高亮，**不碰日志内容**（明确要求切换不刷新信息）。
  */
 function selectChannel(view, value) {
   const chat = roomChat(view);
@@ -311,7 +311,7 @@ function installUi(view) {
     });
   }
 
-  // 房间 DOM 重建后优先恢复用户上次选的频道（activeChannel 此时只会读到 HTML 默认的「当前」）。
+  // 房间 DOM 重建后优先恢复上次选的频道（activeChannel 此时只会读到 HTML 默认的「当前」）。
   selectChannel(view, view.__roomChatActiveChannel20260911 ?? activeChannel(view));
   renderRoomChat(view);
   // 装配完成后挂上「新消息自动置底」观察器（隐藏时追加也能在显示后补上）

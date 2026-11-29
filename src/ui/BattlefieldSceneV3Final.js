@@ -72,11 +72,18 @@ function normalizeName(value) {
     .trim();
 }
 
+const sizeGroupsByName = new Map();
 function unitScaleGroup(unit) {
-  const name = normalizeName(unit?.name);
-  if (OVERSIZED_NAMES.has(name) || name.startsWith('黑铁土豆')) return 'large';
-  if (UNDERSIZED_NAMES.has(name)) return 'small';
-  return 'normal';
+  const raw = unit?.name ?? '';
+  let group = sizeGroupsByName.get(raw);
+  if (group) return group;
+  const name = normalizeName(raw);
+  group = 'normal';
+  if (OVERSIZED_NAMES.has(name) || name.startsWith('黑铁土豆')) group = 'large';
+  else if (UNDERSIZED_NAMES.has(name)) group = 'small';
+  if (sizeGroupsByName.size >= 512) sizeGroupsByName.clear();
+  sizeGroupsByName.set(raw, group);
+  return group;
 }
 
 function displayCompensation(renderer) {
@@ -140,33 +147,33 @@ function drawUnitSpriteV3(renderer, ctx, engine, unit, layout, { advanceClock = 
   ));
 }
 
-function sortedUnits(units) {
-  return [...units].sort((a, b) =>
-    a.lane - b.lane
-    || a.col - b.col
+function compareUnitDepth(a, b) {
+  return a.lane - b.lane || a.col - b.col
     || (a.team === 'player' ? 0 : 1) - (b.team === 'player' ? 0 : 1)
-    || a.uid - b.uid);
+    || a.uid - b.uid;
 }
 
 function drawUnitsV3(ctx, engine) {
-  this._v3VisualAudit = [];
-  const alive = engine.units.filter(
-    (unit) => unit.alive || (unit._deathUntil && engine.time < unit._deathUntil),
-  );
-  this._visibleUnitCount = alive.length;
-  const layouts = new Map();
-  for (const unit of alive) {
+  this._v3VisualAudit ??= [];
+  this._v3VisualAudit.length = 0;
+  const batch = this._unitDrawBatch ??= {alive: [], ground: [], foreground: [], aerial: [], layouts: new Map()};
+  const {alive, ground, aerial, foreground, layouts} = batch;
+  alive.length = ground.length = aerial.length = foreground.length = 0;
+  layouts.clear();
+  for (const unit of engine.units) {
+    if (!unit.alive && !(unit._deathUntil && engine.time < unit._deathUntil)) continue;
+    alive.push(unit);
     const layout = this.computeUnitLayout(engine, unit);
-    if (layout) layouts.set(unit, layout);
+    if (!layout) continue;
+    layouts.set(unit, layout);
+    if (isEffectivelyFlying(unit)) aerial.push(unit);
+    else if (isDeferredTopLayerUnit(unit)) foreground.push(unit);
+    else ground.push(unit);
   }
-
-  const ground = sortedUnits(alive.filter(
-    (unit) => !isEffectivelyFlying(unit) && !isDeferredTopLayerUnit(unit),
-  ));
-  const aerial = sortedUnits(alive.filter((unit) => isEffectivelyFlying(unit)));
-  const foreground = sortedUnits(alive.filter(
-    (unit) => !isEffectivelyFlying(unit) && isDeferredTopLayerUnit(unit),
-  ));
+  this._visibleUnitCount = alive.length;
+  ground.sort(compareUnitDepth);
+  aerial.sort(compareUnitDepth);
+  foreground.sort(compareUnitDepth);
 
   for (const unit of alive) {
     const layout = layouts.get(unit);
@@ -277,24 +284,10 @@ function updateProjectilesV3(dt) {
       && !projectile.pierce
       && !projectile.targetBase
     ) {
-      const direction = projectile.owner === 'player' ? 1 : -1;
-      const lowX = Math.min(previousX, projectile.x);
-      const highX = Math.max(previousX, projectile.x);
       const collisionLane = Number.isFinite(Number(projectile.hitLane))
         ? Number(projectile.hitLane)
         : Number(projectile.lane) || 0;
-      const collision = this.units
-        .filter((unit) => {
-          if (unit.team === projectile.owner || !unit.alive || unit.isLowTarget?.()) return false;
-          if (!this.isProjectileCollisionTarget(projectile, unit)) return false;
-          if (Math.abs(Number(unit.lane) - collisionLane) > 0.01) return false;
-          const front = direction > 0 ? unit.col - 0.5 : unit.col + 0.5;
-          return highX + 1e-6 >= front
-            && lowX - 1e-6 <= front
-            && (projectile.x - previousX) * direction >= 0;
-        })
-        .map((unit) => ({ unit, front: direction > 0 ? unit.col - 0.5 : unit.col + 0.5 }))
-        .sort((a, b) => direction > 0 ? a.front - b.front : b.front - a.front)[0];
+      const collision = this.firstProjectileContactInLane(projectile, previousX, collisionLane);
 
       if (collision) {
         projectile.x = collision.front;
@@ -488,6 +481,10 @@ export function installBattlefieldSceneV3Final() {
   globalThis[PATCH_FLAG] = true;
 
   BattleEngine.prototype.tryTripleAttack = tryTripleAttackV3;
+  BattleRenderer.prototype.unitVisualScale = function unitVisualScale(unit, layout) {
+    const scale = scaleForUnit(unit, layout);
+    return { x: scale * displayCompensation(this), y: scale };
+  };
   BattleEngine.prototype.updateProjectiles = updateProjectilesV3;
   BattleRenderer.prototype.drawUnitSprite = function drawUnitSpriteSceneV3(
     ctx,

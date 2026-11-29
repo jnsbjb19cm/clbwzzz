@@ -47,7 +47,7 @@ export function renderAdventureMap(view, root) {
   }).join('');
   // 噩梦模式：需通关全部「困难」关卡才解锁；目前模式本身尚未开放，点击只提示。
   const nightmareUnlocked = isNightmareUnlocked(clears(view));
-  // 2026-10-11 用户要求「噩梦模式还要提醒」：解锁后首次进地图给一次提示（按账号记，只提醒一次）
+  // 2026-10-11 要求「噩梦模式还要提醒」：解锁后首次进地图给一次提示（按账号记，只提醒一次）
   // 2026-10-11：全开期间不要再提示『已解锁』（改回受限模式时才提示一次）
   if (nightmareUnlocked && !NIGHTMARE_OPEN_FOR_ALL) {
     try {
@@ -124,10 +124,24 @@ const FOREST_PLACEMENT = {
   boss_dot: [78.2, 63.2, 16.4, '224/242'],
 };
 
+// 2026-11-16（用户要求）：野外冒险·海底神殿改用 resources/xinsucai 的场景图 + 5 张 BOSS 角色图，
+// 按参考图分布摆放（中央人鱼、左上鲨鱼、右上龟老师、左下龙虾、右下蓝贝贝）。此处只改冒险页，不改战斗内地图。
+const TEMPLE_PLACEMENT = {
+  // x/y are the bottom-center contact point on the 1672×941 background,
+  // not the image's top-left. Resizing a portrait must not move its footing.
+  boss_princess: [59, 49, 12, '577/1004'],
+  boss_shark: [22, 49, 13, '495/488'],
+  boss_turtle: [86, 27, 10, '402/502'],
+  boss_lobster: [30, 86, 14, '557/490'],
+  boss_bluebaby: [76, 86, 13, '424/377'],
+};
+
 // Locked presentation is separate from unlock policy; this release keeps both regions open.
-export function bossPortraitMarkup(boss, unlocked, forest = false) {
+export function bossPortraitMarkup(boss, unlocked, region = 'forest') {
+  const forest = region === 'forest' || region === true;
+  const temple = region === 'temple';
   const src = forest ? FOREST_ART[boss.id] : boss.referenceArt || `/sprites/cards/${boss.sprite}.png`;
-  const position = forest ? FOREST_PLACEMENT[boss.id] : null;
+  const position = forest ? FOREST_PLACEMENT[boss.id] : temple ? TEMPLE_PLACEMENT[boss.id] : null;
   const style = position ? `style="--boss-x:${position[0]}%;--boss-y:${position[1]}%;--boss-width:${position[2]}%;--boss-ratio:${position[3]}"` : '';
   return `<button class="reset-boss-choice ${unlocked?'':'reset-boss-locked'}" ${style} data-boss="${escape(boss.id)}" ${unlocked?'':'disabled'} aria-haspopup="menu" aria-label="${escape(boss.name)}${unlocked?' 选择难度':' 未解锁'}"><span class="reset-boss-portrait"><img src="${escape(src)}" alt="">${forest && boss.id==='boss_forest'?'<span class="reset-lolita-butterfly" aria-hidden="true"></span>':''}</span><span class="reset-boss-name">${escape(boss.name)}${isBossCleared(boss.id)?' ✓':''}</span>${unlocked?'':'<small>未解锁</small>'}</button>`;
 }
@@ -137,9 +151,14 @@ export function renderAdventureBosses(view, root, region) {
   const open = !BOSS_REGION_PREREQUISITES_ENABLED || (isForestUnlocked(clears(view)) && (region !== 'temple' || isBossCleared('boss_forest')));
   if (!open) return renderAdventureDestinations(view, root);
   const forest = region === 'forest';
-  const portraits = ids.map(id => getBossById(id)).filter(Boolean).map(b => bossPortraitMarkup(b, isBossUnlocked(b.id), forest)).join('');
-  const choices = forest ? `<div class="reset-forest-frame"><nav class="reset-forest-map" aria-label="悲伤密林 BOSS 地图">${portraits}</nav></div>` : `<nav class="reset-boss-choices" aria-label="选择挑战 BOSS">${portraits}</nav>`;
-  const content = setup(root, `<section class="reset-boss-list ${forest?'reset-forest':''}"><header><button data-back>← 目的地</button><h2>${forest?'悲伤密林':'海底神殿'}</h2><p>左键点击 BOSS 选择难度</p></header><div class="reset-boss-layout">${choices}</div>${difficultyMenuMarkup()}</section>`);
+  const temple = region === 'temple';
+  const portraits = ids.map(id => getBossById(id)).filter(Boolean).map(b => bossPortraitMarkup(b, isBossUnlocked(b.id), region)).join('');
+  const choices = forest
+    ? `<div class="reset-forest-frame"><nav class="reset-forest-map" aria-label="悲伤密林 BOSS 地图">${portraits}</nav></div>`
+    : temple
+      ? `<div class="reset-temple-frame"><nav class="reset-temple-map" aria-label="海底神殿 BOSS 地图">${portraits}</nav></div>`
+      : `<nav class="reset-boss-choices" aria-label="选择挑战 BOSS">${portraits}</nav>`;
+  const content = setup(root, `<section class="reset-boss-list ${forest?'reset-forest':''}${temple?' reset-temple':''}"><header><button data-back>← 目的地</button><h2>${forest?'悲伤密林':'海底神殿'}</h2><p>${forest ? '左键点击 BOSS 选择难度' : '左键点击 BOSS 选择难度 · 所有关卡成功抵御 13 波即可通关'}</p></header><div class="reset-boss-layout">${choices}</div>${difficultyMenuMarkup()}</section>`);
   content.querySelector('[data-back]').onclick = () => { view.selectedMap = null; renderAdventureDestinations(view, root); };
   const menu = content.querySelector('.reset-boss-difficulty');
   let selectedBoss = null;
@@ -155,7 +174,10 @@ export function renderAdventureBosses(view, root, region) {
     const showStory = () => {
       if (!button.isConnected || menu.matches(':popover-open')) return;
       const boss = getBossById(button.dataset.boss);
-      story.innerHTML = `<strong>${escape(boss.name)}</strong><p>${escape(boss.desc || '背景故事待补充。')}</p>${boss.desc ? '' : `<small>已知技能：${escape(boss.skills || '待补充')}</small>`}`;
+      const defenseLine = boss.region === 'temple' && boss.defenseWaves
+        ? `<small class="reset-boss-win-rule">通关条件：成功抵御 ${Number(boss.defenseWaves)} 波（BOSS 受神殿结界保护）</small>`
+        : '';
+      story.innerHTML = `<strong>${escape(boss.name)}</strong><p>${escape(boss.desc || '背景故事待补充。')}</p>${defenseLine}${boss.desc ? '' : `<small>已知技能：${escape(boss.skills || '待补充')}</small>`}`;
       if (!story.matches(':popover-open')) story.showPopover();
       const anchor = button.getBoundingClientRect();
       const left = anchor.right + 12 + story.offsetWidth <= innerWidth ? anchor.right + 12 : anchor.left - story.offsetWidth - 12;

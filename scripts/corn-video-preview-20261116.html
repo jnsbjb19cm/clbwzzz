@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>玉米炮手 · 原版 / 视频修复版</title>
+<style>body{margin:24px;background:#192022;color:#eee;font:16px system-ui}button,select{font:inherit;padding:7px;margin-right:8px}canvas{max-width:100%;background:#365839;border:1px solid #77847b}p{max-width:900px;line-height:1.6}</style>
+<h2>玉米炮手：原版与视频修复版</h2>
+<p>右侧保留视频真实动作，去掉品质星星和场地。修复为去噪、边缘清理与适度锐化，不是重新生成角色。正式素材包含透明背景。</p>
+<p><select id="state"><option value="default">待机（循环）</option><option value="attacking">完整攻击</option><option value="opening">种下首发（从抛射帧起）</option></select><button id="restart">重新播放</button><button id="background">切换底色</button></p>
+<canvas id="view" width="960" height="520"></canvas>
+<script>
+const data=/*ANIMATION_DATA*/null;
+const canvas=document.getElementById('view'),ctx=canvas.getContext('2d'),select=document.getElementById('state');
+const packs=[data.original,data.current],images=[];let start=performance.now(),bg=0;
+document.getElementById('restart').onclick=()=>start=performance.now();select.onchange=()=>start=performance.now();
+document.getElementById('background').onclick=()=>bg=(bg+1)%3;
+Promise.all(packs.map(async(m,i)=>{images[i]={};for(const [state,file] of Object.entries(m.stateSheets)){const im=new Image();im.src='../../assets/sprites/unit_anim/'+file+'?v=20261116-clean-v2';await im.decode();images[i][state]=im;}})).then(()=>requestAnimationFrame(draw));
+function draw(now){ctx.fillStyle=['#365839','#eee','#202020'][bg];ctx.fillRect(0,0,960,520);ctx.fillStyle=bg===1?'#111':'#fff';ctx.font='20px system-ui';ctx.fillText('原版',205,36);ctx.fillText('视频修复版（不含星星）',585,36);
+packs.forEach((m,i)=>{const state=select.value==='default'?'default':'attacking',a=m.animations[state];let t=(now-start)/1000;const offset=i===1&&select.value==='opening'?a.releaseFrame/a.frameRate:0;t+=offset;const frame=state==='default'?Math.floor(t*a.frameRate)%a.frames.length:Math.min(a.frames.length-1,Math.floor(t*a.frameRate));const f=a.frames[frame];const b=m.uniformBounds;const scale=330/(b.bottom-b.top+1);const foot=m.drawFootY[state]??m.drawFootY.default;const x=i*480+240-m.frameW*scale/2,y=450-foot*m.frameH*scale;ctx.drawImage(images[i][state],f.x,f.y,f.w,f.h,x,y,f.w*scale,f.h*scale);ctx.font='16px system-ui';ctx.fillText(`${frame+1} / ${a.frames.length} · ${a.frameRate.toFixed(1)} fps`,i*480+125,495);});requestAnimationFrame(draw);}
+</script></html>

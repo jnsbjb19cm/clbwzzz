@@ -18,6 +18,7 @@ export function unitFootUiGeometry(unit, cx, footY, circleSize) {
 }
 
 export function drawUnitFootStars(renderer, ctx, unit, cx, footY, circleSize) {
+  if (!(Number(unit.strengthLv ?? unit.star) >= 1)) return;
   const {stars} = unitFootUiGeometry(unit, cx, footY, circleSize);
   for (const row of stars) {
     let remaining = row.count, x = row.x;
@@ -30,12 +31,15 @@ export function drawUnitFootStars(renderer, ctx, unit, cx, footY, circleSize) {
 }
 
 export function drawUnitFootHp(ctx, unit, layout) {
-  const {bar} = unitFootUiGeometry(unit, layout.cx, layout.footY, layout.circleSize);
+  const disc = qualityPedestalGeometry(layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
+  const x = disc.cx - disc.rx * .54;
+  const y = disc.tangentY;
+  const width = disc.rx * 1.08;
   const ratio = Math.max(0, Math.min(1, (Number(unit.hp) || 0) / Math.max(1, Number(unit.maxHp) || 1)));
   ctx.save();
-  ctx.fillStyle = 'rgba(8,18,10,.8)';ctx.fillRect(bar.x - 1, bar.y, bar.width + 2, bar.height + 1);
-  ctx.fillStyle = '#ffffff';ctx.fillRect(bar.x, bar.y, bar.width, bar.height);
+  ctx.fillStyle = 'rgba(8,18,10,.8)';ctx.fillRect(x - 1, y, width + 2, 8);
+  ctx.fillStyle = '#ffffff';ctx.fillRect(x, y, width, 7);
   ctx.fillStyle = unit.team === 'player' ? '#73ff39' : unit.team === 'enemy' ? '#ff3838' : '#ffe04f';
-  ctx.fillRect(bar.x + 1, bar.y + 1, (bar.width - 2) * ratio, bar.height - 2);
+  ctx.fillRect(x + 1, y + 1, (width - 2) * ratio, 5);
   ctx.restore();
 }

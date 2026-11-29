@@ -6,7 +6,7 @@
  * 根因：RoomView 在构造函数里自己 new 了一个 SocketClient，邀请弹窗的监听
  * （RoomInviteRuntime20260906.js → RoomView.prototype.bindEvents 里的 room:invite 订阅）
  * 只挂在这条连接上；而玩家在主城时用的是 ClassicCityChrome 的 lobbySocket（另一条连接）。
- * 服务端 RoomInviteService20260906 是往"该用户的所有 socket"发 room:invite 的，
+ * 服务端 RoomInviteService20260906 是往"该的所有 socket"发 room:invite 的，
  * 所以事件确实到了客户端，但主城那条连接上没有任何监听 → 静默丢弃。
  *
  * 做法（不动服务端、不加新协议）：

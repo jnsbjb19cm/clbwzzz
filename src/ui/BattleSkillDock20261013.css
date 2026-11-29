@@ -32,3 +32,17 @@ body.battle-immersive #skill-panel .skill-dock-controls { margin-left: 3px; disp
 body.battle-immersive #skill-panel .skill-dock-controls button { padding: 0; width: 22px; height: 25px; border: 2px solid #bdc8ac; border-radius: 10px; color: #79c5ff; background: linear-gradient(#305487,#152338); text-shadow: 0 1px #000; cursor: pointer; font-size: 16px; }
 body.battle-immersive #skill-panel.dock-collapsed .skill-slots { display: none !important; }
 @media(max-width:900px) { body.battle-immersive .game-container #skill-panel.reference-skill-dock { transform:translateX(-50%) scale(.72) !important; max-width:none !important; transform-origin:center bottom; } }
+
+.skill-dock-bottle {display:inline-block;position:relative}
+.skill-dock-bottle img {width:100%;height:100%;object-fit:contain}
+.skill-dock-bottle i {position:absolute;left:22%;right:18%;top:44%;bottom:14%;border-radius:41% 49% 40% 42%;
+  clip-path:inset(var(--mana-empty,0%) 0 0);background:radial-gradient(ellipse at 32% 30%,#aaffff 0%,#4dd3ff 23%,#1463c0 72%,#123e89);mix-blend-mode:hard-light;opacity:.88;transition:clip-path .24s ease-out}
+
+/* Keep the cost visible in the battle route and embedded battle rooms. */
+.battle-page #skill-panel .skill-slot { position:relative; }
+.battle-page #skill-panel .skill-slot > small { position:absolute; z-index:6; pointer-events:none; }
+.battle-page #skill-panel .skill-mp-saved {
+  position:absolute; z-index:7; top:6px; right:1px; min-width:20px;
+  border-radius:7px; padding:1px 4px; background:#153e36; color:#aaffd7;
+  border:1px solid #88c7a8; font:700 12px/1.2 sans-serif; text-align:center; pointer-events:none;
+}

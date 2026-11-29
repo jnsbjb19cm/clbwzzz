@@ -156,6 +156,16 @@ function appendMessage(shell, state, channel, message) {
   }
 }
 
+export function appendBattleLootNotice(view, notice) {
+  const shell = view.__battleChatShell;
+  const state = view.__battleChatState;
+  if (!shell?.isConnected || !state) return false;
+  appendMessage(shell, state, 'current', {
+    id: notice.id, nickname: '[公告]', text: notice.text, system: true,
+  });
+  return true;
+}
+
 function appendSystemMessage(shell, state, text) {
   appendMessage(shell, state, state.active, {
     id: `local-system-${Date.now()}-${Math.random()}`,

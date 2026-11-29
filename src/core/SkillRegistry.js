@@ -14,7 +14,7 @@ export const DEFAULT_SKILL_LOADOUT = [503, 504, 505, null, null, null];
 
 /**
  * 不应出现在技能树/技能池中的内部或废弃技能。
- * 2026-09-12：按用户要求把 542/543/544/545/546/548/549/551/552/553/554/555/556
+ * 2026-09-12：按2/543/544/545/546/548/549/551/552/553/554/555/556
  * 一并禁用并隐藏（这些技能的效果声明也已从 SKILL_EFFECTS 移除，
  * 技能池按"有效果声明"过滤，所以它们不会再出现在战斗技能栏里）。
  */
@@ -28,7 +28,7 @@ export const SKILL_EFFECTS = {
   500: { kind: 'aoe_damage', radius: 1, damage: 25, needsTarget: true, label: '3×3范围25伤害' },
   501: { kind: 'enemy_hero_damage', damage: 60, label: '敌方基地60伤害' },
   502: { kind: 'heal_all_allies', amount: 30, label: '治疗己方全场' },
-  503: { kind: 'freeze_all_enemies', freezeSec: 5, slowSec: 5, label: '冻结全场敌人' },
+  503: { kind: 'freeze_all_enemies', freezeSec: 5, slowSec: 5, label: '瞬间冻结敌方全场5秒，随后减速5秒' },
   504: { kind: 'heal_hero', amount: 200, heroHpFloorSec: 8, heroHpFloor: 10, label: '圣光术：回200并8秒基地锁血至10' },
   505: { kind: 'buff_max_hp', amount: 10, duration: 15, healPct: 50, label: '生命结界：回50%生命并提升生命上限' },
   506: { kind: 'cell_damage', damage: 70, needsTarget: true, label: '单格雷击' },
@@ -38,9 +38,9 @@ export const SKILL_EFFECTS = {
   518: { kind: 'invuln_all_allies', duration: 10, debuffImmune: true, label: '圣盾术：10秒无敌并免疫负面效果' },
   522: { kind: 'buff_atk_allies', amount: 10, duration: 15, label: '全场攻击强化' },
   523: { kind: 'row_damage', damage: 50, needsTarget: true, label: '冰刺突袭' },
-  526: { kind: 'cell_damage', damage: 75, freezeSec: 1.5, bonusFrozenPct: 30, needsTarget: true, label: '灼熱之箭(75+冰冻1.5秒,冰冻目标+30%)' },
-  527: { kind: 'cell_damage', damage: 120, needsTarget: true, label: '雷鳴之箭' },
-  528: { kind: 'cell_damage', damage: 72, bonusBurningPct: 25, needsTarget: true, label: '冰霜之箭(72,灼烧目标+25%)' },
+  526: { kind: 'cell_damage', damage: 75, bonusFrozenPct: 30, needsTarget: true, label: '灼热之箭（75伤害，冰冻目标提高30%）' },
+  527: { kind: 'cell_damage', damage: 60, needsTarget: true, label: '雷鳴之箭' },
+  528: { kind: 'cell_damage', damage: 35, bonusBurningPct: 25, needsTarget: true, label: '冰霜之箭（35伤害，灼烧目标提高25%）' },
   529: { kind: 'aoe_damage', radius: 1, damage: 65, bonusSlowedPct: 25, needsTarget: true, label: '岩破术(65,减速目标+25%)' },
   530: { kind: 'aoe_rect', lanes: 4, cols: 5, laneOffset: 1, colOffset: 2, damage: 15, needsTarget: true, label: '4行5列范围15伤害' },
   531: { kind: 'aoe_damage', radius: 1, damage: 25, needsTarget: true, label: '3×3范围25伤害' },
@@ -59,7 +59,7 @@ export const SKILL_EFFECTS = {
   557: { kind: 'aoe_damage', radius: 1, damage: 60, needsTarget: true, label: '3×3范围60伤害' },
   558: { kind: 'thunderstorm', damage: 10, label: '雷霆风暴(全屏10伤+记录打最高)' },
   560: { kind: 'row_damage', damage: 100, needsTarget: true, label: '雷弹100' },
-  559: { kind: 'sacred_revival', amount: 30, hotAmount: 0, hotEvery: 2, duration: 0, label: '神圣复苏(回30)' },
+  559: { kind: 'sacred_revival', amount: 130, hotAmount: 0, hotEvery: 2, duration: 0, label: '神圣复苏：施法后为己方全场恢复130点生命' },
   ...RESET_SKILLS,
 };
 
@@ -73,10 +73,28 @@ export function getSkillEffect(cardId) {
   return SKILL_EFFECTS[Number(cardId)] ?? null;
 }
 
-export function getSkillMpCost(card) {
-  if (!card) return 99;
-  if (!card.cost) return 0;
-  return Math.max(5, Math.round(card.cost * 0.15));
+const MP_BY_OLD_COST = {5:15, 6:20, 7:35, 8:50, 9:55, 10:65};
+
+export function getSkillMpCost(card, discounts = {}) {
+  if (!card) return 100;
+  const id = Number(card.id ?? card.card_id);
+  const oldCost = Math.max(5, Math.round(Number(card.cost || 0) * .15));
+  const base = {500:50, 517:65, 518:35}[id] ?? (card.cost ? MP_BY_OLD_COST[oldCost] ?? 65 + 5 * (oldCost - 10) : 0);
+  return Math.max(0, base - (discounts?.[id] || 0));
+}
+
+// Called only after target, MP and cooldown checks succeed. State belongs to one caster.
+export function applyManaEconomy(state, talent, loadout, skillId, effect) {
+  if (!talent?.manaEconomy) return {effect, extraCooldown:0};
+  const discounts = state.mpDiscounts ??= {};
+  if (effect.kind === 'cell_damage') {
+    discounts[skillId] = Math.min(15, (discounts[skillId] || 0) + 5);
+  } else if (skillId === 558 && talent.knowsThunderstorm && loadout.includes(558) &&
+      Object.keys(discounts).some(id => Number(id) !== 558)) {
+    discounts[558] = 20;
+    return {effect:{...effect, bonusSecondTicks:2}, extraCooldown:30};
+  }
+  return {effect, extraCooldown:0};
 }
 
 export function getSkillCooldownSec(card) {

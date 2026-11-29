@@ -25,6 +25,7 @@ export function installPvpProjectileReleaseCalibrationFinal() {
     for (let index = before; index < pending.length; index += 1) {
       const action = pending[index];
       if (action?.sourceUid !== unit.uid || !action.ranged || action.trajectory !== 'parabola') continue;
+      if (action.openingShot) continue;
       action.at = releaseAt;
       action.releaseFrame = frame;
       action.releaseSource = PARABOLA_RELEASE_SOURCE;

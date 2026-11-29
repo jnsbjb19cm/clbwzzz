@@ -1,5 +1,6 @@
+import { mergeQuestState } from '../../src/data/QuestStateMerge.js';
 import { Router } from 'express';
-import { db, withTransaction } from '../database.js';
+import { db, withTransaction, databaseStatus } from '../database.js';
 import { requireAuth } from '../middleware/auth.js';
 import { migrateTalentState } from '../../src/core/TalentTreeMigration20261013.js';
 import { TALENT_TREE_REVISION } from '../../src/core/TalentRegistry.js';
@@ -85,6 +86,12 @@ playerStateDocumentRouter20260908.put('/state/:key', async (req, res) => {
     let json = normalizeState(req.body?.state);
     await ensureTable();
     await withTransaction(async (conn) => {
+      if (key === 'quest') {
+        // Lock an existing row even when this is the first quest document for this player.
+        if (databaseStatus().client === 'mysql') await conn.get('SELECT id FROM users WHERE id=? FOR UPDATE', [Number(req.user.id)]);
+        const old = await conn.get('SELECT state_json AS stateJson FROM player_state_documents WHERE user_id=? AND state_key=?', [Number(req.user.id), key]);
+        json = normalizeState(mergeQuestState(old ? JSON.parse(old.stateJson) : {}, req.body.state));
+      }
       if (key === 'hero_skills') {
         const previous = await conn.get('SELECT state_json AS stateJson FROM player_state_documents WHERE user_id=? AND state_key=?', [Number(req.user.id),key]);
         const stored = previous?.stateJson ? JSON.parse(previous.stateJson) : null;

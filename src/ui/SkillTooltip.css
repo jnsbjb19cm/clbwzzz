@@ -1,0 +1,21 @@
+/* Body/top-layer portal: independent of board zoom, skill opacity and clipped panels. */
+#readable-skill-tooltip {
+  position: fixed; inset: auto; z-index: 2147483647; margin: 0;
+  box-sizing: border-box; width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px); overflow: auto;
+  padding: 14px 16px; border: 1px solid #d4c391; border-radius: 5px;
+  background: #101a18; color: #fff9e8; box-shadow: 0 5px 20px #000a;
+  font-family: SimSun, '宋体', serif; font-size: 18px; font-weight: 400;
+  line-height: 1.6; text-align: left; white-space: normal; overflow-wrap: anywhere;
+  text-shadow: none; transform: none; opacity: 1; filter: none;
+  -webkit-text-stroke: 0; pointer-events: auto;
+}
+#readable-skill-tooltip[hidden] { display: none; }
+#readable-skill-tooltip header { color: #ffe28a; font: inherit; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid #53625b; }
+#readable-skill-tooltip .skill-tip-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; color: #e6e8e2; margin-top: 8px; font-size: 16px; }
+#readable-skill-tooltip .skill-tip-timing { color: #8fe6ee; font-size: 16px; }
+#readable-skill-tooltip p { margin: 10px 0; color: #fff9e8; font: inherit; }
+#readable-skill-tooltip footer { border-top: 1px solid #53625b; padding-top: 8px; color: #dddacb; font-size: 16px; }
+#readable-skill-tooltip footer.ready { color: #adf29d; }
+#readable-skill-tooltip footer.blocked { color: #ffb6a6; }
+html.readable-skill-tips .talent-hover-card { display: none !important; }

@@ -146,9 +146,9 @@ function drawSpecialLootIcon(ctx, drop, now, grid) {
   if (!art) return false;
 
   const age = now - Number(drop.createdAt || 0);
-  if (age < 0 || age > 3.2) return true;
+  if (age < 0 || age > 5) return true;
   const appear = Math.min(1, age / 0.18);
-  const fade = age > 2.55 ? Math.max(0, (3.2 - age) / 0.65) : 1;
+  const fade = 1;
   const alpha = appear * fade;
   if (alpha <= 0) return true;
 
@@ -189,6 +189,7 @@ export function installBattleLootMaterialIconFix20260908() {
   if (base?.__craftMaterialIcons20260908) return;
 
   function drawLootDropsWithCraftMaterialIcons20260908(ctx, engine) {
+    if (engine?.interactiveLoot) return;
     const drops = Array.isArray(engine?.lootDrops) ? engine.lootDrops : [];
     const specialDrops = drops.filter(isSpecialLootDrop);
     const ordinaryDrops = drops.filter((drop) => !isSpecialLootDrop(drop));

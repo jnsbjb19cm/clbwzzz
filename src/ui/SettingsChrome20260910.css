@@ -33,7 +33,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* 2026-09-10：原来这里叠了一层竖向木纹线（repeating-linear-gradient），用户反馈“竖条太瘆人”，
+  /* 2026-09-10：原来这里叠了一层竖向木纹线（repeating-linear-gradient），反馈“竖条太瘆人”，
      已删除；只保留一层柔和的暖光，背景干净一些。 */
   background: radial-gradient(circle at 50% 0%, rgba(255, 226, 150, .14), transparent 52%);
 }
@@ -267,7 +267,7 @@
   justify-content: flex-start !important;
 }
 
-/* 面板底部的短暂提示（原来的常驻说明块已按用户要求移除） */
+/* 面板底部的短暂提示（原来的常驻说明块已按要求移除） */
 .gset-toast {
   position: static !important;
   display: block !important;

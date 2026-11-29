@@ -1,3 +1,5 @@
+import { spriteStatusFilters } from '../battle/StatusSpriteFrameCache20261013.js';
+import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 // 2026-10-10：脚下阴影（drawUnitHalo 里要调，见 install 内注释）。
@@ -7,6 +9,7 @@ import { projectileVisualSize } from '../battle/ProjectileVisualSize.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
 import { installBattlefieldVisibleGridMapFinal } from './BattlefieldVisibleGridMapFinal.js';
 import { drawFrostImpact } from '../battle/FrostImpactVisual.js';
+import { drawWhiteSlash } from '../battle/WhiteSlashVisual.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldRuntimeStability20260810');
 const GRID_PATCH_FLAG = Symbol.for('clbwzzz.battlefieldVisibleGridMapFinal');
@@ -26,6 +29,7 @@ const PARABOLA_MUZZLES = new Map([
   [17, { x: 0.25, y: 0.20 }],
   [54, { x: 0.25, y: 0.20 }],
   [72, { x: 0.24, y: 0.21 }],
+  [70, { x: 0.02, y: 0.10 }],
 ]);
 
 const STRAIGHT_MUZZLES = new Map([
@@ -52,9 +56,13 @@ function activeDotKinds(unit, now) {
 function statusVisual(unit, engine) {
   const now = finite(engine?.time);
   if (unit?.frozenUntil && now < unit.frozenUntil) return 'frozen';
-  const dots = activeDotKinds(unit, now);
-  if (dots.some((kind) => POISON_DOT_KINDS.has(kind))) return 'poisoned';
-  if (dots.includes('burn')) return 'burning';
+  let burning = false;
+  for (const dot of unit.dots ?? []) {
+    if (!(dot.until > now)) continue;
+    if (POISON_DOT_KINDS.has(dot.kind)) return 'poisoned';
+    if (dot.kind === 'burn') burning = true;
+  }
+  if (burning) return 'burning';
   if (unit?.slowedUntil && now < unit.slowedUntil) return 'slowed';
   return null;
 }
@@ -187,16 +195,17 @@ function drawSmallSlowAccent(ctx, layout, now = 0) {
   return { centerX: cx, centerY: y, footY, color: STATUS_PALETTE.slowed.rim };
 }
 
-function projectileMuzzle(unit, layout, projectile) {
+function projectileMuzzle(renderer, unit, layout, projectile) {
   const direction = unit?.team === 'enemy' ? -1 : 1;
   const res = Number(unit?.res ?? projectile?.sourceRes);
   const parabola = projectile?.trajectory === 'parabola';
   const profile = parabola
     ? (PARABOLA_MUZZLES.get(res) ?? { x: 0.24, y: 0.23 })
     : (STRAIGHT_MUZZLES.get(res) ?? { x: 0.27, y: 0.47 });
+  const scale = renderer.unitVisualScale?.(unit, layout) ?? { x: 1, y: 1 };
   return {
-    x: layout.cx + direction * layout.portraitW * profile.x,
-    y: layout.portraitY + layout.portraitH * profile.y,
+    x: layout.cx + direction * layout.portraitW * profile.x * scale.x,
+    y: layout.footY + (layout.portraitY + layout.portraitH * profile.y - layout.footY) * scale.y,
   };
 }
 
@@ -299,7 +308,7 @@ function installFinalRenderer() {
   const originalSkillFx = BattleRenderer.prototype.drawSkillFx;
 
   //明确要求移除品质绿圈：不再绘制任何常驻品质光圈/qualityLightCircle。
-  // 2026-10-10（用户反馈「阴影没在品质图层上面」）：阴影**不能**在这里画 ——
+  // 2026-10-10（「阴影没在品质图层上面」）：阴影**不能**在这里画 ——
   // 品质底座/光圈是 BattleUnitHaloFinal 在 drawUnitHalo 阶段画的，比这里晚，
   // 所以画在这里会被品质图层压住。改到 drawUnitSprite 的开头（下面），
   // 顺序就变成：品质图层 → 阴影 → 立绘 = 阴影在品质图层上面。
@@ -309,7 +318,7 @@ function installFinalRenderer() {
 
   // 状态着色只经过一次单位 sprite draw，不再二次重画动画到 offscreen canvas。
   BattleRenderer.prototype.drawUnitSprite = function drawUnitSpriteWithStatusTint(ctx, engine, unit, layout, options) {
-    // 2026-10-10（用户反馈「阴影没在品质图层上面」）：
+    // 2026-10-10（「阴影没在品质图层上面」）：
     // 阴影在这里画 = 品质底座/光圈（drawUnitHalo 阶段）之后、立绘之前，
     // 所以它一定压在品质图层上面，同时still在角色脚底（不被立绘盖住脚）。
     try {
@@ -318,6 +327,14 @@ function installFinalRenderer() {
     const kind = statusVisual(unit, engine);
     if (!kind || !('filter' in ctx)) {
       return originalUnitSprite.call(this, ctx, engine, unit, layout, options);
+    }
+    if (!unit.isBoss && !unit.pvpBoss && ctx.filter === 'none' && unitAnimPlayer.ready.has(String(unit.res))) {
+      spriteStatusFilters.set(ctx, statusFilter(kind));
+      try {
+        return originalUnitSprite.call(this, ctx, engine, unit, layout, options);
+      } finally {
+        spriteStatusFilters.delete(ctx);
+      }
     }
     ctx.save();
     try {
@@ -359,7 +376,7 @@ function installFinalRenderer() {
     };
   };
 
-  // 召唤瞬间的透明法阵细线已按用户要求移除，保留品质底座/闪光特效。
+  // 召唤瞬间的透明法阵细线已按移除，保留品质底座/闪光特效。
   BattleRenderer.prototype.drawDeployEffects = function drawNoTransparentDeployLine() {
     // no-op：不再合成透明部署椭圆线。
   };
@@ -372,7 +389,7 @@ function installFinalRenderer() {
       const sourceUnit = engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
       const sourceLayout = sourceUnit ? this.computeUnitLayout(engine, sourceUnit) : null;
       const source = sourceLayout
-        ? projectileMuzzle(sourceUnit, sourceLayout, projectile)
+        ? projectileMuzzle(this, sourceUnit, sourceLayout, projectile)
         : {
             x: this.battleGridX?.(projectile.startCol),
             y: this.battleGridY?.(projectile.lane),
@@ -429,10 +446,12 @@ function installFinalRenderer() {
     const cellW = this.battleGridCellWidth?.() ?? 78;
     for (const fx of engine?.impactFx ?? []) {
       const x = this.battleGridX?.(fx.col);
-      const y = this.battleGridY?.(clamp(Math.round(finite(fx.lane)), 0, 4));
+      const y = this.battleGridY?.(clamp(finite(fx.lane), 0, 4));
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       let drawn = false;
-      if (Number(fx.res) === 77) {
+      if (fx.kind === 'white_slash') {
+        drawn = drawWhiteSlash(this, ctx, fx, x, y, cellW);
+      } else if (Number(fx.res) === 77) {
         drawn = drawFrostImpact(this, ctx, fx, x, y, cellW);
       } else if (fx.res != null) {
         const pack = this.bulletAnims.get(String(fx.res));

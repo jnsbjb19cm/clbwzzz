@@ -224,7 +224,7 @@ export function installRoomInviteRuntime20260906() {
     return previousEnterBattle.apply(this, args);
   };
 
-  // 观战中的用户并不属于“大厅可邀请玩家”。等待房间的只读观察仍可视为在大厅，
+  // 观战中的并不属于“大厅可邀请玩家”。等待房间的只读观察仍可视为在大厅，
   // 但真正进入观战战场后必须切成 battle，退出观战后再恢复 lobby。
   const previousEnterSpectatorBattle = RoomView.prototype.enterSpectatorBattle;
   RoomView.prototype.enterSpectatorBattle = function enterSpectatorInvitePresence20260906(...args) {

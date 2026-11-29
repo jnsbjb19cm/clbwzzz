@@ -23,7 +23,8 @@ function queueAttackRelease(engine, action) {
 }
 
 function resolveAttackReleaseDelay(unit) {
-  if (!unitAnimPlayer.hasAnim(unit?.res)) return UNLOADED_ATTACK_RELEASE_FALLBACK;
+  if (unit?._cornOpeningShotPending === true) return 0;
+  if (!unitAnimPlayer.hasAnim(unit?.res) && Number(unit?.res) !== 70) return UNLOADED_ATTACK_RELEASE_FALLBACK;
   return Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
 }
 
@@ -334,7 +335,9 @@ export function installBattleAttackTimingFix() {
     unitAnimPlayer.triggerAttack(unit, this);
     const releaseDelay = resolveAttackReleaseDelay(unit);
 
+    const openingShot = unit._cornOpeningShotPending === true;
     const action = {
+      openingShot,
       at: this.time + releaseDelay,
       sourceUid: unit.uid,
       lane: unit.lane,
@@ -352,6 +355,7 @@ export function installBattleAttackTimingFix() {
         : (unit.team === 'player' ? target.col - 0.42 : target.col + 0.42),
     };
     queueAttackRelease(this, action);
+    if (openingShot) unit._cornOpeningShotPending = false;
     return true;
   };
 

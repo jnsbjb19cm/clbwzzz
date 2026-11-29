@@ -1,0 +1,20 @@
+.field-loot-layer { position:absolute; inset:0; z-index:1100; pointer-events:none; overflow:visible; }
+button.field-loot-token {
+  pointer-events:auto; position:absolute; display:grid; place-items:center; width:50px; height:50px;
+  border:0; padding:0; background:none; box-shadow:none; cursor:pointer; touch-action:manipulation;
+  filter:drop-shadow(0 2px 2px #382414) drop-shadow(0 0 4px #ffdd70);
+  transform:translate(calc(-50% + var(--scatter-x)), -50%);
+  animation:field-loot-burst .58s linear var(--loot-age,0s) both;
+}
+@keyframes field-loot-burst {
+  0% {opacity:.3;transform:translate(-50%,calc(-50% + 13px)) rotate(var(--drop-tilt)) scale(.35)}
+  26% {opacity:1;transform:translate(calc(-50% + var(--scatter-x)*.42),calc(-50% - 60px)) rotate(var(--drop-tilt)) scale(1.13)}
+  45% {transform:translate(calc(-50% + var(--scatter-x)*.70),calc(-50% - 66px)) scale(1.02)}
+  78% {transform:translate(calc(-50% + var(--scatter-x)), -50%) scale(1.06,.90)}
+  91% {transform:translate(calc(-50% + var(--scatter-x)),calc(-50% - 6px)) scale(.98,1.03)}
+  100% {transform:translate(calc(-50% + var(--scatter-x)), -50%)}
+}
+.field-loot-token > span {pointer-events:none;animation:loot-bob 1.45s ease-in-out .58s infinite alternate}
+.field-loot-token.is-collected {pointer-events:none;animation:none;transform:translate(-50%,-50%)}
+@keyframes loot-bob {from{transform:translateY(1px) rotate(-3deg)}to{transform:translateY(-4px) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){button.field-loot-token,.field-loot-token > span{animation:none}}

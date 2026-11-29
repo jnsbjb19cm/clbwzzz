@@ -139,7 +139,7 @@ playerRouter.put('/decks/:deckNo', async (req, res) => {
   // 0=默认组，1~3=战团1~3
   const deckNo = clampInt(req.params.deckNo, 0, 3);
   const rawCards = Array.isArray(req.body.cards) ? req.body.cards : [];
-  // 2026-10-11（用户：「是不是入数据库有问题？」）：以前只存 card_id，品质/星级全丢，
+  // 2026-10-11（：「是不是入数据库有问题？」）：以前只存 card_id，品质/星级全丢，
   // 于是任何一次从库里回读都会把玩家选的实例换成"第一张同 id"（反复出现的「选 a 进 b」）。
   // 现在接受 {cardId, craftQuality, strengthLv}（也兼容纯 id），把实例一起入库。
   const entries = rawCards.map((raw) => ({
@@ -284,7 +284,7 @@ playerRouter.post('/migration/local-snapshot', async (req, res) => {
       for (let index = 0; index < Math.min(cards.length, 500); index += 1) {
         const card = cards[index];
         const cardId = Number(card?.cardId);
-        // 2026-10-11（用户：「被动技能不要计入卡牌好吗？补卡的时候也不补这些技能」）：
+        // 2026-10-11（：「被动技能不要计入卡牌好吗？补卡的时候也不补这些技能」）：
         // 技能卡（id >= 500，含被动技能）不是"卡牌"——客户端 isCollectible() 也要求 id < 500。
         // 老本地存档里混进来的技能卡，导入时直接丢掉，不再进 player_cards。
         if (!Number.isInteger(cardId) || cardId <= 0 || cardId >= 500) continue;

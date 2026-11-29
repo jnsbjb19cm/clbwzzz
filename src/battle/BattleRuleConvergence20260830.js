@@ -63,7 +63,7 @@ export function installAlienSentinelGroundRule20260830() {
         this.pushLog?.(`[${unit.name}]吸走失败：${victim.name} 免疫负面效果`);
         continue;
       }
-      // 2026-09-12（用户要求）：外星哨兵**没有冰冻** —— 吸走期间目标照常行动，
+      // 2026-09-12（要求）：外星哨兵**没有冰冻** —— 吸走期间目标照常行动，
       // 吸收满 5 秒后一起结算。原来这里给目标挂了 5 秒 frozenUntil。
       this.pushLog?.(`[${unit.name}]吸走 ${victim.name}，吸收中…`);
     }
@@ -101,6 +101,7 @@ function phaseOutEnemies(skillSystem, effect) {
   const candidates = (engine.units ?? []).filter((unit) =>
     unit?.alive
       && unit.team === 'enemy'
+      && !engine.isDebuffImmune(unit)
       && unit.pvpNeutral !== true
       && unit.bossCommanderOnly !== true
       && unit.isBoss !== true

@@ -194,7 +194,7 @@ body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-b
 }
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand .deck-slot.state-cooling .slot-state-badge,
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand .deck-slot.state-cooling .slot-cd { display: none !important; }
-/* 2026-10-13 用户：冷却中的卡牌**不应变灰，只应压暗**。
+/* 2026-10-13 却中的卡牌**不应变灰，只应压暗**。
    原来这里是 grayscale(1)（完全去色），而且本文件是最后一个加载的 CSS(#55)，
    它的 !important 覆盖了其它文件里所有同类规则 —— 这就是"改了没生效"的原因。 */
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand .deck-slot.state-cooling:not(.locked) {
@@ -279,7 +279,7 @@ body .battle-hand-tooltip .hand-tip-status.blocked { color: #f03b24; }
 body .battle-hand-tooltip .classic-tip-bitmap { display: inline-block; vertical-align: top; max-width: 100%; image-rendering: pixelated; }
 
 /* ==========================================================================
-   2026-10-11 用户：战斗准备房间卡槽的「数字」要小一点、并且居中。
+   2026-10-11 斗准备房间卡槽的「数字」要小一点、并且居中。
    卡片底部结构： <span class="v3-card-footer">
                     <span class="v3-card-resource"><img/></span><b class="v3-card-cost">4</b>
                   </span>

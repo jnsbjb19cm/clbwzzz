@@ -153,16 +153,16 @@ export const shouldShowDamageNumbers = () => gameSettings.get('showDamageNumbers
 export const perfPanelEnabled = () => gameSettings.get('showPerfPanel') === true;
 
 /**
- * 2026-10-09（用户要求）：大厅（主城）音乐二选一。
+ * 2026-10-09（）：大厅（主城）音乐二选一。
  *   A = 新大厅曲 resources/newsound/homehall.wav（**默认**）
  *   B = 原来的主城音乐 /assets/sound/music/scene.mp3
  * 仍然用 'city' 这个 BGM 键播放，所以「主城 BGM」开关、静音、音量那一套逻辑都不用改，
  * 只是换掉实际播放的音频地址。
  */
 export const LOBBY_MUSIC_SRC = Object.freeze({
-  // TODO(2026-10-10，用户自己转码)：等 homehall.mp3 放进 resources/newsound/ 之后，
+  // TODO(2026-10-10，转码)：等 homehall.mp3 放进 resources/newsound/ 之后，
   // 把下一行改成 '/resources/newsound/homehall.mp3'（17.7MB wav → 约 1~2MB mp3）。
-  // wav 按用户要求保留当母带，不要删。
+  // wav 按要求保留当母带，不要删。
   A: '/resources/newsound/homehall.wav',
   B: '/assets/sound/music/scene.mp3',
 });

@@ -1,3 +1,4 @@
+import { installBattleLootPickup } from './ui/PvpDropNotice20260905.js';
 import { installAuthorityBattleResultView } from './ui/AuthorityBattleResultView.js';
 import { installLuckyWheel20261006 } from './ui/LuckyWheel20261006.js';
 import { installUpdateLogPanel20261006 } from './ui/UpdateLogPanel20261006.js';
@@ -165,7 +166,6 @@ installBattleRoomToolCompact();
 installBattleRoomEnemyGeometryFix();
 installBattlefieldGridRebuild();
 installBattlePvpBarrierSystem();
-installReferenceSkillDock();
 installBattlefieldRuntimeAuditFix();
 installBattleAttackTimingFix();
 installBattleMeleeContactFinal();
@@ -197,6 +197,7 @@ installPvpWildernessRoomFinal();
 installPvpBattleBridgeFinal();
 installPvpAuthoritySyncFinal();
 installAuthorityBattleResultView();
+installBattleLootPickup();
 installPvpProjectileSpawnEvent20260819();
 installPvpAuthorityResourceFinal();
 installPvpCombatPolishFinal();
@@ -214,6 +215,7 @@ installBattlePointerRound3Compat();
 installBattleCardFeedbackFinal();
 installBattleCardTraitFxFinal();
 installBattleSkillInteractionFinal();
+installReferenceSkillDock();
 installBattleStatusFxPerformanceFinal();
 installBattleHealingFeedbackFinal();
 installBattleSkillVisualLifetimeFinal();
@@ -241,7 +243,7 @@ installSystemAnnouncementClient();
 installCardLoreDetailPatch();
 // 最终性能收口必须在全部战斗表现补丁之后：只限制纯视觉队列，不改变伤害/目标/技能语义。
 installBattleRuntimePerformance20260905();
-// 2026-10-21 用户：「只有可移动卡牌本体和子弹的帧率异常」——
+// 2026-10-21 ：「只有可移动卡牌本体和子弹的帧率异常」——
 // 固定步长引擎的位置更新只有 6.45 次/秒，这里在渲染层做插值（不改战斗判定），
 // 让移动单位/子弹按屏幕帧率平滑运动。必须在全部渲染补丁之后安装。
 installBattlePresentationInterpolation20261021();
@@ -251,7 +253,11 @@ import './ui/UnifiedChat20261003.css';
 import './ui/BattleHandReference20261005.css';
 import './ui/ClassicReferenceScreens20261005.css';
 import './ui/GlassBattleCards20261010.css';
-// 2026-10-11 用户：战斗内手牌卡槽要竖长方形（宽窄、高长）—— 见该模块头注释（为什么只能用内联样式）
+import './ui/BattleRoomDetails20261029.css';
+import './ui/QuestReferenceDetails20261030.css';
+import './ui/CityReferenceDetails20261030.css';
+import './ui/TownUtilityPanels.css';
+// 2026-10-11 ：战斗内手牌卡槽要竖长方形（宽窄、高长）—— 见该模块头注释（为什么只能用内联样式）
 import { installBattleHandSlotShape20261011 } from './ui/BattleHandSlotShape20261011.js';
 // 2026-10-12：（临时）BOSS 战卡顿排查探针 —— 定位完成后删掉这一行与对应文件即可
 import { installBattlePerfProbe20261012 } from './ui/BattlePerfProbe20261012.js';
@@ -259,7 +265,7 @@ import { installBattlePerfProbe20261012 } from './ui/BattlePerfProbe20261012.js'
 globalThis.__clbwzAppInstance = app;
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
 roomUtilityOverlay.install();
-// 2026-10-11 用户：「算了现改为回去」→ 手牌卡槽恢复原始布局（模块保留但不再安装）
+// 2026-10-11 ：「算了现改为回去」→ 手牌卡槽恢复原始布局（模块保留但不再安装）
 // installBattleHandSlotShape20261011();
 installBattlePerfProbe20261012();
 app.mount();

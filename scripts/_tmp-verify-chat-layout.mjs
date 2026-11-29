@@ -14,7 +14,7 @@ const out = await p.evaluate(async () => {
   const url = (re, fb) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => re.test(n)).sort((a, c) => c.length - a.length)[0] ?? fb;
   await import(url(/\/src\/ui\/RoomChatMerge20260910\.js(\?|$)/, '/src/ui/RoomChatMerge20260910.js'));
 
-  // 与用户房间一致：6 个频道 + 参考层给的 526.7x221.7 尺寸
+  // 与房间一致：6 个频道 + 参考层给的 526.7x221.7 尺寸
   document.body.innerHTML = `
     <div class="game-room room-exact" data-mode="pve" style="position:relative;width:900px;height:600px;background:#112233;">
       <section class="exact-room-chat" aria-label="房间聊天" style="position:absolute;left:40px;top:40px;width:526.688px;height:221.687px;">

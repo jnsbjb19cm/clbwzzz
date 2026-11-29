@@ -10,7 +10,7 @@ import { getAttackPattern } from '../core/CardTraitRegistry.js';
  *
  * 注意：这条规则必须被**所有**重写 `getEnemiesInLane` 的地方复用 ——
  * 之前 `BattleQueryPerformance20260905` 的性能版把它整个丢掉了，
- * 于是喷喷怪又变回"只打本行"（用户报告的 bug）。
+ * 于是喷喷怪又变回"只打本行"（报告的 bug）。
  */
 export function collectSelfCenteredTargets(engine, unit, lane) {
   if (!unit?.isSelfCenteredMelee?.()) return null;

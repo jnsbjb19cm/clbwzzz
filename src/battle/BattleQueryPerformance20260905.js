@@ -23,7 +23,7 @@ function finite(value, fallback = 0) {
  */
 export function collectEnemiesInLaneSinglePass20260905(engine, unit, lane) {
   // 自中心 3×3 单位（喷喷怪62/超级喷喷怪101/土岩兽116）不适用"只看本行"的单遍逻辑，
-  // 否则会把它们的索敌退回本行（用户报告的 bug）。
+  // 否则会把它们的索敌退回本行（报告的 bug）。
   const selfCentered = collectSelfCenteredTargets(engine, unit, lane);
   if (selfCentered) return selfCentered;
 

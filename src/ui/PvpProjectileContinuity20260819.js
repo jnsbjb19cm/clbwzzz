@@ -52,7 +52,7 @@ export function predictProjectile(projectile, now) {
 
   // 旧协议/稀疏 snapshot 兼容路径：只能预测“视觉位置”，不能预测伤害结果。
   // 旧实现把 age 截断到 120ms，网络/CI 一旦两个绘制帧跨过这个窗口，子弹就停住等下一快照，
-  // 形成用户看到的逐段跳动。现在沿服务器已给出的 launch velocity 持续前进，并在 hit endpoint 截止。
+  // 形成看到的逐段跳动。现在沿服务器已给出的 launch velocity 持续前进，并在 hit endpoint 截止。
   if (!isLaunchOwnedProjectile(projectile)) return;
 
   const { vx, vy } = seedAuthorityVelocity(projectile);

@@ -3,7 +3,7 @@ import items from '../data/item.json' with { type: 'json' };
 import { resetDnaId } from '../data/ResetEconomy.js';
 
 /**
- * 2026-10-10（用户反馈）：「明明数据库里面有专属DNA，为什么还要再格外添加一个卡牌专属的DNA？」
+ * 2026-10-10（反馈）：「明明数据库里面有专属DNA，为什么还要再格外添加一个卡牌专属的DNA？」
  *
  * 确实重复了：item.json 里本来就有 49 条 `XXDNA`（id 30001~30058，玩家真正持有的就是这些），
  * 而这里又按 71000+卡id 生成了一整套（78 条）—— 于是背包里出现两种同名的「XX DNA」，
@@ -11,7 +11,7 @@ import { resetDnaId } from '../data/ResetEconomy.js';
  *
  * 现在改成：优先复用数据库里的 DNA 道具；数据库里没有对应条目时才回退到生成 id。
  */
-// 2026-10-10（用户补充）：「卡牌DNA人家都有对应的图片，你现在用了个通用图片可不行，
+// 2026-10-10（补充）：「卡牌DNA人家都有对应的图片，你现在用了个通用图片可不行，
 // 图片索引都要正确的引用」—— 所以这里存的不是 id，而是**整条数据库定义**，
 // 复用时要连 item_img（每张 DNA 自己的图，如 30057）和 item_name 一起拿来。
 const DB_DNA_BY_CARD_NAME = new Map();
@@ -32,7 +32,7 @@ export const DNA_DROP_CHANCE = 0.02;
 const eligible = cards.filter(c => Number(c.show_card) === 1 && Number(c.card_id) < 500
   && ![122, 123, 124].includes(Number(c.card_id)) && c.card_quality >= 1 && c.card_quality <= 4);
 /**
- * 2026-10-10（用户：「数据库里确实没有 DNA 条目的卡…你看带刀侍卫DNA，我要的是那个的」）：
+ * 2026-10-10（：「数据库里确实没有 DNA 条目的卡…你看带刀侍卫DNA，我要的是那个的」）：
  * 查证结果 —— 图集 src/data/atlas/preload_items.json 里 30001~30058 就是**每张卡自己的 DNA 图标**，
  * 数据库 item.json 也正好为其中 49 张卡定义了 DNA（另 9 条是碎片）。
  * 而 50030+品质 这种"通用 DNA 图"在图集里**根本不存在** → 画出来必然是空白。
@@ -51,7 +51,7 @@ export const CARD_DNA_ITEMS = eligible
       item_img: Number(dbRow.item_img),   // 每张卡自己的图标（如 带刀侍卫DNA = 30015）
       sell_price: 0,
       fromDatabase: true,
-      // 2026-10-10（用户给的原文案）：专属 DNA 描述结尾是卡名、**不带**句号。
+      // 2026-10-10（给的原文案）：专属 DNA 描述结尾是卡名、**不带**句号。
       desc: `合成卡牌时使用，在合成添加后如果合成成功必定为${c.card_name}`,
     };
   })
@@ -88,7 +88,7 @@ export function appendDnaDeathDrop(engine, unit) {
 }
 
 /**
- * 2026-10-10（用户给的原文案）：通用（X 级）DNA 的描述是
+ * 2026-10-10（给的原文案）：通用（X 级）DNA 的描述是
  * 「合成卡牌时使用，在合成添加后如果合成成功必定为选择的卡牌。」（句尾有句号）。
  * 由 ItemDatabase 合并进道具表时使用；专属 DNA 用另一句（见 CARD_DNA_ITEMS）。
  */

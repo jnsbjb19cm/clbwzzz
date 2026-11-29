@@ -1,0 +1,56 @@
+/* Keep the existing forest scene and every building hotspot in place.
+ * Preserve original label typography; only restyle the chat surface.
+ */
+.classic-city-screen .classic-city-vignette {background:linear-gradient(180deg,#00180d22,transparent 18% 75%,#00180d33);}
+.classic-city-screen .classic-system-broadcast {
+  background:linear-gradient(#173f24ee,#10351adb);border-color:#a2b64a77;
+}
+.classic-city-screen .classic-chat:not(.is-minimized) {
+  background:linear-gradient(#0c281c40,#071b12a6) !important;
+  border:1px solid #a2b76e99 !important;border-radius:3px !important;
+  box-shadow:inset 0 1px #d3e89633 !important;
+}
+.classic-city-screen .classic-chat {
+  --chat-current:#f5f5ed;
+  --chat-world:#ffe45c;
+  --chat-guild:#7fee91;
+  --chat-private:#d7a0ff;
+  --chat-system:#ffbe73;
+}
+.classic-city-screen .classic-chat .classic-chat-log p {color:var(--chat-current) !important;text-shadow:1px 1px 1px #092215 !important;}
+.classic-city-screen .classic-chat .classic-chat-log .is-system {color:var(--chat-system) !important;}
+.classic-city-screen .classic-chat .classic-chat-log .is-guild {color:var(--chat-guild) !important;}
+.classic-city-screen .classic-chat .classic-chat-log .is-world {color:var(--chat-world) !important;}
+.classic-city-screen .classic-chat .classic-chat-log .is-private {color:var(--chat-private) !important;}
+.classic-city-screen .classic-chat .classic-chat-compose {
+  background:linear-gradient(#9aaf62,#667e36) !important;border-color:#c8db92 !important;
+}
+.classic-city-screen .classic-chat .classic-chat-compose input {
+  background:#0c180c !important;color:#f5f5dc !important;border-color:#d0dfa0 !important;border-radius:2px !important;
+}
+.classic-city-screen .classic-chat .classic-chat-compose input::placeholder {color:#bdcba2 !important;}
+.classic-city-screen .classic-chat :is(.classic-chat-channel-menu button,.classic-chat-send,.classic-chat-minimize) {
+  background:linear-gradient(#96b05a,#4f6d29) !important;border-color:#b4c580 !important;
+  color:#eff8c3 !important;box-shadow:inset 0 1px #e6efb477 !important;
+}
+.classic-city-screen .classic-chat .classic-chat-channel-menu button.active {background:#35581e !important;}
+/* Tabs, composer and incoming messages share one channel palette. */
+.classic-city-screen .classic-chat [data-classic-chat-channel='current'],
+.classic-city-screen .classic-chat .classic-chat-compose input[data-channel='current'] {--channel-ink:var(--chat-current);}
+.classic-city-screen .classic-chat [data-classic-chat-channel='world'],
+.classic-city-screen .classic-chat .classic-chat-compose input[data-channel='world'] {--channel-ink:var(--chat-world);}
+.classic-city-screen .classic-chat [data-classic-chat-channel='guild'],
+.classic-city-screen .classic-chat .classic-chat-compose input[data-channel='guild'] {--channel-ink:var(--chat-guild);}
+.classic-city-screen .classic-chat [data-classic-chat-channel='private'],
+.classic-city-screen .classic-chat .classic-chat-compose input[data-channel='private'] {--channel-ink:var(--chat-private);}
+.classic-city-screen .classic-chat .classic-chat-channel-menu [data-classic-chat-channel],
+.classic-city-screen .classic-chat .classic-chat-compose input[data-channel] {color:var(--channel-ink,var(--chat-current)) !important;}
+.classic-city-screen .classic-recharge-btn {
+  border:2px solid #a45b26;border-radius:13px;
+  background:linear-gradient(#ffe3a0,#efaa5b 36%,#e67c3c 70%,#db6930);
+  box-shadow:inset 0 0 0 2px #fff0bf,0 2px 3px #18300ecc;
+}
+@media(prefers-reduced-motion:reduce) {
+  .classic-city-screen .city-shiny-layer {animation:none;}
+  .classic-city-screen .city-btn {transition:none;}
+}

@@ -1,0 +1,147 @@
+/* Recreate rwbj's surfaces with components, not the reference bitmap.
+ * All seven current categories, reward controls and real icon atlas crops remain.
+ */
+body .quest-page-formal .quest-window {
+  border: 2px solid #668c22 !important;
+  border-radius: 7px !important;
+  background: radial-gradient(ellipse at 45% 45%, #b0ca56, transparent 70%), linear-gradient(110deg,#8ca72e,#7c9d26) !important;
+  box-shadow: inset 0 0 0 1px #d6e78e, 0 5px 24px #15220680 !important;
+}
+body .quest-page-formal .quest-window-title {
+  background: linear-gradient(#c9efa1, #8fb63d 55%, #74952b) !important;
+  border-bottom: 2px solid #59741a !important;
+  box-shadow: inset 0 1px #eaffca, 0 3px 5px #36560955;
+}
+body .quest-page-formal .quest-window-title h1 {
+  font-size: 36px !important;
+  letter-spacing: .35em;
+  padding-left: .35em;
+  color: #ffe931 !important;
+  -webkit-text-stroke: 2px #3c530a;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 1px #2e410b !important;
+}
+body .quest-page-formal .reference-quest-close {
+  top: 4px; right: 4px; width: 46px; height: 46px;
+  border: 2px solid #ac3d18; border-radius: 8px;
+  background: linear-gradient(#ffad87,#ee4c29 50%,#c63616);
+  box-shadow: inset 0 0 0 2px #ffce97, 0 1px 3px #5a3915;
+  font: 900 44px/40px Arial,sans-serif !important;
+  color: #fff028; -webkit-text-stroke: 1px #664112; paint-order: stroke fill;
+}
+body .quest-page-formal .quest-workspace {
+  grid-template-columns: 78px minmax(220px,38%) minmax(0,1fr) !important;
+  padding: 10px 12px 12px 4px !important; gap: 9px !important;
+}
+body .quest-page-formal .quest-category-rail {gap:4px; padding:2px !important;}
+body .quest-page-formal .quest-category-btn {
+  flex: 0 0 44px; min-height: 44px; padding: 4px;
+  border: 1px solid transparent; border-radius: 4px;
+  color: #dcec9e; background: transparent;
+  text-shadow: 1px 1px 1px #405c10;
+}
+body .quest-page-formal .quest-category-btn strong {
+  display:inline-block; writing-mode: horizontal-tb; font-size: 13px; letter-spacing: 0; line-height: 1.3; white-space:nowrap;
+}
+body .quest-page-formal .quest-category-btn:is([data-category='main'],[data-category='side'],[data-category='daily']) {
+  flex: 1 0 112px;
+}
+body .quest-page-formal .quest-category-btn:is([data-category='main'],[data-category='side'],[data-category='daily']) strong {
+  writing-mode: vertical-rl; font-size: clamp(20px,2vw,28px); letter-spacing: 3px;
+}
+body .quest-page-formal .quest-category-btn.active {
+  color: #f1ffbe; border-color: #d5e991;
+  background: linear-gradient(100deg,#a5cd59,#cee88f 65%,#b8dc70);
+  box-shadow: inset 0 0 0 1px #82aa40;
+  text-shadow: 1px 1px 0 #526d23, -1px -1px 0 #526d23;
+}
+body .quest-page-formal .quest-list-panel {
+  padding: 8px; border: 3px solid #6d9028; border-radius: 4px;
+  background: linear-gradient(100deg,#d2dc91,#e0e7a9 65%,#cbd784);
+  box-shadow: inset 0 0 0 2px #9fb859, 0 0 0 1px #bed773;
+}
+body .quest-page-formal .quest-list-panel-head {border-bottom:1px solid #a9ba67; padding:0 6px 5px;}
+body .quest-page-formal .quest-list-panel-head h2 {color:#4c661c;}
+body .quest-page-formal .quest-list-panel-head span {color:#546c2b !important;}
+body .quest-page-formal .quest-list {
+  gap: 16px; padding: 14px 18px; scrollbar-width: thin;
+  scrollbar-color: #83a439 #d2dc91;
+}
+body .quest-page-formal .quest-list-item {
+  box-sizing: border-box; min-height: 98px; padding: 12px 10px; gap: 8px;
+  border: 2px solid #71993e; border-radius: 20px;
+  background: radial-gradient(ellipse at 28% 65%,#a4d75077,transparent 65%),linear-gradient(#e4ffac,#c4e781 40%,#acda60 85%,#c0ea7a);
+  box-shadow: inset 0 0 0 2px #e2ffb1, inset 0 -4px 5px #79aa4655;
+}
+body .quest-page-formal .quest-list-item.selected {
+  border-color: #476c18;
+  box-shadow: inset 0 0 0 2px #f5ffc4,0 0 0 1px #c7e787;
+}
+body .quest-page-formal .quest-list-item:has(.quest-list-state.ready) {
+  border-color: #b49320; box-shadow: inset 0 0 0 2px #fff2a0,0 0 5px #f6e86c;
+}
+body .quest-page-formal .quest-list-icon {
+  flex:0 0 42px; width:42px; height:42px;
+  border:0; border-radius:0; background-color:transparent; box-shadow:none;
+}
+body .quest-page-formal .quest-list-copy {padding-top:8px;}
+body .quest-page-formal .quest-list-copy strong {font-size:18px !important; color:#2b4713;}
+body .quest-page-formal .quest-list-copy>span:not(.quest-list-progress) {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  color:#405b24; font-size:12px;
+}
+body .quest-page-formal .quest-list-progress {height:5px; border:1px solid #7d9b48; background:#91b556;}
+body .quest-page-formal .quest-list-progress i {background:linear-gradient(#e4f9a4,#c0da62);}
+body .quest-page-formal .quest-list-state,
+body .quest-page-formal .quest-list-state.ready {
+  top:5px; right:12px; padding:1px 5px; border:0; border-radius:3px;
+  transform:none; font-size:12px; color:#3e5a20; background:#e4efb6; text-shadow:none;
+}
+body .quest-page-formal .quest-list-state.ready {color:#6c4a0c; background:#fff1a3;}
+body .quest-page-formal .quest-detail-parchment {
+  isolation:isolate; border:0; border-radius:5px; background:#f2dbb0;
+  box-shadow:none; padding:26px 30px; color:#543d20;
+  scrollbar-color:#ba8d4e #efd3a1; scrollbar-width:thin;
+}
+body .quest-page-formal .quest-detail-parchment::before {
+  content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(ellipse at 5% 50%,#bf783530,transparent 22%),
+    radial-gradient(ellipse at 90% 8%,#fff5cb77,transparent 35%),
+    repeating-linear-gradient(34deg,#fff6d60a 0 2px,#98643206 2px 4px),
+    radial-gradient(ellipse,#fae9c0 30%,#efd3a0 75%,#d69b58);
+  border:2px solid #bb8448; border-radius:8px;
+  box-shadow:inset 0 0 18px #b97b3c77;
+  clip-path:polygon(1% 1%,9% 0,15% 1%,22% .4%,28% 1%,38% 0,44% 1%,55% .4%,67% 1%,78% 0,92% .5%,99% 2%,100% 15%,99% 23%,100% 39%,99% 52%,100% 68%,99% 83%,100% 97%,94% 99%,83% 100%,70% 99%,58% 100%,44% 99%,32% 100%,23% 99%,9% 100%,1% 97%,0 85%,1% 73%,0 59%,1% 48%,0 32%,1% 17%);
+}
+body .quest-page-formal .quest-parchment-inner {position:relative;min-height:100%;}
+body .quest-page-formal .quest-parchment-inner h2 {
+  margin:0 0 18px; padding:6px 0 12px; border-radius:0;
+  background:none; color:#63451e; font-size:24px !important;
+}
+body .quest-page-formal .quest-parchment-rule {display:none;}
+body .quest-page-formal .quest-detail-block {padding:16px 0 20px;border:0;border-top:2px solid #bda06a;}
+body .quest-page-formal .quest-detail-block h3 {
+  margin:0 0 12px; color:#ffdf38; font-size:25px !important;
+  -webkit-text-stroke:2px #855c17;paint-order:stroke fill;
+  text-shadow:0 2px 1px #79521d,0 -1px #fff9b9;
+}
+body .quest-page-formal .quest-detail-block h3::after {content:'：';}
+body .quest-page-formal .quest-detail-block p {color:#594322;font-size:17px !important;line-height:1.75;overflow-wrap:anywhere;}
+body .quest-page-formal .quest-detail-block:first-of-type p {color:#475a23;}
+body .quest-page-formal .quest-detail-footer {padding:12px 0;}
+body .quest-page-formal .quest-detail-claim {
+  width:auto; min-width:130px; height:44px; padding:6px 20px;
+  border:2px solid #ad7822; border-radius:14px;
+  font-size:20px; line-height:1.3;color:#67420e;
+  background:linear-gradient(#fff1a7,#fbd26b 50%,#eeb43b);
+  box-shadow:inset 0 1px 2px #fffde0,0 2px 2px #9c6c3255;text-shadow:0 1px #fff0b4;
+}
+@media(max-width:1050px), (max-height:730px) {
+  body .quest-page-formal .quest-workspace {grid-template-columns:68px minmax(210px,38%) minmax(0,1fr) !important;gap:6px !important;}
+  body .quest-page-formal .quest-list {padding:10px 8px;gap:12px;}
+  body .quest-page-formal .quest-list-item {min-height:88px;padding:10px 7px;}
+  body .quest-page-formal .quest-detail-parchment {padding:20px;}
+  body .quest-page-formal .quest-category-btn {flex-basis:36px;min-height:36px;}
+  body .quest-page-formal .quest-category-btn:is([data-category='main'],[data-category='side'],[data-category='daily']) {flex-basis:100px;}
+}

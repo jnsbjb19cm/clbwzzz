@@ -125,7 +125,7 @@ function installBagAuthority() {
       });
     }
 
-    // 2026-10-11 用户：「批量操作里丢弃和出售我选了 222 个，结果还是 1 个」
+    // 2026-10-11 ：「批量操作里丢弃和出售我选了 222 个，结果还是 1 个」
     // 原因：这两个处理器把数量写死成 count: 1，从不读界面上的数量控件。
     // 这里按当前可见的数量控件取值（滑块/数字两种模式都兼容），并夹到实际持有量。
     const readSelectedQty = () => {
@@ -232,7 +232,7 @@ function installBagAuthority() {
     store._remoteCardInventoryQueue = pending.then(async () => {
       if (store._remoteCardInventoryError) throw store._remoteCardInventoryError;
       if (token !== authStore.token) throw new Error('账号已切换，请重新选择卡牌');
-      // 2026-10-14 修复（用户：升阶/洗练报 400、还洗到别的卡）:
+      // 2026-10-14 修复（：升阶/洗练报 400、还洗到别的卡）:
       // 服务端会按【槽位号】读行，并用 expectedTarget（卡牌实例身份）比对；
       // 只要客户端卡表与服务端不一致（补卡/排序后尤其常见），槽位就会指到别的卡上 -> 400。
       // 这里先拉一次服务端权威卡表并应用，然后**按身份**重新定位目标槽位（不再靠旧下标）。
@@ -303,7 +303,7 @@ async function buyClassicProduct(view, product) {
   } else {
     throw new Error('未知商品类型');
   }
-  // 2026-10-09（用户报「买东西任务不涨」）：
+  // 2026-10-09（报「买东西任务不涨」）：
   // 购买是入库权威的 —— 这一层把 ShopView.purchaseClassicProduct / checkoutClassicCart / renderPack
   // 整条链路都接管了，ShopView 里那几个 emitQuestEvent 根本没机会执行。
   // 所以成功后必须在这里补上报主线8「商场采购」。
@@ -369,7 +369,7 @@ function installShopAuthority() {
     }
     this.cart = remaining;
     this.renderClassicCatalog(root);
-    // 2026-10-06：曾把"已购买 N 件"这类播报去掉；2026-10-11 用户反馈"购物车买成功了一点提示都没有"，
+    // 2026-10-06：曾把"已购买 N 件"这类播报去掉；2026-10-11 反馈"购物车买成功了一点提示都没有"，
     // 所以恢复成功提示（失败分支保持原样，仍然只提示有用的原因）。
     if (stopMessage) this.toast(root, purchased ? `已购买 ${purchased} 件；其余未购买：${stopMessage}` : stopMessage);
     else if (purchased > 0) this.toast(root, `购买成功：已购买 ${purchased} 件`);

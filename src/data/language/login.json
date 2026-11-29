@@ -1,7 +1,7 @@
 {
   "dianjixuanqu": "点击选区",
   "otherAccount": "其他账户",
-  "guestAccount": "游客用户",
+  "guestAccount": "游客",
   "fabushijian": "发布时间",
   "cannotNothing": "账户名或密码不能为空！",
   "comfirm": "确 定",
@@ -40,6 +40,6 @@
   "loginPlatformLogining": "平台登录中，请稍后...",
   "versionUpdateing": "版本检查中，请稍后...",
   "login_regist_registed": "账号已经被注册",
-  "login_regist_userOrPasswordWrong": "用户名或密码错误",
+  "login_regist_userOrPasswordWrong": "名或密码错误",
   "login_login_successed": "登陆成功"
 }

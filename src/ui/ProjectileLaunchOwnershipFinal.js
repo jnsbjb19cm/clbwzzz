@@ -3,6 +3,7 @@ import { BattleEngine } from '../battle/BattleEngine.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { getProjectileArcHeight } from '../battle/Projectile.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
+import { projectileVisualSize } from '../battle/ProjectileVisualSize.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.projectileLaunchOwnershipFinal');
 const CACTUS_BULLET_RES = new Set([4, 25]);
@@ -12,6 +13,7 @@ const PARABOLA_MUZZLES = new Map([
   [17, { x: 0.25, y: 0.20 }],
   [54, { x: 0.25, y: 0.20 }],
   [72, { x: 0.24, y: 0.21 }],
+  [70, { x: 0.02, y: 0.10 }],
 ]);
 
 const STRAIGHT_MUZZLES = new Map([
@@ -118,8 +120,9 @@ function launchMuzzleOffset(renderer, engine, projectile) {
         : (STRAIGHT_MUZZLES.get(res) ?? { x: 0.27, y: 0.47 });
       const centerX = renderer.battleGridX?.(sourceUnit.col);
       const centerY = renderer.battleGridY?.(sourceUnit.lane);
-      const muzzleX = layout.cx + direction * layout.portraitW * profile.x;
-      const muzzleY = layout.portraitY + layout.portraitH * profile.y;
+      const scale = renderer.unitVisualScale?.(sourceUnit, layout) ?? { x: 1, y: 1 };
+      const muzzleX = layout.cx + direction * layout.portraitW * profile.x * scale.x;
+      const muzzleY = layout.footY + (layout.portraitY + layout.portraitH * profile.y - layout.footY) * scale.y;
       if ([centerX, centerY, muzzleX, muzzleY].every(Number.isFinite)) {
         // 只缓存“武器相对人物中心”的偏移，不缓存人物当前世界坐标。
         // 因此后续服务器纠正/人物继续移动不会把已经发出的子弹拖回去。
@@ -145,7 +148,7 @@ function drawProjectileSprite(renderer, ctx, projectile, point, target, source) 
         'yidong',
         point.x,
         point.y,
-        projectile.trajectory === 'parabola' ? 30 : 24,
+        projectileVisualSize(projectile, true),
         projectile.flightT ?? 0,
         projectile.owner === 'enemy',
       );
@@ -157,7 +160,7 @@ function drawProjectileSprite(renderer, ctx, projectile, point, target, source) 
   const image = (projectile.sourceRes != null
     ? renderer.bulletCache.get(String(projectile.sourceRes))
     : null) ?? renderer.bulletCache.get('default');
-  const size = projectile.trajectory === 'parabola' ? 28 : 22;
+  const size = projectileVisualSize(projectile, false);
   if (image) {
     const bulletRes = projectile.sourceRes != null ? Number(projectile.sourceRes) : null;
     const angle = bulletRes != null

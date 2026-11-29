@@ -218,11 +218,12 @@ function drawFirebirdFx(ctx, fx, alpha) {
   }
 }
 
-function getUnitDrawScale(lane, res) {
+function getUnitDrawScale(lane, res, isBoss = false) {
   const n = resNum(res);
   let base;
   if (n === 57) base = UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE_57;
   else if (LARGE_UNIT_RES.has(n)) base = UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE;
+  else if (isBoss && (n === 75 || n === 76 || n === 77)) base = UNIT_DRAW_SCALE;
   else base = UNIT_DRAW_SCALE * (RES_DRAW_SCALE[n] ?? 1);
   // 第一行(顶部)：缩小画幅避免高单位(火龙等)头顶被画布裁掉
   if (lane === 0) base *= 0.82;
@@ -278,31 +279,29 @@ function getHaloSprite(cqQuality) {
 
 /** 单色径向渐变椭圆(静态 qualityLightCircle，不叠星芒/溅射) */
 /**
- * 2026-10-10（用户要求）：「给所有卡的脚下加有层次感的阴影」+「阴影是黑色的」+「按体积一小块」。
+ * 2026-10-10（要求）：「给所有卡的脚下加有层次感的阴影」+「阴影是黑色的」+「按体积一小块」。
  * 纯黑三层同心椭圆，外淡内深做出层次；尺寸按单位体积（circleSize 由脚下不透明宽度算出）。
  * 必须 export：drawUnitHalo 的替代实现（BattlefieldRuntimeStability）要调它 —— 见那边注释。
  */
+let groundShadow;
 export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
-  if (!Number.isFinite(cx) || !Number.isFinite(footY)) return;
-  if (flying) return;   // 飞行单位离地，不画脚影
-  const w = Math.max(12, Number(bodySize) || 0);
-  const rx = w * 0.40;
-  const ry = Math.max(3, rx * 0.32);
-  const cy = footY + 1;
-  ctx.save();
-  ctx.fillStyle = '#000000';   // 用户明确要黑色（原来偏墨绿 + 太淡，几乎看不见）
-  const layers = [
-    { k: 1, a: 0.40 },
-    { k: 0.68, a: 0.56 },
-    { k: 0.42, a: 0.78 },
-  ];
-  for (const { k, a } of layers) {
-    ctx.globalAlpha = a;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2);
-    ctx.fill();
+  if (flying || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
+  if (!groundShadow) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 48;
+    const paint = canvas.getContext('2d');
+    for (const [radius, opacity] of [[1, .40], [.68, .56], [.42, .78]]) {
+      paint.globalAlpha = opacity;
+      paint.beginPath();
+      paint.ellipse(64, 24, 64 * radius, 24 * radius, 0, 0, Math.PI * 2);
+      paint.fill();
+    }
+    groundShadow = canvas;
   }
-  ctx.restore();
+  const rx = Math.max(12, Number(bodySize) || 0) * .40;
+  const ry = Math.max(3, rx * .32);
+  ctx.drawImage(groundShadow, cx - rx, footY + 1 - ry, rx * 2, ry * 2);
 }
 
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
@@ -625,7 +624,7 @@ export class BattleRenderer {
       this.requestItemAtlas(),
       skillAnimPlayer.preload((engine.skillLoadout ?? []).filter(Boolean)),
       // 状态特效包(冰冻/眩晕/碰撞/品质光环)：预加载，避免首次出现时才请求，
-      // 否则 1.5s 的冰冻/眩晕在特效包加载完成前就结束了(用户看到"特效没显示")。
+      // 否则 1.5s 的冰冻/眩晕在特效包加载完成前就结束了(看到"特效没显示")。
       ...['freeze', 'vertigo', 'bump', 'qualityLightCircle'].map((name) => this.requestGlobalFx(name)),
       // 弹道动画包(Bullet{res} yidong/baoza)：预加载，避免首次发射子弹时无特效
       ...[...resSet].map((res) => this.requestBulletAnim(String(res))),
@@ -681,7 +680,7 @@ export class BattleRenderer {
   }
 
   /**
-   * 2026-10-10（用户要求）：「强化的星星在上，血条在下，而且星星要稍微小一点」。
+   * 2026-10-10（要求）：「强化的星星在上，血条在下，而且星星要稍微小一点」。
    * 本地与联网共用脚底坐标；在可见底盘内布局，透明素材留白不计入圆盘。
    */
   drawStrengthStars(ctx, unit, cx, footY, circleSize) {
@@ -705,7 +704,8 @@ export class BattleRenderer {
     const cx = cellCenterX(renderCol);
     const cy = cellCenterY(unit.lane);
     const img = this.spriteCache.get(String(unit.res));
-    const drawScale = getUnitDrawScale(unit.lane, unit.res);
+    const drawScale = getUnitDrawScale(unit.lane, unit.res,
+      Boolean(unit.isBoss || unit.pvpBoss || unit.bossCommanderOnly));
     const flying = isEffectivelyFlying(unit);
     const flyBoost = flying ? flyingBoxBoostForRes(resNum(unit)) : 1;
     const portraitW = Math.min(CELL_W - 8, CELL_W * 0.88) * drawScale * flyBoost;
@@ -1101,13 +1101,14 @@ export class BattleRenderer {
   }
 
   drawLootDrops(ctx, engine) {
+    if (engine.interactiveLoot) return;
     const now = Number(engine.time) || 0;
     for (const drop of engine.lootDrops ?? []) {
       if (drop.collected) continue;
       const age = now - Number(drop.createdAt || 0);
-      if (age < 0 || age > 3.2) continue;
+      if (age < 0 || age > 5) continue;
       const appear = Math.min(1, age / 0.18);
-      const fade = age > 2.55 ? Math.max(0, (3.2 - age) / 0.65) : 1;
+      const fade = 1;
       const alpha = appear * fade;
       const cx = cellCenterX(drop.col);
       const cy = cellCenterY(drop.lane) - 18 - Math.sin(age * 5.5) * 5 - Math.min(13, age * 5);
@@ -1318,7 +1319,7 @@ export class BattleRenderer {
   /** 技能释放动画：按 skillPosition 定位(2 全屏 / 4 格左右 / 1、5、6 单格)，全体技能覆盖全场。 */
   drawSkillFx(ctx, engine) {
     const list = engine.skillFx ?? engine.skillEffects ?? [];
-    // 2026-09-12（用户报告"番茄炸弹少一段特效（气波）"）：
+    // 2026-09-12（报告"番茄炸弹少一段特效（气波）"）：
     // 技能特效**不套用"只画最新 N 个"的上限** —— 引擎侧本来就限制 skillFx ≤ 10，
     // 而通用上限会把还在播的长动画（番茄炸弹 1.7s，气波在 87%~97% 帧段）中途丢掉，
     // 于是只看到前段爆炸、看不到后段气波。

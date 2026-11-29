@@ -14,6 +14,9 @@ function localImpact(view, event) {
   const col = Number(event?.col);
   return {
     id: Number(event?.id),
+    kind: event?.kind,
+    team: String(view?.pvp?.team || 'blue') === 'red'
+      ? (event?.team === 'enemy' ? 'player' : 'enemy') : event?.team,
     lane: Number(event?.lane),
     col: String(view?.pvp?.team || 'blue') === 'red' ? COLS - 1 - col : col,
     amount: Number(event?.amount) || 0,
@@ -42,10 +45,17 @@ function consumeSnapshotImpacts(view, snapshot) {
     const event = localImpact(view, raw);
     if (!Number.isFinite(event.id) || !rememberImpact(view, event.id)) continue;
     if (!Number.isFinite(event.lane) || !Number.isFinite(event.col)) continue;
-    view.engine.spawnImpactFx(event.lane, event.col, event.amount, event.res);
+    if (event.kind === 'white_slash') {
+      // Preserve the source position/direction; generic hit merging can select a different event.
+      view.engine.impactFx.push({ ...event });
+    } else {
+      view.engine.spawnImpactFx(event.lane, event.col, event.amount, event.res);
+    }
     const fx = view.engine.impactFx.at(-1);
     if (fx) {
       fx.t = event.t;
+      fx.kind = event.kind;
+      fx.team = event.team;
       if (event.life > 0) fx.life = event.life;
       fx.__authorityImpactId = event.id;
     }

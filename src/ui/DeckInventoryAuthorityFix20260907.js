@@ -12,7 +12,7 @@ const REFILL_RUNTIME_FLAG = Symbol.for('clbwz.cardRefillAuthority20260907');
 const DECK_PENDING = new Map();
 
 /**
- * 2026-10-11（用户实测：牌组键里是「完美花生射手 @20 q5」，进战斗却永远拿到 slot0 的 q2）：
+ * 2026-10-11（实测：牌组键里是「完美花生射手 @20 q5」，进战斗却永远拿到 slot0 的 q2）：
  * 读本地「按组存档」（battle_deck_v2 / battle_deck_v2_teamN）并做指纹比对，
  * 拿回**玩家自己选的那一套下标**（含品质/星级）。读不到/比对不出 → null。
  */
@@ -190,7 +190,7 @@ function installDeckServerPersistence() {
       const cardIds = pending ?? snapshotDeckIds(deckNo);
       if (Array.isArray(cardIds)) {
         const selected = reconcileCardIds(cardIds, cardInventory);
-        // 2026-10-11（用户实测：牌组键里是「完美花生射手 @20 q5」，进战斗却永远拿到 slot0 的 q2）：
+        // 2026-10-11（实测：牌组键里是「完美花生射手 @20 q5」，进战斗却永远拿到 slot0 的 q2）：
         // 本函数以前**直接返回**服务端快照推出来的下标。而服务端只存 cardId，
         // reconcileCardIds 只能落到"第一张同 id 的卡" —— 玩家选的实例（品质/星级）就被换掉了。
         // 现在：先看**本地按组存档**（battle_deck_v2[_teamN]，带品质/星级指纹）；

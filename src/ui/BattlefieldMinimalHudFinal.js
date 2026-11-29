@@ -14,11 +14,12 @@ function updatePlaceButton(view, root) {
   );
 
   button.classList.toggle('active', placing);
-  button.setAttribute('aria-pressed', placing ? 'true' : 'false');
+  if (button.getAttribute('aria-pressed') === String(placing)) return;
+  button.setAttribute('aria-pressed', String(placing));
   button.textContent = '放置';
-  button.title = placing
+  button.setAttribute('aria-label', placing
     ? '放置模式已开启：透明格可放置，蓝色格是当前目标，红色格不可放置'
-    : '点击后使用当前卡牌进入放置模式';
+    : '点击后使用当前卡牌进入放置模式');
 }
 
 function refreshPlacementUi(view, root) {

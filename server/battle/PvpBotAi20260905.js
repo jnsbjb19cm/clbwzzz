@@ -243,7 +243,7 @@ function trySmartSkill(battle, member, state) {
   const maxHp = team === 'blue' ? battle.engine.heroMaxHp : battle.engine.enemyHeroMaxHp;
   const skills = battle.skillStateOf(userId);
   if (skills.pending.length || now < (state.skillReadyAt || 0) || now < (battle.__botTeamSkillReadyAt?.get(team) || 0)) return;
-  const reserve = Math.max(35, [503, 504].filter(id => skills.loadout.includes(id)).reduce((sum, id) => sum + getSkillMpCost(battle.db.getById(id)), 0));
+  const reserve = Math.max(35, [503, 504].filter(id => skills.loadout.includes(id)).reduce((sum, id) => sum + getSkillMpCost(battle.db.getById(id), skills.mpDiscounts), 0));
   battle.__botEffectUntil ??= new Map();
   const emergency = danger > 0 && hp < maxHp * 0.25;
   if (state.deployCount === 0 && !emergency) return;
@@ -263,8 +263,9 @@ function trySmartSkill(battle, member, state) {
   const candidates = [];
   for (const skillId of skills.loadout.filter(Boolean)) {
     const effect = getSkillEffect(skillId), card = battle.db.getById(skillId);
-    if (!effect || !card || (skills.cooldowns[skillId] || 0) > 0 || skills.mp < getSkillMpCost(card)) continue;
-    const mpCost = getSkillMpCost(card);
+    if (!effect || !card || (skills.cooldowns[skillId] || 0) > 0) continue;
+    const mpCost = getSkillMpCost(card, skills.mpDiscounts);
+    if (skills.mp < mpCost) continue;
     if ((!emergency && skills.mp - mpCost < reserve) || now < (battle.__botEffectUntil.get(team + ':' + effect.kind) || 0)) continue;
     let score = 0, target = null, focusUid = null;
     if (effect.kind === 'heal_hero' && ((hp < maxHp * 0.55 && maxHp - hp >= effect.amount) || emergency)) score = 20 + danger;

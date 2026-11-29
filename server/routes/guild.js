@@ -70,6 +70,27 @@ guildRouter.get('/my', async (req, res) => {
   });
 });
 
+guildRouter.post('/:guildId/notice', async (req, res) => {
+  const guildId = Number(req.params.guildId);
+  const raw = req.body?.notice;
+  if (!Number.isSafeInteger(guildId) || guildId < 1 || typeof raw !== 'string' || raw.length > 300) {
+    return res.status(400).json({ message: '公告最多可填写300字' });
+  }
+  const notice = raw.trim();
+  const my = await getUserMember(req.user.id);
+  if (!my || Number(my.guildId) !== guildId || normalizeGuildRole20260906(my.role) !== 'president') {
+    return res.status(403).json({ message: '只有本公会会长可以编辑公告' });
+  }
+  await db.run(`UPDATE guilds SET notice=? WHERE id=? AND EXISTS
+    (SELECT 1 FROM guild_members WHERE guild_id=? AND user_id=? AND role='president')`,
+    [notice, guildId, guildId, req.user.id]);
+  const saved = await getUserMember(req.user.id);
+  if (!saved || Number(saved.guildId) !== guildId || saved.notice !== notice) {
+    return res.status(409).json({ message: '公告未保存，请刷新公会重试' });
+  }
+  return res.json({ ok:true, notice:saved.notice });
+});
+
 guildRouter.post('/create', async (req, res) => {
   const name = String(req.body.name || '').trim();
   if (name.length < 2 || name.length > 16) {

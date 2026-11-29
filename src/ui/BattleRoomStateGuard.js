@@ -186,8 +186,8 @@ function applyActionGeometry(room, pveLike) {
 
 function applyOverlayGeometry(room) {
   important(room.querySelector('.room-tool-overlay'), {
-    position: 'absolute',
-    inset: '1.6%',
+    position: 'fixed',
+    inset: '0',
     display: 'grid',
     'place-items': 'center',
     overflow: 'hidden',
@@ -197,8 +197,11 @@ function applyOverlayGeometry(room) {
   });
   important(room.querySelector('.room-tool-window'), {
     position: 'relative',
-    width: '90%',
-    height: '86%',
+    width: '100%',
+    height: '100%',
+    'box-sizing': 'border-box',
+    border: '0',
+    'border-radius': '0',
     overflow: 'hidden',
     'z-index': '100001',
     background: 'linear-gradient(180deg, #e2f8a8 0%, #8bb84d 100%)',
@@ -206,7 +209,7 @@ function applyOverlayGeometry(room) {
   });
   important(room.querySelector('.room-tool-content'), {
     position: 'absolute',
-    inset: '10% 2% 2%',
+    inset: '40px 0 0',
     overflow: 'auto',
     'z-index': '100002',
     background: '#173a43',

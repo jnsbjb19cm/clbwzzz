@@ -25,7 +25,7 @@ export async function refillCollectibleCardsHandler(req, res) {
 
   const collectibleIds = getPvpCardDb().cards
     // “补全卡”只补白~金卡；红卡（原始 card_quality=6）保留为正常获取内容。
-    // 2026-10-14 用户反馈"补完卡再改品质，补的卡没了"：
+    // 2026-10-14 反馈"补完卡再改品质，补的卡没了"：
     // 根因是本过滤与服务端/客户端不一致 —— 原来按 < 6 排除，于是 55(战争古树)/118(狂暴法师)
     // 这类 quality=6 的卡**只有客户端有**；一旦某次服务端同步（改品质那条路）回写卡表，
     // 本地这几张就被覆盖没了。

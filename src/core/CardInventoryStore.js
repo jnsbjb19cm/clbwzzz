@@ -240,7 +240,7 @@ export class CardInventoryStore {
   }
 
   /**
-   * 2026-10-10（用户要求）：新号试玩只给「花生射手 + 核桃卫兵」两张卡。
+   * 2026-10-10（要求）：新号试玩只给「花生射手 + 核桃卫兵」两张卡。
    * 原来空背包时会直接发**全部可收集卡**（还带 5 品质 / 2 强化），现在改走本方法。
    */
   grantStarterCards() {
@@ -345,7 +345,7 @@ export class CardInventoryStore {
     if (this._cardActionPending || this._cardRefillPending) {
       return { ok: false, error: '卡牌正在保存，请稍后再整理' };
     }
-    // 2026-10-11：整理会重排 slots，任何"背包下标"都会错位（用户报告的「选 a 进 b」）
+    // 2026-10-11：整理会重排 slots，任何"背包下标"都会错位（报告的「选 a 进 b」）
     // → 先留一份旧顺序，末尾据此算出「旧下标 → 新下标」映射。
     this._slotsBeforeOrganize = [...this.state.slots];
     const filled = this.state.slots.filter(Boolean);
@@ -375,7 +375,7 @@ export class CardInventoryStore {
       return ca.id - cb.id;
     });
     const n = this.state.slotCount;
-    // 2026-10-11（用户：「拥有同类型多个卡牌，选择卡牌 a 进入游戏，带进去的却是另外的卡牌 b」）：
+    // 2026-10-11（：「拥有同类型多个卡牌，选择卡牌 a 进入游戏，带进去的却是另外的卡牌 b」）：
     // **根因就在这里** —— 整理会把 state.slots 的元素换位置，而卡组/房间/战斗保存的都是
     // 「背包下标」；下标错位就指到别的卡上（同类型卡尤其明显）。
     // 所以这里先算出「旧下标 → 新下标」映射并暴露（lastOrganizeRemap），

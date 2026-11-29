@@ -36,7 +36,7 @@ function ensureState(view) {
     view.__lobbyChatState = {
       active: 'current',
       // 2026-09-11：单一日志——所有频道消息按时间顺序留在 entries 里，
-      // 切换频道只改发送目标/高亮，不再重建列表（用户要求「切换不刷新信息」）。
+      // 切换频道只改发送目标/高亮，不再重建列表（要求「切换不刷新信息」）。
       entries: [],
       buffers: new Map(CHANNELS.map((channel) => [channel.id, []])),
       privateTarget: null,

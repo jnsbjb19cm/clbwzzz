@@ -1,4 +1,5 @@
-import { getSkillAnimationDuration } from '../battle/SkillAnimationConfig.js';
+import { getSkillMpCost, getSkillCooldownSec } from '../core/SkillRegistry.js';
+import { getSkillVisualDuration } from '../battle/SkillAnimationConfig.js';
 import { BattleSkillSystem } from '../systems/BattleSkillSystem.js';
 import { BattleView } from './BattleView.js';
 
@@ -28,6 +29,30 @@ function syncSkillButtons(view, root) {
     const skillId = Number(engine.skillLoadout?.[slotIndex]) || 0;
     if (!skillId) continue;
 
+    const discount = Number(engine.skills.mpDiscounts?.[skillId]) || 0;
+    if (button.dataset.mpDiscount !== String(discount)) {
+      const card = view.db.getById(skillId);
+      const cost = button.querySelector('small');
+      if (card && cost) {
+        const current = getSkillMpCost(card, engine.skills.mpDiscounts);
+        cost.textContent = String(current);
+        cost.setAttribute('aria-label', '当前消耗' + current + '魔力');
+        const saved = getSkillMpCost(card) - current;
+        let badge = button.querySelector('.skill-mp-saved');
+        if (saved > 0) {
+          if (!badge) {
+            badge = document.createElement('b');
+            badge.className = 'skill-mp-saved';
+            button.append(badge);
+          }
+          badge.textContent = '−' + saved;
+          badge.setAttribute('aria-label', '开源节流已减少' + saved + '魔力');
+        } else {
+          badge?.remove();
+        }
+      }
+      button.dataset.mpDiscount = String(discount);
+    }
     const cooldown = Math.max(0, Number(engine.skills.cooldowns?.[skillId]) || 0);
     const pending = Number(engine.skills.pendingSkillId) === skillId;
     const canCast = engine.skills.canCast(skillId).ok;
@@ -41,10 +66,17 @@ function syncSkillButtons(view, root) {
         cooldownNode.className = 'skill-slot-cd';
         button.appendChild(cooldownNode);
       }
+      const card = view.db.getById(skillId);
+      const duration = Math.max(getSkillCooldownSec(card), Number(cooldownNode.dataset.duration) || 0, cooldown);
+      cooldownNode.dataset.duration = String(duration);
+      const degrees = Math.round(360 * (1 - cooldown / duration));
+      cooldownNode.style.setProperty('--ready-sector', degrees + 'deg');
+      button.classList.toggle('cooling-with-mana', engine.heroMp >= getSkillMpCost(card, engine.skills.mpDiscounts));
       const label = String(Math.ceil(cooldown));
       if (cooldownNode.textContent !== label) cooldownNode.textContent = label;
     } else {
       cooldownNode?.remove();
+      button.classList.remove('cooling-with-mana');
     }
   }
 }
@@ -56,7 +88,7 @@ export function installBattleSkillInteractionFinal() {
   /*
    * PVP 权威快照会频繁把 lastSkillKey 清空。旧 renderSkillPanel 因而反复
    * slotsEl.innerHTML=...，导致：
-   * 1) pointerdown 到 click 之间按钮节点可能被替换，用户感觉“点了技能没反应”；
+   * 1) pointerdown 到 click 之间按钮节点可能被替换，感觉“点了技能没反应”；
    * 2) 技能栏每 50~100ms 创建/销毁一批节点，和手牌一起造成明显掉帧。
    *
    * 技能槽结构只在 loadout 改变时才需要重建；MP、冷却、pending 状态全部原地同步。
@@ -90,7 +122,7 @@ export function installBattleSkillInteractionFinal() {
       return previousShowEffect.call(this, skillId, effect, target);
     }
 
-    const animationDuration = Math.max(0.08, getSkillAnimationDuration(skillId, 0.9));
+    const animationDuration = Math.max(0.08, getSkillVisualDuration(skillId, 0.9));
     this.engine.pushSkillEffect?.(
       effect?.kind ?? 'skill',
       target,

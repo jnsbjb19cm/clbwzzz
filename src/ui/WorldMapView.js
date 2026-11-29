@@ -18,6 +18,7 @@ export { isBossUnlocked, markBossCleared } from '../core/BossProgress.js';
 
 const STORAGE_KEY = 'clbwz_worldmap_v1';
 const BOSS_MAP_SELECT_ART = new URL('../../resources/background/bossmap.png', import.meta.url).href;
+const TEMPLE_THUMBNAIL = new URL('../../resources/background/海底神殿缩略图.png', import.meta.url).href;
 const LOGICAL_W = 1100;
 const LOGICAL_H = 600;
 const ART_W = 1500;
@@ -162,6 +163,7 @@ export class WorldMapView {
             <button type="button" class="map-go-btn" data-map="forest">立即前往 &gt;&gt;</button>
           </article>
           <article class="worldmap-destination-row available" data-destination="temple">
+            <img class="worldmap-destination-thumbnail" src="${TEMPLE_THUMBNAIL}" alt="" aria-hidden="true">
             <button type="button" class="map-select-btn" data-map="temple">海底神殿</button>
             <div class="worldmap-destination-info"><span>开放时段：全天</span><span>船票：免费</span></div>
             <button type="button" class="map-go-btn" data-map="temple">立即前往 &gt;&gt;</button>
@@ -477,7 +479,7 @@ export class WorldMapView {
     const toast = root.querySelector('#worldmap-toast');
     if (!toast) return;
     toast.textContent = message;
-    // 2026-10-09（用户要求「其他所有的这种文字都要这样」）：重播 右侧淡入 → 中心停留 → 上飞淡出。
+    // 2026-10-09（要求「其他所有的这种文字都要这样」）：重播 右侧淡入 → 中心停留 → 上飞淡出。
     toast.classList.remove('hidden', 'bag-toast-rise');
     void toast.offsetWidth;
     toast.classList.add('bag-toast-rise');

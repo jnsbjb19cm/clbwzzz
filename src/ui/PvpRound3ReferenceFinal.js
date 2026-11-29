@@ -26,7 +26,7 @@ const SCENES = Object.freeze({
     leftWidth: '42.4vh',
     rightWidth: '42.4vh',
   },
-  // 2026-10-11 用户：新增 4 张地图（素材已复制到 assets/battle/background）
+  // 2026-10-11 ：新增 4 张地图（素材已复制到 assets/battle/background）
   forest: {
     key: 'forest',
     base: '/battle/background/backforest.png',
@@ -69,9 +69,9 @@ const SCENES = Object.freeze({
     map: '/battle/background/backice.png',
     left: '/battle/background/leftice-column.png',
     right: '/battle/background/rightice-column.png',
-    // 2026-10-11 用户：冰川的左右基地柱不好看，拉伸一下（53.9/39.7 -> 72/53）
-    leftWidth: '72vh',
-    rightWidth: '53vh',
+    // Native 766x1536 / 564x1536 images at 108vh. Do not stretch horizontally.
+    leftWidth: '53.859375vh',
+    rightWidth: '39.65625vh',
   },
   rock: {
     key: 'rock',
@@ -125,12 +125,12 @@ function resolveScene(view, snapshot = null) {
   const bossName = String(snapshot?.boss?.name || view?.pvp?.room?.name || '');
   // BOSS 场景（按 BOSS 定义：多特=草地、沃里尔=黄沙、安娜=冰川、火焰=火山(未做→草地)、树妖=黄沙）
   if (bossId === 'boss_dot' || bossName.includes('痴情的多特')) return SCENES.bossDot;
-  if (bossId === 'boss_gravo' || bossName.includes('愤怒的格拉沃') || bossName.includes('愤怒的沃里尔')) return SCENES.fire;   // 2026-10-11 用户：沃里尔改火焰
+  if (bossId === 'boss_gravo' || bossName.includes('愤怒的格拉沃') || bossName.includes('愤怒的沃里尔')) return SCENES.fire;   // 2026-10-11 ：沃里尔改火焰
   if (bossId === 'boss_ice' || bossName.includes('疯狂的安娜') || bossName.includes('愤怒的安娜')) return SCENES.ice;
   if (bossId === 'boss_forest' || bossName.includes('树妖洛丽塔')) return SCENES.bossGravo;
   if (bossId === 'boss_fire' || bossName.includes('火焰的复仇')) return SCENES.fire;   // 火焰素材已就位
 
-  // 2026-10-11 用户：海洋神殿组（狂暴的刀牙=沙滩，其余=海底神殿）
+  // 2026-10-11 ：海洋神殿组（狂暴的刀牙=沙滩，其余=海底神殿）
   if (bossId === 'boss_shark' || bossName.includes('狂暴的刀牙')) return SCENES.beach;
   if (bossId === 'boss_lobster' || bossName.includes('龙虾战士')) return SCENES.temple;
   if (bossId === 'boss_bluebaby' || bossName.includes('蓝贝贝')) return SCENES.temple;
@@ -138,21 +138,21 @@ function resolveScene(view, snapshot = null) {
   if (bossId === 'boss_princess' || bossName.includes('人鱼公主')) return SCENES.temple;
 
   // 房间 dice「随机地图」选择（进战斗时一次性消费到 pvp.mapScene）
-  // 2026-10-11 用户指出：roll 到黄沙却出随机地图 / 黄沙出木桩 / 古老密林出沙丘
+  // 2026-10-11 指出：roll 到黄沙却出随机地图 / 黄沙出木桩 / 古老密林出沙丘
   // 根因：地图有**两个互相独立的来源** ✗
   //   a) 客户端 dice 写的 window.__pvpMapScene（只影响背景）
   //   b) 服务端 roll / 房间 mapId（battle.mapId，只影响精灵与障碍）
   //   → 两边各 roll 一次，背景与精灵就不属于同一张地图 ✗
   // 修：**以服务端 mapId 为唯一权威**（背景跟随它），mapScene 仅作兜底
   const sceneById = { '2': 'grass', '4': 'ice', '7': 'rock', '8': 'forest', '9': 'fire', '10': 'beach', '11': 'temple' };
-  // 2026-10-11 用户反馈：roll 草地却是黄沙背景 / roll 黄沙却是海洋背景
+  // 2026-10-11 反馈：roll 草地却是黄沙背景 / roll 黄沙却是海洋背景
   // 根因：客户端自己还留了一份 roll 结果（window.__pvpMapScene -> pvp.mapScene），
   // 与服务端 mapId 各说各话，任一份过期就会错配 ✗
   // → 现在**只认服务端 mapId**，客户端那份仅当服务端没给 id 时兜底（且必须能查到）
   const byId = sceneById[String(view?.pvp?.mapId ?? '')];
   const fallbackScene = String(view?.pvp?.mapScene ?? '');
   const chosen = byId ?? (sceneById[Object.keys(sceneById).find((k) => sceneById[k] === fallbackScene)] ? fallbackScene : null);
-  // 2026-10-11 用户实测: pvpMapId=2(草地) 却显示 rock(黄沙) ✗
+  // 2026-10-11 实测: pvpMapId=2(草地) 却显示 rock(黄沙) ✗
   // 根因: SCENES 里**没有 grass 这个 key**，草地是用 default 表示的 ✗，
   //       而我上一版把 default 排除了 -> 草地一律掉到下面的"默认黄沙" ✗
   if (chosen === 'grass') return SCENES.default;      // 草地 = default ✔
@@ -170,7 +170,7 @@ function setBackgroundImage(element, url) {
 }
 
 function applyScene(view, snapshot = null, { force = false } = {}) {
-  // 2026-10-13 用户：冒险大陆固定草地。原来这里只判断 view.pvp —— 从房间回到冒险时
+  // 2026-10-13 ：冒险大陆固定草地。原来这里只判断 view.pvp —— 从房间回到冒险时
   // 残留的 pvp 对象也会让它重画场景（写 data-round3-scene 与 --bg-grass = 上一局的地图），
   // 而且它是在 BattleView 的清理**之后**跑的 → 界面永远变不回来。
   const inRealPvp = Boolean(view?.pvp)

@@ -7,6 +7,8 @@ function wrapContent(overlay) {
   if (!(content instanceof HTMLElement)) return;
 
   const action = overlay.dataset.action || 'tool';
+  // The full-size forge already positions the hanging sign, tabs and workbench.
+  if (action === 'smithy') return;
   overlay.classList.add('room-tool-compact', `room-tool-${action}`);
 
   if (content.firstElementChild?.classList.contains('room-tool-surface')) return;

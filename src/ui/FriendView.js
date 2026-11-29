@@ -27,7 +27,7 @@ export class FriendView {
       <div class="friend-view" style="max-width:900px;margin:10px auto;padding:16px;color:#fff;font-family:inherit;">
         <h2 style="margin:0 0 12px;">好友</h2>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
-          <input id="friend-search" type="text" placeholder="输入昵称/用户名查找玩家" style="flex:1;padding:8px;border-radius:8px;border:1px solid #7aa75a;background:#1c2a1c;color:#fff;" />
+          <input id="friend-search" type="text" placeholder="输入昵称/名查找玩家" style="flex:1;padding:8px;border-radius:8px;border:1px solid #7aa75a;background:#1c2a1c;color:#fff;" />
           <button id="friend-search-btn" type="button" style="padding:8px 16px;border-radius:8px;border:0;background:#4a7a3a;color:#fff;cursor:pointer;">搜索</button>
         </div>
         <div id="friend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;"></div>

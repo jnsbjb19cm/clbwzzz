@@ -50,11 +50,11 @@ function activeAnimUntil(battle, unit, state) {
 function ensureNeutralIce(battle) {
   if (battle.__pvpNeutralIceReady) return;
   // 中立障碍按房间场景（mapId）：2=草地木桩(1002)、4=冰川冰山(1000)、7=黄沙沙丘(1004)；默认冰山
-  // 2026-10-11 用户实测: 房间 roll 后一切显示 8(古老密林)，中间柱却是 1004(沙滩=10) ✗
+  // 2026-10-11 实测: 房间 roll 后一切显示 8(古老密林)，中间柱却是 1004(沙滩=10) ✗
   // 根因: battle.mapId 是**建战斗那一刻**的快照（建房时随机值）✗，
   //       房间后来 roll 成 8 它不会更新 -> 柱子按旧的 10 造 ✗
   // 修: **优先用房间当前的地图**（battle.room.mapId 是活的），battle.mapId 只作兜底 ✔
-  // 2026-10-11 用户实测: 房间=8、战场pvp=8，柱子却按 10 生成 ✗
+  // 2026-10-11 实测: 房间=8、战场pvp=8，柱子却按 10 生成 ✗
   // battle.room 是**建战斗时的副本** ✗（建房随机=10），roll 之后不会更新 ✗
   // -> 优先从 roomManager 取**活房间**的 mapId ✔（活房间才是权威）
   let liveRoom = null;
@@ -71,21 +71,21 @@ function ensureNeutralIce(battle) {
     '2': 1002,   // 草地   -> 木桩   -> 木精灵 1007
     '4': 1000,   // 冰川   -> 冰山   -> 冰精灵 1005
     // 黄沙/沙滩 见下方（2026-10-11 更正：黄沙=石、沙滩=沙）
-    // 2026-10-11 用户要求的新地图配精灵：
-    //   古老密林 = 木精灵(1007) → 木桩 1002（用户：'古老密林人家是木精灵的那个柱子'）
+    // 2026-10-11 要求的新地图配精灵：
+    //   古老密林 = 木精灵(1007) → 木桩 1002（：'古老密林人家是木精灵的那个柱子'）
     //   火焰     = 火精灵(1006) → 1001
     //   沙滩     = 石精灵(1008) → 1003
     '8': 1002,
     '9': 1001,
-    // 2026-10-11 用户更正：黄沙 = 石柱子(打破出石精灵1008)、沙滩 = 沙丘(出沙精灵1009)
+    // 2026-10-11 更正：黄沙 = 石柱子(打破出石精灵1008)、沙滩 = 沙丘(出沙精灵1009)
     // （我上一版把 7 和 10 配反了 ✗）
     '10': 1004,
-    // 2026-10-11 用户：黄沙(7) 出土块和沙丘**随机**（即石精灵或沙精灵随机）
-    // 2026-10-11 用户：中立柱不要再随机了（除海底神殿外都要固定）
+    // 2026-10-11 ：黄沙(7) 出土块和沙丘**随机**（即石精灵或沙精灵随机）
+    // 2026-10-11 ：中立柱不要再随机了（除海底神殿外都要固定）
     // 黄沙 = 土块(1003) 固定 -> 打破出石精灵 ✔
     '7': 1003,
   };
-  // 海底神殿(11)：从五种精灵里**随机**挑一个（用户：'海底神殿的是随机小精灵'）
+  // 海底神殿(11)：从五种精灵里**随机**挑一个（：'海底神殿的是随机小精灵'）
   const TEMPLE_SPIRIT_BARRIERS = [1000, 1001, 1002, 1003, 1004];
   // 2026-10-11：支持一图多障碍随机（黄沙=土块/沙丘随机）
   const pickFrom = (v) => Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v;
@@ -104,7 +104,7 @@ function ensureNeutralIce(battle) {
       const unit = new BattleUnit({ card, lane, col, team: 'neutral' });
       unit.uid = ++battle.uidSeq;
       unit.pvpNeutral = true;
-      // 2026-10-11 用户：柱子规则没表现 → 快照里写死了冰山(1000) ✗
+      // 2026-10-11 ：柱子规则没表现 → 快照里写死了冰山(1000) ✗
       // 这里把**实际按地图选出的**障碍 id 记下来，供快照使用 ✔
       battle.__pvpBarrierId = barrierId;
       unit.pvpOwnerUserId = null;
@@ -302,8 +302,8 @@ export function installPvpCombatPolishFinal() {
   const previousCastSkill = PvpBattle.prototype.castSkill;
   PvpBattle.prototype.castSkill = function castSkillWithDirectionEvent(userId, payload = {}) {
     const result = previousCastSkill.call(this, userId, payload);
-    const pending = this.skillStateOf(userId).pending.at(-1);
-    result.effectKind = pending?.effect?.kind ?? null;
+    // Instant skills have no pending entry; the cast result owns its visual kind.
+    // Reading the queue tail can otherwise borrow an unrelated earlier skill.
     const event = pushSkillVisualEvent(this, userId, result);
     Object.assign(result, {
       id: event.id,

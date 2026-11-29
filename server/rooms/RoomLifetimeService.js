@@ -46,7 +46,7 @@ function realMembersOf(room) {
 /**
  * 清掉某个房间的寿命定时器。
  * 房间被 leave/destroyRoom 从 map 删除时也必须清；否则 allocateRoomId 会把同一个 id
- * 分给新房，旧定时器到点就会把新房按 lifetime 解散（用户报告：刚建的房被提示"120 分钟上限"）。
+ * 分给新房，旧定时器到点就会把新房按 lifetime 解散（报告：刚建的房被提示"120 分钟上限"）。
  */
 function clearLifetimeTimer(room) {
   if (!room) return;

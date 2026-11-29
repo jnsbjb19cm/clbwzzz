@@ -18,7 +18,7 @@ body {
   margin: 0;
   scroll-behavior: smooth;
   overflow-y: auto;
-  /* 2026-10-09：按用户要求全站先用宋体看效果（'SimSun' / 宋体）。 */
+  /* 2026-10-09：按要求全站先用宋体看效果（'SimSun' / 宋体）。 */
   font-family: 'SimSun', '宋体', 'Songti SC', 'Microsoft YaHei', serif;
   background: var(--bg);
   color: var(--text);
@@ -2980,12 +2980,12 @@ body.battle-immersive .top-ui {
 
 .ch-stage-chest { font-size: 0.65rem; position: absolute; top: -4px; right: -4px; }
 
-/* 2026-10-09（用户要求「去框」+「字变黑、用宋体、放大1.5倍」）：不画框，只留黑色宋体大字；
+/* 2026-10-09（要求「去框」+「字变黑、用宋体、放大1.5倍」）：不画框，只留黑色宋体大字；
    加一圈浅色描边只是因为游戏底图偏深，纯黑字不带描边会看不清。 */
 .bag-toast {
   position: fixed;
   left: 50%;
-  /* 2026-10-09（用户反馈「字有点向下，向上一些」）：50% → 44% */
+  /* 2026-10-09（反馈「字有点向下，向上一些」）：50% → 44% */
   top: 44%;
   transform: translate(-50%, -50%);
   padding: 0;
@@ -2998,7 +2998,7 @@ body.battle-immersive .top-ui {
   letter-spacing: .02em;
   color: #000;
   text-align: center;
-  /* 一行显示完（用户要求），不换行 */
+  /* 一行显示完（要求），不换行 */
   white-space: nowrap;
   text-shadow: 0 0 6px rgba(255, 255, 255, .95), 0 0 2px rgba(255, 255, 255, 1);
   z-index: 999;
@@ -3006,12 +3006,12 @@ body.battle-immersive .top-ui {
   box-shadow: none;
 }
 
-/* 2026-10-09（用户要求）：从**右侧淡入**飞到屏幕中心 → 停留 → 再**向上飞**淡出。
+/* 2026-10-09（要求）：从**右侧淡入**飞到屏幕中心 → 停留 → 再**向上飞**淡出。
    用 keyframes + JS 重播（classList.remove → void offsetWidth → add），
    比 transition 可靠（transition 在部分渲染下不触发）。
    BagView / ShopView / QuestView 三处 toast 共用 .bag-toast。
 
-   2026-10-09 修正（用户反馈「从右侧到中间卡顿一下、像往左挪了一段」）：
+   2026-10-09 修正（反馈「从右侧到中间卡顿一下、像往左挪了一段」）：
    根因是入场被我拆成了 16%/26%/32% 三帧（1.04 → .985 → 1 的放大回弹），
    而缓动是**逐段**生效的（每两帧之间都「先快后慢」），所以 16% 处减速、
    26% 处又加速 —— 看起来就是顿一下。现在入场只剩 0% → 26% 一整段，
@@ -3034,7 +3034,7 @@ body.battle-immersive .top-ui {
   opacity: 0;
 }
 
-/* 2026-10-09（用户要求「其他所有的这种文字都要这样」）：
+/* 2026-10-09（要求「其他所有的这种文字都要这样」）：
    全站所有浮动提示统一成同一套 —— 宋体黑色大字、无边框、**一行显示完**、
    从右侧淡入到屏幕中心 → 停留约 1.7s → 向上飞 270px 淡出。
    触发方式说明（无需改各处的 JS）：
@@ -3061,7 +3061,7 @@ body.battle-immersive .top-ui {
   font-size: 2.9rem;
   font-weight: 900;
   color: #000;
-  /* 一行显示完（用户要求），不换行 */
+  /* 一行显示完（要求），不换行 */
   white-space: nowrap;
   text-align: center;
   text-shadow: 0 0 6px rgba(255, 255, 255, .95), 0 0 2px rgba(255, 255, 255, 1);
@@ -4929,6 +4929,7 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
 }
 .worldmap-select-art {
   position: relative;
+  container-type: inline-size;
   width: min(100%, calc(96vh * 1.42993));
   max-height: 100%;
   aspect-ratio: 1500 / 1049;
@@ -5247,14 +5248,15 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
 }
 
 .worldmap-select-hotspots {
-  left: 55.55%;
-  top: 10.7%;
+  /* Painted row boundaries in bossmap.png (1500 x 1049): 138..945. */
+  left: 56%;
+  top: calc(138 / 1049 * 100%);
   right: auto;
   bottom: auto;
-  width: 37.15%;
-  height: 72.1%;
+  width: 30.5%;
+  height: calc(807 / 1049 * 100%);
   display: grid;
-  grid-template-rows: repeat(5, minmax(0, 1fr));
+  grid-template-rows: 172fr 158fr 158fr 158fr 161fr;
 }
 
 .worldmap-destination-row {
@@ -5262,22 +5264,24 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 47% 53%;
+  grid-template-columns: 57% 43%;
   grid-template-rows: 1fr 1fr;
   color: #2c2015;
 }
 
 .worldmap-destination-row .map-select-btn {
+  position: relative;
+  z-index: 1;
   grid-column: 1;
   grid-row: 1 / 3;
   align-self: end;
   justify-self: start;
   max-width: 100%;
-  margin: 0 0 4% 2%;
+  margin: 0 0 7% 3%;
   padding: 0;
   border: 0;
   color: #fff0a8;
-  font: 900 clamp(12px, 1.2vw, 22px)/1.05 'Microsoft YaHei', sans-serif;
+  font: 900 2.25cqw/1.1 'Microsoft YaHei', sans-serif;
   white-space: nowrap;
   text-shadow: 0 2px 2px #27160b, 1px 0 #27160b, -1px 0 #27160b;
   background: transparent;
@@ -5294,7 +5298,7 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
   display: flex;
   flex-direction: column;
   color: #332318;
-  font: 800 clamp(9px, .86vw, 16px)/1.15 'Microsoft YaHei', sans-serif;
+  font: 800 1.55cqw/1.2 'Microsoft YaHei', sans-serif;
   white-space: nowrap;
 }
 
@@ -5304,13 +5308,13 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
   grid-row: 2;
   align-self: center;
   justify-self: start;
-  min-width: 62%;
+  min-width: 90%;
   max-width: 94%;
-  padding: 4px 12px;
+  padding: .3cqw .5cqw;
   border: 2px solid #ffd69d;
   border-radius: 6px;
   color: #fff;
-  font: 900 clamp(10px, .92vw, 17px)/1.15 'Microsoft YaHei', sans-serif;
+  font: 900 1.65cqw/1.15 'Microsoft YaHei', sans-serif;
   text-align: center;
   white-space: nowrap;
   background: linear-gradient(#e4553e, #ad251d);
@@ -5318,6 +5322,16 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
 }
 
 .worldmap-destination-row .map-go-btn { cursor: pointer; }
+.worldmap-destination-thumbnail {
+  position: absolute;
+  left: .5%;
+  top: 3%;
+  width: 54%;
+  height: 93%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
 .worldmap-map-locked {
   color: #ddd;
   border-color: #d7d0bd;
@@ -5404,13 +5418,13 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
 .bag-actions-stack .bag-action { width: 100%; }
 .bag-qty-off { display: none; }
 /* 2026-10-09：储藏室改用独立容器 —— 之前渲染进 #bag-grid 会继承背包格子的 grid 样式，
-   整块被塞进一个 78px 格子、其余格子空着（用户报「格子占用全是空的 / 被压缩」）。
+   整块被塞进一个 78px 格子、其余格子空着（报「格子占用全是空的 / 被压缩」）。
    现在 #bag-grid 与 #bag-detail 隐藏，储藏室自己横跨第 2~3 列。 */
 .bag-grid-hidden { display: none; }
 .bag-storage-panel { grid-column: 2 / -1; display: block; min-height: 460px; overflow: auto; padding: 4px 8px; }
 .bag-storage-panel[hidden] { display: none; }
 .bag-storage-panel .storage-list { max-height: 62vh; }
-/* 2026-10-09（用户要求）：进储藏室页签时把左侧「人物 + 装备」整块收起来（它挡住储藏室了），
+/* 2026-10-09（要求）：进储藏室页签时把左侧「人物 + 装备」整块收起来（它挡住储藏室了），
    储藏室独占整行。 */
 .bag-body.bag-body-storage { grid-template-columns: minmax(0, 1fr); }
 .bag-body.bag-body-storage .bag-profile-panel { display: none !important; }
@@ -5423,7 +5437,7 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
    （那是 main.js 里最后一个加载的 CSS）。写在 style.css 会被它覆盖，所以这里不再重复定义，
    避免两个地方互相干扰、谁生效说不清。 */
 
-/* 2026-10-15 用户：可装备技能要能卸下来 → 槽位右上角「×」卸下热点 */
+/* 2026-10-15 ：可装备技能要能卸下来 → 槽位右上角「×」卸下热点 */
 .talent-slot.filled { position: relative; }
 .talent-unequip {
   position: absolute; top: 4px; right: 4px;

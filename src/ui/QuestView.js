@@ -1,4 +1,6 @@
+import { mergeQuestState } from '../data/QuestStateMerge.js';
 import { itemIconMarkup } from './ItemIcon.js';
+import { questIconMarkup, questExperienceIconMarkup } from './QuestIcon.js';
 import { authStore } from '../core/AuthStore.js';
 import { resolveCraftQuality } from '../core/constants.js';
 import { reconcileAdventureQuestClears } from '../core/AdventureQuestReconcile.js';
@@ -74,10 +76,10 @@ function loadState(){
   }catch{}
   return applyBackfillOnce(defaultState());
 }
-function saveState(state){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(normalizeState(state)));window.dispatchEvent(new CustomEvent('clbwz:quest-state'));}catch{}}
+function saveState(state){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mergeQuestState(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'), normalizeState(state))));window.dispatchEvent(new CustomEvent('clbwz:quest-state'));}catch{}}
 function escaped(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function brokenText(v){return /[?]/.test(String(v??''));}
-function rewardIcon(k){return'<i class="quest-reward-icon '+k+'" aria-hidden="true"></i>';}
+function rewardIcon(k){return k==='exp'?questExperienceIconMarkup():'<i class="quest-reward-icon '+k+'" aria-hidden="true"></i>';}
 /** 2026-10-09：悬浮详情 —— 卡牌显示品质/等级/三维/技能说明。 */
 function cardTip(card,cq){
   if(!card)return'';
@@ -278,7 +280,7 @@ export class QuestView{
     }
     if(changed)saveState(state);
     if(typeof window!=='undefined'){
-      // 2026-10-09：进度变了就通知已打开的任务面板刷新（用户报「买了东西/发了世界频道任务没反应」）。
+      // 2026-10-09：进度变了就通知已打开的任务面板刷新（报「买了东西/发了世界频道任务没反应」）。
       if(changed)window.dispatchEvent(new CustomEvent('clbwz:quest-progress',{detail:{event}}));
       for(const detail of completed)window.dispatchEvent(new CustomEvent('clbwz:quest-complete',{detail}));
     }
@@ -292,7 +294,7 @@ export class QuestView{
     window.addEventListener('clbwz:quest-progress',()=>{if(root.isConnected&&root.querySelector('.quest-page'))this.renderContent(root);},{signal:this._questEvents.signal});
     root.innerHTML=[
       '<div class="page quest-page quest-page-formal"><div class="quest-window">',
-      '<header class="quest-window-title"><h1>任务日志</h1><p>推进主线，处理支线委托，并领取日常、周常、成就与挑战奖励</p></header>',
+      '<header class="quest-window-title"><h1>任务</h1><p>推进主线，处理支线委托，并领取日常、周常、成就与挑战奖励</p></header>',
       '<div class="quest-workspace"><aside class="quest-category-rail" id="quest-category-rail"></aside>',
       '<section class="quest-list-panel"><div class="quest-list-panel-head"><h2 id="quest-list-title"></h2><span id="quest-list-meta"></span></div><div id="quest-list" class="quest-list"></div></section>',
       '<section id="quest-detail" class="quest-detail-parchment"></section></div></div><p id="quest-toast" class="bag-toast hidden"></p></div>',
@@ -321,7 +323,6 @@ export class QuestView{
     const level = Math.max(1, Math.floor(Number(playerLevel) || 1));
     if (level > Number(state._lastPlayerLevel || 0)) {
       state._lastPlayerLevel = level;
-      saveState(state);
     }
     syncCumulativeProgress(state, ownedItemCount);
     for (const [category, quests] of Object.entries(QUEST_GROUPS)) {
@@ -387,13 +388,13 @@ export class QuestView{
     root.querySelector('#quest-list-title').textContent=cat?.label||'任务';
     const active=entries.filter((e)=>!this.stateFor(e).claimed);
     root.querySelector('#quest-list-meta').textContent=this.category==='daily'?todayKey()+' 重置':this.category==='weekly'?weekKey()+' 周重置':active.length+' / '+entries.length+' 项';
-    const renderItem=(entry,index)=>{const s=this.stateFor(entry),pct=Math.min(100,s.progress/Math.max(s.goal,1)*100),selectedClass=String(entry.id)===String(selected?.id)?' selected':'',status=s.claimed?'已领取':s.ready?'可领取':s.progress+' / '+s.goal;return`<button type="button" class="quest-list-item ${selectedClass}${s.claimed?' claimed':''}" data-entry="${entry.id}"><span class="quest-list-icon quest-icon-${index%6}"></span><span class="quest-list-copy"><strong>${escaped(entry.name)}</strong><span>${escaped(entry.desc)}</span><span class="quest-list-progress"><i style="width:${pct}%"></i></span></span><em class="quest-list-state ${s.claimed?'claimed':s.ready?'ready':''}">${status}</em></button>`;};
+    const renderItem=(entry)=>{const s=this.stateFor(entry),pct=Math.min(100,s.progress/Math.max(s.goal,1)*100),selectedClass=String(entry.id)===String(selected?.id)?' selected':'',status=s.claimed?'已领取':s.ready?'可领取':s.progress+' / '+s.goal;return`<button type="button" class="quest-list-item ${selectedClass}${s.claimed?' claimed':''}" data-entry="${entry.id}">${questIconMarkup(entry)}<span class="quest-list-copy"><strong>${escaped(entry.name)}</strong><span>${escaped(entry.desc)}</span><span class="quest-list-progress"><i style="width:${pct}%"></i></span></span><em class="quest-list-state ${s.claimed?'claimed':s.ready?'ready':''}">${status}</em></button>`;};
     const completed=entries.filter((e)=>this.stateFor(e).claimed),list=root.querySelector('#quest-list');
     list.innerHTML=active.map(renderItem).join('')+(completed.length?'<div class="quest-list-section-sep">已完成</div>'+completed.map(renderItem).join(''):'');
     list.querySelectorAll('.quest-list-item').forEach((b)=>b.addEventListener('click',()=>{audio.playSfx('click');this.selected[this.category]=b.dataset.entry;this.renderContent(root);}));
     this.renderDetail(root,selected);
   }
-  /** 2026-10-09：任务文本里的 %玩家名% 显示玩家自己的昵称（取当前登录用户，读不到就回落「勇士」）。 */
+  /** 2026-10-09：任务文本里的 %玩家名% 显示玩家自己的昵称（取当前登录，读不到就回落「勇士」）。 */
   playerName(){
     const raw=this.player?.nickname??this.player?.name??authStore.snapshot?.profile?.nickname??authStore.user?.nickname??'';
     const name=String(raw).trim();
@@ -412,7 +413,7 @@ export class QuestView{
     if(entry.consumeGold)submitParts.push('金币 '+Math.max(0,Math.floor(Number(entry.consumeGold)||0)));
     for(const c of entry.consumeItems||[])submitParts.push(escaped(this.itemDb?.getById?.(Number(c.id))?.name||('道具 '+c.id))+' ×'+Math.max(0,Math.floor(Number(c.count)||0)));
     const submitNote=submitParts.length?('<section class="quest-detail-block"><h3>需要提交</h3><p>'+submitParts.join('、')+'（领奖时扣除）</p></section>'):'';
-    detail.innerHTML=['<div class="quest-parchment-inner"><p class="quest-detail-kicker">',escaped(label),'</p><h2>',escaped(entry.name),'</h2><div class="quest-parchment-rule"></div><section class="quest-detail-block"><h3>任务目标</h3><p>',escaped(entry.desc),'</p><div class="quest-detail-progress"><i style="width:',pct,'%"></i></div><span>',s.progress,' / ',s.goal,'</span></section><section class="quest-detail-block"><h3>任务说明</h3><p>',escaped(this.fillPlayerName(entry.story||entry.desc)),'</p></section>',submitNote,'<section class="quest-detail-block quest-detail-rewards"><h3>任务奖励</h3><div>',rewardChips(entry,this.cardDb,this.itemDb),'</div></section><footer class="quest-detail-footer">',action,'</footer></div>'].join('');
+    detail.innerHTML=['<div class="quest-parchment-inner"><p class="quest-detail-kicker">',escaped(label),'</p><h2>',escaped(entry.name),'</h2><div class="quest-parchment-rule"></div><section class="quest-detail-block"><h3>任务目标</h3><p>',escaped(entry.desc),'</p><div class="quest-detail-progress"><i style="width:',pct,'%"></i></div><span>',s.progress,' / ',s.goal,'</span></section><section class="quest-detail-block"><h3>详细描述</h3><p>',escaped(this.fillPlayerName(entry.story||entry.desc)),'</p></section>',submitNote,'<section class="quest-detail-block quest-detail-rewards"><h3>任务奖励</h3><div>',rewardChips(entry,this.cardDb,this.itemDb),'</div></section><footer class="quest-detail-footer">',action,'</footer></div>'].join('');
     detail.querySelector('.quest-detail-claim')?.addEventListener('click',()=>this.claim(root,entry));
   }
   recordClaim(category,entry,period=questPeriodKey(category)){
@@ -461,7 +462,7 @@ globalThis.__clbwzQuestDispatch = (event, data) => QuestView.dispatch(event, dat
 
 /**
  * 2026-10-09：自助排查入口。
- * 用户报「我买了卡包 / 在世界频道发了话，任务还是不涨」时，让他在控制台执行：
+ * 报「我买了卡包 / 在世界频道发了话，任务还是不涨」时，让他在控制台执行：
  *   clbwzQuestDebug()            → 看长期统计计数 + 这两个任务的实际进度/前置
  *   clbwzQuestDebug('mq08')      → 看指定任务的进度、是否满足前置
  * 这样一次就能分清是「事件没记上」还是「被前置门禁挡住」还是「界面没刷新」。

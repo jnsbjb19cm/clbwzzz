@@ -145,6 +145,9 @@ function createRoomToolOverlay(room, action) {
     </div>
   `;
   room.appendChild(overlay);
+  // The browser top layer preserves room ownership and bypasses stage scaling.
+  overlay.setAttribute('popover', 'manual');
+  overlay.showPopover();
   room.classList.add('room-tool-open');
 
   const close = () => closeRoomToolOverlay(room);

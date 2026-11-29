@@ -3,7 +3,7 @@ import { gameSettings } from '../core/GameSettingsStore20260910.js';
 import { lobbyMusicChoice, lobbyMusicSrc } from '../core/BattleClientFlags20260910.js';
 
 /**
- * 2026-10-09（用户要求）：首次进入游戏时弹一次「选择大厅音乐」，可以试听 A / B。
+ * 2026-10-09（要求）：首次进入游戏时弹一次「选择大厅音乐」，可以试听 A / B。
  *
  * 交互设计：
  *   - 点「音乐A / 音乐B」就是**试听**：直接切到那一首并播放（和正式播放走同一条路径，

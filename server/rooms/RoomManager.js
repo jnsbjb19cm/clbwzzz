@@ -2,7 +2,7 @@ const DISCONNECT_GRACE_MS = 30_000;
 import { getBossById } from '../../src/data/bossList.js';
 
 /** 房间规模 → 每队人数(1v1 / 2v2 / 3v3) */
-// 2026-10-11 用户：「古老密林/海底神殿显示地图不存在」→ 白名单只放了老 3 张 ✗
+// 2026-10-11 ：「古老密林/海底神殿显示地图不存在」→ 白名单只放了老 3 张 ✗
 // 新地图 id：8=古老密林 9=火焰 10=沙滩 11=海底神殿
 export const PVP_MAP_IDS = Object.freeze(['2', '4', '7', '8', '9', '10', '11']);
 export function rollPvpMap(previous = null, rng = Math.random) {
@@ -302,7 +302,7 @@ export class RoomManager {
     if (room.status !== 'waiting') throw new Error('战斗开始后不能切换地图');
     if (!PVP_MAP_IDS.includes(String(mapId))) throw new Error('地图不存在');
     room.mapId = String(mapId);
-    // 2026-10-11 用户：战斗准备随机 roll 都不对 → 玩家手动 roll 过就记下来，
+    // 2026-10-11 ：战斗准备随机 roll 都不对 → 玩家手动 roll 过就记下来，
     // 开战时不要再随机覆盖（原来第 386 行会重新 roll，把玩家选的图丢掉 ✗）
     room.mapChosen = true;
     this.resetReady(room);
@@ -394,7 +394,7 @@ export class RoomManager {
   markStarted(userId) {
     const room = this.canStart(userId);
     this.fillRandomBots(room);
-    // 2026-10-11 用户实测：房间选「黄沙(7)」，战场却是「海底神殿(11)」→ 证明这次**开战重新 roll** 就是元凶 ✗
+    // 2026-10-11 实测：房间选「黄沙(7)」，战场却是「海底神殿(11)」→ 证明这次**开战重新 roll** 就是元凶 ✗
     // 处理：**彻底取消开战时的重新 roll**。
     //   · 每局的随机性已经由 createRoom 的 rollPvpMap() 提供 ✔
     //   · 玩家在房间 roll 过的地图必须被尊重 ✔

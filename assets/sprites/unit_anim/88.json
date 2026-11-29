@@ -19,7 +19,7 @@
   },
   "drawFootY": {
     "default": 0.6388888888888888,
-    "attacking": 0.6979166666666666
+    "death": 0.6979166666666666
   },
   "footOpaqueInset": 0,
   "scaleBoost": 1.12,
@@ -48,7 +48,7 @@
       ],
       "loop": true
     },
-    "attacking": {
+    "death": {
       "frameRate": 12,
       "frames": [
         {

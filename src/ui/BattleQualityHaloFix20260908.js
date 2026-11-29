@@ -56,7 +56,7 @@ export function preloadQualityDiscMaterial() {
 }
 
 export function paintQualityDisc(ctx, cx, cy, quality) {
-  // 2026-10-13 用户：开关默认关闭 -> 劣质(1)/普通(2) 不画品质底座；精品(3)及以上照常显示。
+  // 2026-10-13 ：开关默认关闭 -> 劣质(1)/普通(2) 不画品质底座；精品(3)及以上照常显示。
   // 放在这里是因为本函数是**唯一收口**：BattleQualityHaloFix(本文件) 与 BattleUnitHaloFinal
   // 两个绘制点都调用它 —— 在这里拦一次，任何新增绘制点也自动受控。
   const __quality = normalizeCraftQuality(quality);

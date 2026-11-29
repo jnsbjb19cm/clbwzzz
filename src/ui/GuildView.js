@@ -132,10 +132,39 @@ export class GuildView {
         <button id="guild-leave-btn" type="button" style="padding:6px 12px;border-radius:6px;border:0;background:#6a3a3a;color:#fff;cursor:pointer;">退出公会</button>
       </div>
       <div class="reference-guild-layout"><div id="guild-detail"></div>
-        <aside class="reference-guild-notice"><h3>公会公告</h3><p>${esc(g.notice || g.announcement || '暂无公会公告。')}</p>
+        <aside class="reference-guild-notice"><header class="guild-notice-bar"><h3>公会公告</h3>${normalizedRole === 'president' ? '<button type="button" data-edit-notice>编辑公告</button>' : ''}</header>
+          <p data-notice-body>${esc(g.notice || g.announcement || '暂无公会公告。')}</p>
+          ${normalizedRole === 'president' ? `<form class="guild-notice-editor" hidden><label>公告内容<textarea rows="5" maxlength="300" aria-label="公告内容"></textarea></label>
+            <div><button type="submit">保存公告</button><button type="button" data-cancel-notice>取消</button></div><small>最多 300 字，留空可清除公告</small></form>` : ''}
+          <span data-notice-status role="status"></span>
           <h3>公会说明</h3><p>成员可在公会仓库中存取非绑定物品；操作仍遵循当前公会权限。会长可管理成员职位并升级公会，有审批权限的成员可处理入会申请。</p></aside>
       </div>`;
     el.firstElementChild.classList.add('reference-guild-summary');
+    const edit = el.querySelector('[data-edit-notice]');
+    if (edit) {
+      const form = el.querySelector('.guild-notice-editor');
+      const field = form.querySelector('textarea');
+      const body = el.querySelector('[data-notice-body]');
+      const status = el.querySelector('[data-notice-status]');
+      const close = () => { form.hidden = true; edit.hidden = body.hidden = false; edit.focus(); };
+      edit.onclick = () => {
+        field.value = g.notice ?? g.announcement ?? '';
+        status.textContent = ''; edit.hidden = body.hidden = true; form.hidden = false; field.focus();
+      };
+      form.querySelector('[data-cancel-notice]').onclick = close;
+      form.onsubmit = async event => {
+        event.preventDefault();
+        if (field.disabled) return;
+        for (const control of form.elements) control.disabled = true;
+        try {
+          const saved = await this.api.post(`/guild/${g.guildId}/notice`, { notice: field.value });
+          g.notice = saved.notice;
+          body.textContent = saved.notice || '暂无公会公告。';
+          close(); status.textContent = '公告已保存';
+        } catch (error) { status.textContent = error.message || '保存失败，请重试'; }
+        finally { for (const control of form.elements) control.disabled = false; }
+      };
+    }
 
     el.querySelector('#guild-members-btn').addEventListener('click', () => this.showMembers(g.guildId));
     el.querySelector('#guild-upgrade-btn')?.addEventListener('click', async () => {
@@ -178,12 +207,30 @@ export class GuildView {
     el.innerHTML = `
       <div class="reference-guild-members">
         <h4>公会成员 · ${data.members.length} 人</h4>
+        <div class="town-filterbar"><input data-member-search type="search" aria-label="搜索成员昵称" placeholder="搜索成员昵称"><label><input data-online-only type="checkbox"> 仅看在线</label></div>
         <div class="reference-guild-table-scroll"><table><thead><tr><th>名称</th><th>职位</th><th>等级</th><th>荣誉</th><th>状态</th><th>管理</th></tr></thead><tbody>
         ${data.members.map((m) => `
-          <tr><td>${esc(m.nickname || '玩家')}</td><td>${esc(m.roleLabel || ROLE_LABEL[normalizeGuildRole20260906(m.role)])}</td><td>${Number(m.level) || 1}</td><td>${Number(m.honor) || 0}</td><td>${m.online ? '在线' : '离线'}</td><td>${roleControls(m)}</td></tr>`).join('')}
+          <tr><td>${esc(m.nickname || '玩家')}</td><td class="guild-rank">${esc(m.roleLabel || ROLE_LABEL[normalizeGuildRole20260906(m.role)])}</td><td>${Number(m.level) || 1}</td><td>${Number(m.honor) || 0}</td><td><span class="guild-presence${m.online ? ' online' : ''}">${m.online ? '在线' : '离线'}</span></td><td>${roleControls(m)}</td></tr>`).join('')}
         </tbody></table></div>
       </div>`;
 
+    const search = el.querySelector('[data-member-search]');
+    const online = el.querySelector('[data-online-only]');
+    const empty = document.createElement('p');
+    empty.className = 'town-filter-empty';
+    empty.textContent = '没有匹配的成员';
+    el.querySelector('.reference-guild-table-scroll').after(empty);
+    const filterMembers = () => {
+      let visible = 0;
+      const query = search.value.trim().toLocaleLowerCase();
+      el.querySelectorAll('tbody tr').forEach((row,index) => {
+        row.hidden = !row.cells[0].textContent.toLocaleLowerCase().includes(query) || (online.checked && !data.members[index].online);
+        if (!row.hidden) visible++;
+      });
+      empty.hidden = visible > 0;
+    };
+    search.oninput = online.onchange = filterMembers;
+    filterMembers();
     el.querySelectorAll('[data-guild-role-change]').forEach((btn) => btn.addEventListener('click', async () => {
       const userId = Number(btn.dataset.guildRoleChange);
       const role = String(btn.dataset.guildNextRole || '');

@@ -99,7 +99,8 @@ function syncPvpBarrierLayer(view, root) {
     const ratio = Math.max(0, Math.min(1, hp / maxHp));
     element.classList.toggle('destroyed', !barrier);
     element.dataset.team = barrier?.team ?? (col === BUFFER_COLS[0] ? 'player' : 'enemy');
-    element.title = barrier ? `${barrier.name} ${Math.ceil(hp)}/${Math.ceil(maxHp)}` : '壁垒已摧毁';
+    const label = barrier ? `${barrier.name} ${Math.ceil(hp)}/${Math.ceil(maxHp)}` : '壁垒已摧毁';
+    if (element.getAttribute('aria-label') !== label) element.setAttribute('aria-label', label);
     const fill = element.querySelector('.battle-obstacle-hp > i');
     if (fill) fill.style.width = `${(ratio * 100).toFixed(2)}%`;
   }
@@ -121,7 +122,7 @@ function installBattlefieldLayers(view, root) {
   overlay.classList.add('battle-placement-layer');
   wrap.__battleView = view;
 
-  // 2026-10-11 用户：「沃里尔还不是那个地图」→ 真凶：这里**没传 bossId** ✗
+  // 2026-10-11 ：「沃里尔还不是那个地图」→ 真凶：这里**没传 bossId** ✗
   // 于是重新解析成 grass 并覆盖掉 BattleView 已经设好的 BOSS 场景背景。
   const bg = resolveBattleBackground(view.engine?.stage, {
     trainingMode: view.trainingMode,
@@ -130,7 +131,7 @@ function installBattlefieldLayers(view, root) {
     bossId: view?.pvp?.bossId ?? view?.bossId ?? null,
     trainingMap: view?.trainingMap ?? null,
   });
-  // 2026-10-11 用户：火焰地图的柱子被画成沙丘 → 根因是**柱子有多个写入者** ✗
+  // 2026-10-11 ：火焰地图的柱子被画成沙丘 → 根因是**柱子有多个写入者** ✗
   // PVP 场景的权威绘制者是 PvpRound3ReferenceFinal（它认识新地图），
   // 它跑过之后这里再写一次就会把柱子覆盖回旧场景 ✗ → 因此跳过。
   const paintedByAuthority =
@@ -255,25 +256,28 @@ export function installBattlefieldGridRebuild() {
     overlay.classList.toggle('hidden', !show);
     overlay.classList.toggle('placement-active', show);
     overlay.classList.toggle('skill-placement-active', skillTarget);
-    overlay.setAttribute('aria-hidden', show ? 'false' : 'true');
+    const hidden = String(!show);
+    if (overlay.getAttribute('aria-hidden') !== hidden) overlay.setAttribute('aria-hidden', hidden);
     syncPvpBarrierLayer(this, root);
 
+    const card = skillTarget ? this.engine.skills.getSkillCard(this.engine.skills.pendingSkillId)
+      : this.engine.deck?.[this.engine.selectedHandIndex]?.card;
+    const art = Number(card?.spriteRes ?? card?.res ?? card?.id);
+    const preview = show && art > 0 && this.dragHandIndex == null ? `url("/sprites/cards/${art}.png")` : '';
+    if (overlay._previewArt !== preview) {
+      overlay._previewArt = preview;
+      overlay.style.setProperty('--placement-art', preview || 'none');
+    }
     if (!show) return;
 
     for (const cell of overlay.querySelectorAll('.place-grid-cell')) {
       const lane = Number(cell.dataset.lane);
       const col = Number(cell.dataset.col);
-      cell.className = `place-grid-cell zone-${zoneForCol(col)}`;
-      if (skillTarget) {
-        cell.classList.add('skill-target-ok');
-        if (lane === hoverLane && col === hoverCol) cell.classList.add('skill-target-hover');
-        continue;
-      }
-      const state = this.getPlaceCellState(lane, col);
-      cell.classList.add(state);
-      if (state === 'place-ok' && lane === hoverLane && col === hoverCol) {
-        cell.classList.add('place-hover');
-      }
+      const state = skillTarget ? 'skill-target-ok' : this.getPlaceCellState(lane, col);
+      const hovered = lane === hoverLane && col === hoverCol;
+      const hoverClass = !hovered ? '' : skillTarget ? ' skill-target-hover' : state === 'place-ok' ? ' place-hover' : '';
+      const classes = `place-grid-cell zone-${zoneForCol(col)} ${state}${hoverClass}`;
+      if (cell.className !== classes) cell.className = classes;
     }
   };
 

@@ -1,4 +1,4 @@
-/* 全屏场地：战场铺满 game-container(用户要求)，柱/血池/手牌浮在战场上方 */
+/* 全屏场地：战场铺满 game-container()，柱/血池/手牌浮在战场上方 */
 body.battle-immersive .game-container.battlefield-grid-system .battlefield-wrap.battlefield-grid-v2 {
   position: absolute !important;
   left: 0 !important;
@@ -247,3 +247,6 @@ body.battle-immersive .battlefield-grid-v2 .battle-obstacle.destroyed {
     border-width: 1px !important;
   }
 }
+
+.place-grid-cell:is(.skill-target-hover,.place-hover)::after {content:"";position:absolute;inset:6%;background:var(--placement-art,none) center/contain no-repeat;opacity:.86;pointer-events:none;filter:drop-shadow(0 2px 3px #172220)}
+.place-grid-cell:is(.skill-target-hover,.place-hover) {position:relative}

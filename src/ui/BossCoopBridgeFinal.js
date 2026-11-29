@@ -5,6 +5,7 @@ import { roomDeckGroup20260912, selectedBattleDeck20260912 } from './DeckGroupPr
 import { BattleView } from './BattleView.js';
 import { RoomView } from './RoomView.js';
 import { ensurePlayerStands } from './PvpCombatPolishFinal.js';
+import './BossDefenseWaves20261116.css';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.bossCoopBridgeFinal');
 
@@ -21,12 +22,66 @@ function bossTitle(room, snapshot = null) {
   return snapshot?.title || room?.name || `BOSS：${difficulty}`;
 }
 
-function decorateBossBattle(view, snapshot = null) {
+/**
+ * 2026-11-16：海底神殿「抵御 13 波」HUD。
+ * snapshot.defense 只在 wave 防御 BOSS 关卡出现；普通 BOSS/森林 BOSS 不显示。
+ */
+export function updateDefenseHud(view, snapshot = null) {
+  const page = view?.viewRoot?.querySelector?.('.battle-page');
+  if (!page) return null;
+  const defense = snapshot?.defense;
+  let hud = page.querySelector('#boss-defense-hud');
+  if (!defense) {
+    hud?.remove();
+    return null;
+  }
+  if (!hud) {
+    hud = document.createElement('section');
+    hud.id = 'boss-defense-hud';
+    hud.className = 'boss-defense-hud';
+    hud.innerHTML = [
+      '<b>海底神殿 · 波次防御</b>',
+      '<span data-defense-text></span>',
+      '<i class="boss-defense-bar"><em data-defense-fill></em></i>',
+      '<small>成功抵御 13 波即可通关（BOSS 受神殿结界保护）</small>',
+    ].join('');
+    page.append(hud);
+  }
+  const total = Math.max(1, Number(defense.total) || 13);
+  const wave = Math.max(0, Math.min(total, Number(defense.wave) || 0));
+  const cleared = Math.max(0, Math.min(total, Number(defense.cleared) || 0));
+  const active = Boolean(defense.active);
+  const remaining = Math.max(0, Number(defense.remaining) || 0);
+  const nextIn = Math.max(0, Number(defense.nextIn) || 0);
+  const waveTotal = Math.max(0, Number(defense.waveTotal) || 0);
+  const text = hud.querySelector('[data-defense-text]');
+  if (text) {
+    text.textContent = active
+      ? `第 ${wave}/${total} 波 · 敌军 ${remaining} · ${wave < total ? `下一波 ${Math.ceil(nextIn)}s` : '最后一波'}`
+      : (cleared >= total
+        ? `已抵御全部 ${total} 波`
+        : `已抵御 ${cleared}/${total} 波 · 下一波${nextIn > 0 ? ` ${Math.ceil(nextIn)}s` : '准备中'}`);
+  }
+  const fill = hud.querySelector('[data-defense-fill]');
+  if (fill) {
+    const currentWaveProgress = active && waveTotal > 0
+      ? (waveTotal - Math.min(waveTotal, remaining)) / waveTotal
+      : 0;
+    fill.style.width = `${Math.round(((cleared + currentWaveProgress) / total) * 100)}%`;
+  }
+  hud.dataset.wave = String(wave);
+  hud.dataset.cleared = String(cleared);
+  hud.dataset.remaining = String(remaining);
+  return hud;
+}
+
+export function decorateBossBattle(view, snapshot = null) {
   const root = view.viewRoot;
   root?.querySelector?.('.battle-page')?.classList.add('coop-boss-battle');
   const title = bossTitle(view.pvp?.room, snapshot);
+  const defense = snapshot?.defense;
   const stage = root?.querySelector?.('.immersive-stage');
-  if (stage) stage.textContent = `☠ ${title}`;
+  if (stage) stage.textContent = defense ? `☠ ${title} · 抵御${defense.total}波` : `☠ ${title}`;
   const wrap = root?.querySelector?.('.battle-game-wrap');
   if (wrap) {
     wrap.dataset.battleMode = 'boss';
@@ -41,13 +96,17 @@ function decorateBossBattle(view, snapshot = null) {
   const bossUid = Number((snapshot?.units ?? []).find((unit) => unit.boss)?.uid);
   const bossCardId = Number(snapshot?.boss?.cardId);
   const bossData = (snapshot?.units ?? []).find((unit) => Number(unit.uid) === bossUid || unit.boss);
-  const bossUnit = (view.engine?.units ?? []).find((unit) =>
-    (bossUid && Number(unit.uid) === bossUid)
-      || (bossCardId && Number(unit.cardId) === bossCardId && unit.team === 'enemy'));
+  // A minion may share the boss card id; an authoritative UID must take precedence.
+  const bossUnit = (view.engine?.units ?? []).find((unit) => bossUid
+    ? Number(unit.uid) === bossUid
+    : (unit.isBoss || unit.pvpBoss) && Number(unit.cardId) === bossCardId && unit.team === 'enemy');
   if (bossUnit) {
     bossUnit.name = bossName;
     bossUnit.isBoss = true;
     bossUnit.pvpBoss = true;
+    bossUnit.bossCommanderOnly = true;
+    bossUnit.atk = 0;
+    bossUnit.attackingBase = false;
     bossUnit.moveSpeed = 0;
     bossUnit.__bossDisplayScale = Math.max(
       1,
@@ -56,6 +115,7 @@ function decorateBossBattle(view, snapshot = null) {
   }
 
   document.body.classList.add('pvp-battle-active', 'boss-coop-active');
+  updateDefenseHud(view, snapshot);
   if (view.engine?.status === 'playing' && snapshot?.status !== 'finished') audio.playBgm('boss', { fade: true });
 }
 

@@ -7,22 +7,22 @@ export const SKILL_RESOURCE_ID = Object.freeze({
 });
 
 export const SKILL_ANIMATION_DURATION = Object.freeze({
-  500: 1.23,
-  501: 2.76,
+  500: 61 / 49.4,
+  501: 129 / 46.8,
   502: 0.85,
   503: 0.85,
-  506: 1.04,
+  506: 35 / 33.8,
   507: 0.85,
   514: 0.85,
-  517: 0.85,
+  517: 51 / 59.8,
   523: 1.25,
   529: 0.85,
   530: 0.85,
   531: 0.85,
   532: 0.85,
   533: 0.85,
-  534: 1.11,
-  535: 1.79,
+  534: 49 / 44.2,
+  535: 84 / 46.8,
   536: 0.85,
   537: 1.65,
   539: 0.85,
@@ -42,6 +42,12 @@ export function resolveSkillResourceId(skillId) {
 export const SKILL_PLAYBACK_RATE = 0.72;
 export const ICE_WHEEL_TRAIL_SECONDS = 2;
 
+// Coordinates inside the exported frame, not an offset in battlefield cells.
+// 500 frame 55: shockwave bounds center (183,126), frame 366x230.
+export const SKILL_SOURCE_ANCHORS = Object.freeze({
+  500: Object.freeze({ x: 183, y: 126 }),
+});
+
 export function getSkillAnimationDuration(skillId, fallback = 0.9) {
   const sourceDuration = SKILL_ANIMATION_DURATION[resolveSkillResourceId(skillId)] ?? fallback;
   return sourceDuration / SKILL_PLAYBACK_RATE;
@@ -51,8 +57,15 @@ export function getSkillAnimationDuration(skillId, fallback = 0.9) {
  * Full visual lifetime for one cast. Meteor Rain intentionally plays the
  * original 517 sequence twice; Firebird has its own single-pass animation.
  */
+export function getElementArrowImpactTime(skillId) {
+  return ({526: 0.10, 527: 2, 528: 0.24})[skillId];
+}
+
 export function getSkillVisualDuration(skillId, fallback = 0.9) {
   const id = Number(skillId);
+  if (id === 526) return 0.52;
+  if (id === 527) return 2.40;
+  if (id === 528) return 0.68;
   const onePass = getSkillAnimationDuration(id, fallback);
   if (id === 535) return onePass + ICE_WHEEL_TRAIL_SECONDS;
   if (id === 517) return Math.max(1.2, onePass * 2);
@@ -135,7 +148,7 @@ export function getSkillTailHoldFrames(skillId) {
 export const FULLSCREEN_COVER_SCALE = 0.72;
 
 /**
- * 个别技能的相对比例（乘在基准值上）。陨石雨(517) 用户反馈仍偏大，再小一档：
+ * 个别技能的相对比例（乘在基准值上）。陨石雨(517) 反馈仍偏大，再小一档：
  * 0.8333 × 0.72 ≈ 0.6。幻火鸟(537) 借的是 517 的素材，会跟随同一缩放。
  *
  * 用相对比例而不是绝对值，是为了让设置页的滑条仍然能整体缩放（否则单独写死的技能不会跟着动）。
@@ -189,27 +202,28 @@ export function shouldInterpolateFrames(skillId) {
 }
 
 /**
- * Gameplay resolution timing is independent from visual playback timing.
+ * Shared local/server resolution clock: defined cast animations finish before resolution.
  * - 527 雷鳴之箭: requested 2-second cast delay.
- * - 518 圣盾术 / 547 铁壳功: true instant effects.
- * Other skills retain the established animation-linked timing.
+ * - TalentRegistry 标注“瞬间”的技能及暴风雪：效果立即结算，视觉继续播放。
+ * Persistent terrain and decorative tails do not extend the cast wind-up.
+ * Skills without defined animation assets retain their previous fallback pending artwork.
  */
-/**
- * 命中瞬间在动画里的进度（0~1）。默认 0.42（历史值）。
- *
- * 2026-09-12：**番茄炸弹 500 实测不一样** —— skill_anim/500 共 61 帧，
- * 第 0~27 帧是番茄下落，**第 28~31 帧才是落地起爆**（像素统计：填充量 257 → 1576），
- * 也就是命中瞬间在 **~50%** 而不是 42%。之前按 42% 结算，伤害数字比爆炸画面早出约 0.14 秒
- * （用户报告："番茄炸弹的伤害出的时机不对"）。
- */
-export const SKILL_IMPACT_RATIO = Object.freeze({
-  500: 0.50,
-});
-
 export function getSkillResolutionDelay(skillId, fallback = 0.9) {
   const id = Number(skillId);
-  if (id === 527) return 2;
-  if (id === 518 || id === 547) return 0;
-  if (id === 517 || id === 537) return getSkillVisualDuration(id, fallback);
-  return getSkillAnimationDuration(id, fallback) * (SKILL_IMPACT_RATIO[id] ?? 0.42);
+  if (INSTANT_SKILL_IDS.includes(id)) return 0;
+  if (id === 527 || id === 528) return getElementArrowImpactTime(id);
+  // 神圣复苏不是瞬发；缺少独立素材时也保留完整的施法等待。
+  if (id === 559) return getSkillVisualDuration(id, fallback);
+  // Persistent fire is a damage field, not a ten-second wind-up. Preserve its ignition rule.
+  if (id === 507) return getSkillAnimationDuration(id, fallback) * 0.42;
+  // Ice left behind is decorative: resolve after the wheel's pass, not after its trail fades.
+  if (id === 535) return getSkillAnimationDuration(id, fallback);
+  if (SKILL_ANIMATION_DURATION[resolveSkillResourceId(id)] != null) {
+    return getSkillVisualDuration(id, fallback);
+  }
+  // Missing animations are reported separately; do not invent a new delay for absent assets.
+  return getSkillAnimationDuration(id, fallback) * 0.42;
 }
+
+// Explicit gameplay metadata, checked against TalentRegistry descriptions by regression tests.
+export const INSTANT_SKILL_IDS = Object.freeze([502, 503, 504, 518, 522, 526, 529, 532, 539, 541, 547, 550]);
