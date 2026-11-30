@@ -12,7 +12,9 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
   /** 图鉴：未获得的卡是否显示为剪影。默认关 —— 也就是正常显示立绘。 */
   gallerySilhouetteUnowned: false,
   classicCardTooltip: true,
-  cityRiverMotion: 'system',
+  /** 2026-11-30（用户要求）：主城水流/猫头鹰等大厅动态动画**默认开启**（始终播放）。
+   *  仍可在设置里改成「跟随系统动画设置」或「静止」；已选「静止」的老玩家不受影响。 */
+  cityRiverMotion: 'play',
   smithyStarReveal: true,
   /** 全屏技能特效大小（1 = 铺满整个画布）。0.72 与代码默认值一致。 */
   fullscreenFxScale: 0.72,
@@ -58,7 +60,7 @@ function clampFxScale(value) {
 }
 
 function normalize(key, value) {
-  if (key === 'cityRiverMotion') return ['system', 'play', 'still'].includes(value) ? value : 'system';
+  if (key === 'cityRiverMotion') return ['system', 'play', 'still'].includes(value) ? value : 'play';
   if (key === 'fullscreenFxScale') return clampFxScale(value);
   if (key === 'graphicsQuality') {
     const raw = String(value ?? '');
