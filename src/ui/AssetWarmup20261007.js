@@ -14,7 +14,6 @@
  *
  * 预热内容：
  *   A. 战斗图集(parts / effect / item) + 4 个全局状态特效包(freeze/vertigo/bump/qualityLightCircle)
- *   B. 全部 28 个子弹动画包（≈6MB，敌人开火也用这些包）
  *   C. 玩家**当前出战卡组**：单位动画 + 子弹 + 卡面 + 英雄技能动画
  *   D. 关键音频（BGM / 常用音效）
  * 不预热：全部单位动画（158 张 ≈156MB）、全部背景（≈67MB）—— 太大，按需加载即可。
@@ -30,11 +29,6 @@ const PATCH_FLAG = Symbol.for('clbwz.assetWarmup20261007');
 const RUN_FLAG = Symbol.for('clbwz.assetWarmup20261007.running');
 
 export const ASSET_WARMUP_20261007 = Object.freeze({
-  /** assets/sprites/bullets/anim/*.json —— 目前共 28 个包，新增包时补进来即可 */
-  bulletAnimRes: Object.freeze([
-    '1', '4', '9', '10', '14', '17', '18', '20', '25', '46', '47', '48', '50', '54',
-    '58', '63', '70', '72', '76', '82', '83', '84', '91', '92', '98', '104', '115', '118',
-  ]),
   globalFx: Object.freeze(['freeze', 'vertigo', 'bump', 'qualityLightCircle']),
   audio: Object.freeze([
     '/assets/sound/music/scene.mp3',
@@ -129,9 +123,6 @@ export async function runAssetWarmup20261007({ force = false } = {}) {
   await step('atlas:presentation', () => preloadPresentationAtlas());
   await step('fx:global', () => Promise.all(cfg.globalFx.map((name) => renderer.requestGlobalFx(name))));
 
-  // B. 全部子弹动画包
-  await step('bullets:all', () => pool(cfg.bulletAnimRes, cfg.concurrency, (res) => renderer.requestBulletAnim(res)));
-
   // C. 出战卡组 + 英雄技能
   await step('deck:units', async () => {
     const deckSlots = loadBattleDeckSlots20260911(instance.cardInventory, instance.db) ?? [];
@@ -149,6 +140,7 @@ export async function runAssetWarmup20261007({ force = false } = {}) {
     await pool([...resSet], cfg.concurrency, async (res) => {
       await renderer.requestSprite(res);
       await renderer.requestBullet(res);
+      await renderer.requestBulletAnim(res);
     });
   });
   await step('deck:skills', async () => {

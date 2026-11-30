@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { decodeUnitColumns } from './AuthorityUnitColumns.js';
 
 // 2026-09-11 跨机：开发模式用当前主机名（局域网 IP 访问时自动连同一台机器的 3001）。
 const DEV_SOCKET_HOST = (() => {
@@ -23,11 +24,17 @@ export class SocketClient {
     if (!this.socket) {
       this.socket = io(this.url, {
         autoConnect: false,
-        auth: { token: this.getToken() },
+        auth: { token: this.getToken(), unitColumns: 1 },
         transports: ['websocket', 'polling'],
       });
+      this.socket.prependAny((event, snapshot) => {
+        if (event === 'pvp:authority:snapshot' && snapshot?.unitColumns) {
+          snapshot.units = decodeUnitColumns(snapshot.unitColumns);
+          delete snapshot.unitColumns;
+        }
+      });
     }
-    this.socket.auth = { token: this.getToken() };
+    this.socket.auth = { token: this.getToken(), unitColumns: 1 };
     this.socket.connect();
     return this.socket;
   }

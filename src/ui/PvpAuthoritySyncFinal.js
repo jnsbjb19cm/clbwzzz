@@ -460,9 +460,6 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
   engine.impactFx ??= [];
   engine.bumpFx ??= [];
 
-  view.lastHandKey = '';
-  view.lastInfoKey = '';
-  view.lastSkillKey = '';
   setStatus(view, `服务器同步 · ${snapshot.t?.toFixed?.(1) ?? snapshot.t ?? 0}s`, true);
 }
 

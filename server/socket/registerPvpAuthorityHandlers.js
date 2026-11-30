@@ -1,3 +1,4 @@
+import { encodeUnitColumns } from '../../src/network/AuthorityUnitColumns.js';
 import { attachBattleReport, settleBattleReport } from '../battle/AuthorityBattleReport.js';
 import { recordAuthorityPvpResult } from './SystemAnnouncementService.js';
 import { roomManager } from '../rooms/RoomManager.js';
@@ -395,19 +396,29 @@ function emitPersonalized(
 ) {
   const seq = ++entry.seq;
   const world = buildWorldSnapshot(entry, seq, { includeProjectiles });
+  let compactWorld;
+  const worldForSocket = socketId => {
+    if (eventName !== 'pvp:authority:snapshot' || world.units.length < 8
+      || io.sockets?.sockets?.get(socketId)?.handshake.auth?.unitColumns !== 1) return world;
+    if (!compactWorld) {
+      const { units, ...shared } = world;
+      compactWorld = { ...shared, unitColumns: encodeUnitColumns(units) };
+    }
+    return compactWorld;
+  };
   const excluded = excludeUserId == null ? null : Number(excludeUserId);
   for (const member of room.members.values()) {
     if (!member.socketId || (excluded != null && Number(member.userId) === excluded)) continue;
     io.to(member.socketId).emit(
       eventName,
-      buildSnapshot(entry, member.userId, seq, world, { includeProjectiles }),
+      buildSnapshot(entry, member.userId, seq, worldForSocket(member.socketId), { includeProjectiles }),
     );
   }
   for (const [spectatorUserId, socketId] of entry.spectators ?? []) {
     if (!socketId || (excluded != null && Number(spectatorUserId) === excluded)) continue;
     io.to(socketId).emit(
       eventName,
-      buildSpectatorSnapshot(entry, spectatorUserId, seq, world, { includeProjectiles }),
+      buildSpectatorSnapshot(entry, spectatorUserId, seq, worldForSocket(socketId), { includeProjectiles }),
     );
   }
 }

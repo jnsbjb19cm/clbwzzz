@@ -1,3 +1,4 @@
+import { serveClientBundles } from './clientBundles.js';
 import { AUTHORITY_TRANSPORT_OPTIONS } from './socket/AuthorityTransportOptions.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -157,6 +158,8 @@ if (fs.existsSync(resourcesDir)) {
 
 const distDir = path.resolve(__dirname, '../dist');
 const indexHtml = path.join(distDir, 'index.html');
+const bundleDir = path.join(distDir, 'assets');
+if (fs.existsSync(bundleDir)) app.use('/assets', serveClientBundles(bundleDir));
 app.use(express.static(distDir, {
   maxAge: '1d',
   setHeaders(res, filePath) {

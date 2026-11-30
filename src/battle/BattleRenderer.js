@@ -591,11 +591,11 @@ export class BattleRenderer {
   }
 
   ensureSprites(engine) {
-    void this.requestItemAtlas();
+    if (!this.itemAtlasImage && !this.itemAtlasLoading) void this.requestItemAtlas();
     const resSet = engine.getBattleSpriteRes();
     for (const res of resSet) {
-      this.requestSprite(res);
-      this.requestBullet(res);
+      if (!this.spriteCache.has(res) && !this.loadingRes.has(res)) this.requestSprite(res);
+      if (!this.bulletCache.has(res) && !this.loadingBullets.has(res)) this.requestBullet(res);
     }
     unitAnimPlayer.ensureLoaded(resSet);
   }

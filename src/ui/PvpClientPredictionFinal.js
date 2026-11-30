@@ -15,9 +15,14 @@ function finite(value, fallback = 0) {
 }
 
 function snapshotByUid(view) {
-  return new Map(
-    (view.__pvpLatestSnapshot?.units ?? []).map((data) => [Number(data.uid), data]),
-  );
+  const rows = view.__pvpLatestSnapshot?.units;
+  if (!view.__predictionByUid || view.__predictionRows !== rows) {
+    const index = new Map();
+    for (const row of rows ?? []) index.set(Number(row.uid), row);
+    view.__predictionRows = rows;
+    view.__predictionByUid = index;
+  }
+  return view.__predictionByUid;
 }
 
 function activeVisualAction(unit, now) {
@@ -38,8 +43,27 @@ function isEnemy(a, b) {
     && b.team !== 'neutral';
 }
 
-function contactEnemy(view, unit) {
-  return (view.engine?.units ?? []).find((target) =>
+// Lanes can be fractional during interpolation. Around a bucket boundary use
+// the original order so targets within 0.01 and equidistant ties stay correct.
+function frameLaneTargets(units) {
+  let lanes;
+  return unit => {
+    const lane = finite(unit.lane);
+    if (Math.round(lane - 0.01) !== Math.round(lane + 0.01)) return units;
+    if (!lanes) {
+      lanes = new Map();
+      for (const target of units) {
+        const key = Math.round(finite(target.lane));
+        if (!lanes.has(key)) lanes.set(key, []);
+        lanes.get(key).push(target);
+      }
+    }
+    return lanes.get(Math.round(lane)) ?? [];
+  };
+}
+
+function contactEnemy(unit, candidates) {
+  return candidates.find(target =>
     isEnemy(unit, target)
     && Math.abs(finite(target.lane) - finite(unit.lane)) < 0.01
     && Math.abs(finite(target.col) - finite(unit.col)) < FLY_SHOE_CONTACT_COL
@@ -47,21 +71,23 @@ function contactEnemy(view, unit) {
   ) ?? null;
 }
 
-export function attackTargetInRange(view, unit) {
+export function attackTargetInRange(view, unit, candidates = view.engine?.units ?? []) {
   const direction = unit.team === 'enemy' ? -1 : 1;
   const range = Math.max(1, finite(unit.range, 1));
-  return (view.engine?.units ?? [])
-    .filter((target) => {
-      if (!isEnemy(unit, target) || target.isLowTarget?.()) return false;
-      if (Math.abs(finite(target.lane) - finite(unit.lane)) > 0.01) return false;
-      if (view.engine.canUnitHitTargetLayer?.(unit,target) === false) return false;
-      const ahead = direction * (finite(target.col) - finite(unit.col));
-      if (unit.isMovable?.() && !unit.isRanged?.() && range <= 1) {
-        return Math.abs(ahead) < MELEE_CONTACT_COL_DISTANCE;
-      }
-      return ahead >= -0.05 && ahead <= range + 0.55;
-    })
-    .sort((a, b) => Math.abs(finite(a.col) - finite(unit.col)) - Math.abs(finite(b.col) - finite(unit.col)))[0] ?? null;
+  const melee = unit.isMovable?.() && !unit.isRanged?.() && range <= 1;
+  const col = finite(unit.col), lane = finite(unit.lane);
+  let nearest = null, distance = Infinity;
+  for (const target of candidates) {
+    if (!isEnemy(unit, target) || Math.abs(finite(target.lane) - lane) > 0.01) continue;
+    const ahead = direction * (finite(target.col) - col);
+    const gap = Math.abs(ahead);
+    if (gap >= distance) continue;
+    if (melee ? gap >= MELEE_CONTACT_COL_DISTANCE : ahead < -0.05 || ahead > range + 0.55) continue;
+    if (target.isLowTarget?.() || view.engine.canUnitHitTargetLayer?.(unit, target) === false) continue;
+    nearest = target;
+    distance = gap;
+  }
+  return nearest;
 }
 
 function ensureAudit(view) {
@@ -78,12 +104,12 @@ function ensureAudit(view) {
   return view.__pvpPredictionAudit;
 }
 
-function predictFlyShoe(view, unit, data, now) {
+function predictFlyShoe(view, unit, data, now, targetsFor) {
   if (Number(unit.cardId) !== FLY_SHOE_CARD_ID) return false;
   if (unit.isBoss || unit.pvpBoss) return false;
   if (data?.firstContactStun === true) return false;
   if (unit.__pvpPredictedFirstContact) return false;
-  const target = contactEnemy(view, unit);
+  const target = contactEnemy(unit, targetsFor(unit));
   if (!target) return false;
 
   const duration = Math.max(
@@ -110,7 +136,7 @@ function predictFlyShoe(view, unit, data, now) {
   return true;
 }
 
-function predictNormalAttack(view, unit, data, now) {
+function predictNormalAttack(view, unit, data, now, targetsFor) {
   if (unit.specialEffect === 5 && !unit._jumpedOnce && !data?.jumpedOnce && !unit.attackingBase) return false;
   if (unit._aerialLandingRequested || unit._baseLandingRequested) return false;
   if (!data || Number(unit.cardId) === FLY_SHOE_CARD_ID) return false;
@@ -118,11 +144,11 @@ function predictNormalAttack(view, unit, data, now) {
   if (!(Number(data.attackReadyAt) > 0)) return false;
   if (Number(data.attackReadyAt) > now + NORMAL_ATTACK_LEAD_SEC) return false;
   if (activeVisualAction(unit, now) || unit.__pvpPrediction) return false;
-  if (!attackTargetInRange(view, unit)) return false;
 
   const key = `${Number(unit.uid)}:${Number(data.attackReadyAt).toFixed(3)}`;
   view.__pvpPredictionSeen ??= new Set();
   if (view.__pvpPredictionSeen.has(key)) return false;
+  if (!attackTargetInRange(view, unit, targetsFor(unit))) return false;
   view.__pvpPredictionSeen.add(key);
   if (view.__pvpPredictionSeen.size > 512) {
     const first = view.__pvpPredictionSeen.values().next().value;
@@ -220,13 +246,14 @@ function predictionFrame(view) {
   const now = finite(view.engine.time);
   const byUid = snapshotByUid(view);
   reconcilePredictions(view, byUid, now);
+  const targetsFor = frameLaneTargets(view.engine.units ?? []);
 
   for (const unit of view.engine.units ?? []) {
     if (unit.alive === false || unit.pvpNeutral) continue;
     const data = byUid.get(Number(unit.__authorityUid ?? unit.uid));
     if (!data) continue;
-    if (predictFlyShoe(view, unit, data, now)) continue;
-    predictNormalAttack(view, unit, data, now);
+    if (predictFlyShoe(view, unit, data, now, targetsFor)) continue;
+    predictNormalAttack(view, unit, data, now, targetsFor);
   }
   sampleDesync(view);
   view.__pvpPredictionRaf = requestAnimationFrame(() => predictionFrame(view));
@@ -247,6 +274,7 @@ function cleanupForView(view) {
   view.__pvpPredictionRaf = null;
   view.__pvpPredictionSeen?.clear?.();
   view.__pvpPredictionSeen = null;
+  view.__predictionRows = view.__predictionByUid = null;
 }
 
 export function installPvpClientPredictionFinal() {

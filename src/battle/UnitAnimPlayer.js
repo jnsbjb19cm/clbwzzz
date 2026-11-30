@@ -56,27 +56,23 @@ function resolveDeathDuration(pack) {
   return DEATH_ANIM_DURATION;
 }
 
-async function loadSkipAnimRes() {
-  if (skipAnimRes) return skipAnimRes;
-  try {
-    const resp = await fetch('/sprites/unit_anim/manifest.json');
-    if (!resp.ok) {
-      skipAnimRes = new Set();
-      return skipAnimRes;
-    }
-    const manifest = await resp.json();
-    skipAnimRes = new Set(
-      [
+let skipManifestRequest;
+function loadSkipAnimRes() {
+  if (!skipManifestRequest) {
+    skipManifestRequest = loadSharedAssetJson('/sprites/unit_anim/manifest.json').then(manifest => {
+      if (!manifest) {
+        skipManifestRequest = null;
+        return new Set();
+      }
+      skipAnimRes = new Set([
         ...(manifest.skippedAnim ?? []),
         ...(manifest.skippedLowQuality ?? []),
         ...(manifest.skippedFragment ?? []),
-      ].map(String),
-    );
-    return skipAnimRes;
-  } catch {
-    skipAnimRes = new Set();
-    return skipAnimRes;
+      ].map(String));
+      return skipAnimRes;
+    });
   }
+  return skipManifestRequest;
 }
 
 import { drawOffsetYForUnit, FOOT_ANCHOR_RES, resNum } from './unitDisplayTuning.js';

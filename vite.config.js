@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { compressClientBundles } from './scripts/compress-client-bundles.mjs';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,7 @@ if (process.platform === 'win32' && realpathSync.native(process.cwd()) === proje
 export default defineConfig({
   root: projectRoot,
   publicDir: 'assets',
+  plugins: [compressClientBundles()],
   server: {
     port: 5173,
     open: true,
