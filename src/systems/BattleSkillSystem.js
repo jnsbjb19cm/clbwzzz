@@ -227,7 +227,7 @@ export class BattleSkillSystem {
         const duration = Math.max(0.5, Number(effect.duration) || 2);
         eng.activeFields.push({
           kind: 'thunderstorm',
-          targetTeam: eng.__talentPerspectiveTeam20260912 === 'red' ? 'player' : 'enemy',
+          targetTeam: (eng.__talentPerspectiveTeam20260912 === 'red' || eng.__pvpPerspectiveFlipped === true) ? 'player' : 'enemy',
           bonusTicks: effect.bonusSecondTicks ?? 0,
           nextBonusTick: t + 1,
           skillId: Number(skillId),

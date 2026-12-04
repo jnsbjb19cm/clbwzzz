@@ -98,7 +98,9 @@ export function installPvpNeutralDamageOwnership20260903() {
     if (team === 'blue') return callback();
     const engine = this.engine;
     const previousPerspective = Boolean(engine.__pvpPerspectiveFlipped);
+    const previousTalentPerspective = engine.__talentPerspectiveTeam20260912;
     engine.__pvpPerspectiveFlipped = !previousPerspective;
+    engine.__talentPerspectiveTeam20260912 = 'red';
     for (const unit of engine.units ?? []) {
       unit.team = flipCombatSide(unit.team);
     }
@@ -127,6 +129,7 @@ export function installPvpNeutralDamageOwnership20260903() {
         unit.team = flipCombatSide(unit.team);
       }
       engine.__pvpPerspectiveFlipped = previousPerspective;
+      engine.__talentPerspectiveTeam20260912 = previousTalentPerspective;
     }
   };
 

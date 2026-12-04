@@ -223,6 +223,11 @@ export function installPvpCombatPolishFinal() {
     for (const unit of engine.units) unit.team = swapBattleTeam(unit.team);
     const previousQuestPerspective = engine.__questPerspectiveTeam;
     engine.__questPerspectiveTeam = 'red';
+    // withTeamPerspective 的替换实现不能丢掉技能系统的红方视角标记。
+    // 雷霆风暴用它决定 targetTeam；丢失后红方施放会把 targetTeam 设成 enemy，
+    // 恢复阵营后 enemy 正好是红方自己，导致全屏伤害打自己。
+    const previousTalentPerspective = engine.__talentPerspectiveTeam20260912;
+    engine.__talentPerspectiveTeam20260912 = 'red';
 
     const blueHp = engine.heroHp;
     const redHp = engine.enemyHeroHp;
@@ -246,6 +251,7 @@ export function installPvpCombatPolishFinal() {
       engine.enemyHeroMaxHp = nextRedMaxHp;
       for (const unit of engine.units) unit.team = swapBattleTeam(unit.team);
       engine.__questPerspectiveTeam = previousQuestPerspective;
+      engine.__talentPerspectiveTeam20260912 = previousTalentPerspective;
     }
   };
 
