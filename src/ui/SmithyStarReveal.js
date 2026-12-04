@@ -39,8 +39,15 @@ export function showSmithyStar(root, view, card, before, after) {
   star.textContent = `★${stars}`;
   slot.append(foil, star);
   // 单张银灰色刮层沿对角线滑出，露出卡面；比逐行翻转更像刮刮乐。
-  foil.addEventListener('animationend', () => {
+  let finished = false;
+  const finishReveal = () => {
+    if (finished) return;
+    finished = true;
     foil.remove();
     speech.hidden = false;
-  }, { once: true });
+  };
+  foil.addEventListener('animationend', finishReveal, { once: true });
+  // Fallback: if a renderer pauses/drops the CSS animation, still remove the
+  // dark card cover and show the speech bubble after the reference timing.
+  setTimeout(finishReveal, 1100);
 }
