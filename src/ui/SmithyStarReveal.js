@@ -17,25 +17,18 @@ export function showSmithyStar(root, view, card, before, after) {
   view.starSpeechIndex = (index + 1) % lines.length;
   speech.textContent = `${player}，我又升了${stars - before > 1 ? '两' : '一'}星，${lines[index]}`;
   slot.querySelectorAll('.smithy-star-foil,.smithy-new-star').forEach(node => node.remove());
-  // 台词框放在卡槽外，避免盖住卡面；动画结束后再显示。
-  slot.insertAdjacentElement('afterend', speech);
+  // 台词框回到卡牌左上角；动画期间隐藏，刮完后显示。
+  slot.append(speech);
   if (!getGameSetting('smithyStarReveal')) return;
   speech.hidden = true;
   const foil = document.createElement('span');
   foil.className = 'smithy-star-foil';
-  for (let row = 0; row < 8; row++) {
-    const strip = document.createElement('i');
-    // CSS calc() with a unitless custom property multiplied by time is not
-    // valid in all browsers (Chromium drops the whole animation shorthand).
-    // Set the stagger as a real time value instead.
-    strip.style.animationDelay = `${0.18 + row * 0.19}s`;
-    foil.append(strip);
-  }
   const star = document.createElement('b');
   star.className = 'smithy-new-star';
-  star.textContent = `★ ${stars}`;
+  star.textContent = `★${stars}`;
   slot.append(foil, star);
-  foil.lastElementChild.addEventListener('animationend', () => {
+  // 单张银灰色刮层沿对角线滑出，露出卡面；比逐行翻转更像刮刮乐。
+  foil.addEventListener('animationend', () => {
     foil.remove();
     speech.hidden = false;
   }, { once: true });
