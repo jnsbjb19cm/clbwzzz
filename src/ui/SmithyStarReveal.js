@@ -20,9 +20,11 @@ function makeScratchPlan(w, h) {
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const y = t * h;
+    // Start at the top center, then drift diagonally while travelling down.
+    const drift = w * 0.17 * t;
     const sway = Math.sin(t * 6.8 + seed) * w * 0.045 * t;
     const jitter = (Math.random() - 0.5) * w * 0.035 * (0.35 + t);
-    path.push({ x: clamp(w * 0.5 + sway + jitter, 0, w), y });
+    path.push({ x: clamp(w * 0.5 + drift + sway + jitter, 0, w), y });
   }
   for (let i = 0; i < steps; i += 1) {
     const t0 = i / steps;

@@ -4,24 +4,22 @@
   border:2px solid #a47b49;box-shadow:inset 0 0 0 2px #465665,0 3px 10px #10192363;
 }
 .classic-smithy-screen .starup-center .star-main-drop {
-  position:relative;isolation:isolate;overflow:hidden;border:2px solid #be9356;
-  border-radius:9px;color:#fff1c5;background:radial-gradient(ellipse at center,#46696c,#263744 77%);
-  box-shadow:inset 0 0 16px #102333,0 2px 0 #111e25;
+  position:relative;isolation:isolate;overflow:visible;
 }
 .classic-smithy-screen .starup-info .starup-rate b {color:#ffe077;font-variant-numeric:tabular-nums}
 .classic-smithy-screen .starup-center #do-star-upgrade:enabled {background:linear-gradient(#ffdf8c,#dc9a41 56%,#ae6029);color:#45270e;border-color:#f0bf70}
-.smithy-new-star {position:absolute;z-index:6;pointer-events:none}
-.smithy-star-scratch {position:absolute;z-index:3;display:block;pointer-events:none;border-radius:6px}
-.smithy-star-emote {position:absolute;z-index:4;width:42px;height:42px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 28%,#fff09a 0%,#ffd84e 46%,#efa51f 100%);box-shadow:0 3px 5px rgba(0,0,0,.35),inset 0 -2px 4px rgba(128,61,0,.28);filter:drop-shadow(0 2px 2px rgba(0,0,0,.2));animation:smithy-emote-pop .45s cubic-bezier(.2,1.5,.4,1) forwards}
+.smithy-new-star {position:absolute;z-index:45;pointer-events:none}
+.smithy-star-scratch {position:absolute;z-index:30;display:block;pointer-events:none;border-radius:6px}
+.smithy-star-emote {position:absolute;z-index:50;width:42px;height:42px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 28%,#fff09a 0%,#ffd84e 46%,#efa51f 100%);box-shadow:0 3px 5px rgba(0,0,0,.35),inset 0 -2px 4px rgba(128,61,0,.28);filter:drop-shadow(0 2px 2px rgba(0,0,0,.2));animation:smithy-emote-pop .45s cubic-bezier(.2,1.5,.4,1) forwards}
 .smithy-star-emote::before {content:'';position:absolute;left:10px;top:12px;width:6px;height:7px;border-radius:50%;background:#4b2a08;box-shadow:17px 0 0 #4b2a08}
 .smithy-star-emote::after {content:'';position:absolute;left:11px;top:23px;width:20px;height:10px;border-radius:0 0 11px 11px;background:#762b17;border:2px solid #4b2a08;border-top:0}
 @keyframes smithy-emote-pop {from{opacity:0;transform:translate(-50%,-50%) scale(.3)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
-.smithy-new-star {right:5px;top:4px;z-index:6;color:#ffdb67;text-shadow:0 1px 3px #30170a;font-size:20px;animation:smithy-gain 1.65s both}
+.smithy-new-star {right:5px;top:4px;z-index:45;color:#ffdb67;text-shadow:0 1px 3px #30170a;font-size:20px;animation:smithy-gain 1.65s both}
 @keyframes smithy-gain {0%,58%{opacity:0;transform:scale(.5)}80%{opacity:1;transform:scale(1.28)}100%{opacity:1;transform:scale(1)}}
 .classic-smithy-screen .smithy-star-speech {width:92%;margin:8px auto 0;color:#fff0bd;text-align:center;font-size:14px}
 
-.classic-smithy-screen .smithy-star-speech:not([hidden]) {position:absolute;top:3%;left:3%;right:auto;bottom:auto;width:92px;max-width:86%;z-index:5;margin:0;padding:5px 7px;border-radius:9px;background:#fff8df;color:#432b20;border:2px solid #b9ae91;box-shadow:0 2px 5px rgba(0,0,0,.22);font-size:11px;line-height:1.25;text-align:left;pointer-events:none}
-.classic-smithy-screen .smithy-star-speech:not([hidden])::after {content:'';position:absolute;left:14px;bottom:-6px;width:9px;height:9px;background:#fff8df;border-right:2px solid #b9ae91;border-bottom:2px solid #b9ae91;transform:rotate(45deg)}
+.classic-smithy-screen .smithy-star-speech:not([hidden]) {position:absolute;top:-48px;left:0;right:auto;bottom:auto;width:112px;max-width:76%;z-index:60;margin:0;padding:6px 8px;border-radius:9px;background:#fff8df;color:#432b20;border:2px solid #b9ae91;box-shadow:0 2px 5px rgba(0,0,0,.22);font-size:10px;line-height:1.25;text-align:left;pointer-events:none}
+.classic-smithy-screen .smithy-star-speech:not([hidden])::after {content:'';position:absolute;left:18px;bottom:-7px;width:10px;height:10px;background:#fff8df;border-right:2px solid #b9ae91;border-bottom:2px solid #b9ae91;transform:rotate(45deg)}
 .classic-smithy-screen .smithy-material-workbench {background:linear-gradient(145deg,#133846,#254e53 54%,#182d39);box-shadow:inset 0 0 0 2px #527477}
 .classic-smithy-screen .classic-material-preview {padding:12px;background:radial-gradient(ellipse at center,#45665f,#163543 78%);border-block:1px solid #ab8d54}
 .classic-smithy-screen .smithy-material-row.active {outline:2px solid #ffdb78;outline-offset:-2px;background:linear-gradient(115deg,#795328,#374d4d)}
