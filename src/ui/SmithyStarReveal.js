@@ -17,8 +17,9 @@ export function showSmithyStar(root, view, card, before, after) {
   view.starSpeechIndex = (index + 1) % lines.length;
   speech.textContent = `${player}，我又升了${stars - before > 1 ? '两' : '一'}星，${lines[index]}`;
   slot.querySelectorAll('.smithy-star-foil,.smithy-new-star').forEach(node => node.remove());
-  slot.append(speech);
-  if (!getGameSetting('smithyStarReveal') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // 台词框放在卡槽外，避免盖住卡面；动画结束后再显示。
+  slot.insertAdjacentElement('afterend', speech);
+  if (!getGameSetting('smithyStarReveal')) return;
   speech.hidden = true;
   const foil = document.createElement('span');
   foil.className = 'smithy-star-foil';
