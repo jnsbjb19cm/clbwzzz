@@ -21,33 +21,28 @@ export function showSmithyStar(root, view, card, before, after) {
   slot.append(speech);
   if (!getGameSetting('smithyStarReveal')) return;
   speech.hidden = true;
-  const foil = document.createElement('span');
-  foil.className = 'smithy-star-foil';
-  // Cover only the card artwork, matching the reference video; the card name
-  // and star row below stay visible while the artwork reveals from top down.
   const artwork = slot.querySelector('img');
-  if (artwork) {
-    const slotRect = slot.getBoundingClientRect();
-    const artRect = artwork.getBoundingClientRect();
-    foil.style.left = `${artRect.left - slotRect.left}px`;
-    foil.style.top = `${artRect.top - slotRect.top}px`;
-    foil.style.width = `${artRect.width}px`;
-    foil.style.height = `${artRect.height}px`;
-  }
   const star = document.createElement('b');
   star.className = 'smithy-new-star';
   star.textContent = `★${stars}`;
-  slot.append(foil, star);
-  // 单张银灰色刮层沿对角线滑出，露出卡面；比逐行翻转更像刮刮乐。
+  slot.append(star);
+  if (!artwork) {
+    speech.hidden = false;
+    return;
+  }
+  // Reveal the artwork itself from top to bottom. The dark card-back is the
+  // slot background, so there is no separate cover bar left behind.
+  artwork.classList.remove('smithy-star-art-reveal');
+  void artwork.offsetWidth;
+  artwork.classList.add('smithy-star-art-reveal');
   let finished = false;
   const finishReveal = () => {
     if (finished) return;
     finished = true;
-    foil.remove();
+    artwork.classList.remove('smithy-star-art-reveal');
     speech.hidden = false;
   };
-  foil.addEventListener('animationend', finishReveal, { once: true });
-  // Fallback: if a renderer pauses/drops the CSS animation, still remove the
-  // dark card cover and show the speech bubble after the reference timing.
+  artwork.addEventListener('animationend', finishReveal, { once: true });
+  // Fallback in case a renderer pauses/drops the CSS animation.
   setTimeout(finishReveal, 1100);
 }
