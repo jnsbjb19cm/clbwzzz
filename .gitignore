@@ -68,6 +68,12 @@ scripts/verify-*.mjs
 !scripts/verify-skill-target-timing-20261025.mjs
 !scripts/verify-skill-authority-timing-20261025.mjs
 !scripts/verify-instant-skills-20261025.mjs
+!scripts/verify-live-mixed-party.mjs
+!scripts/verify-mixed-party-skill-load.mjs
+!scripts/verify-multiplayer-load.mjs
+!scripts/verify-multiplayer-frames.mjs
+!scripts/verify-remote-room-download.mjs
+!scripts/verify-fullscreen-fx-cache.mjs
 !scripts/verify-card-combat-20261026.mjs
 !scripts/verify-card-visuals-20261026.mjs
 scripts/output/card-visuals-20261026.png

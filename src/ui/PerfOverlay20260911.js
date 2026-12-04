@@ -6,17 +6,19 @@
  */
 import { perfPanelEnabled } from '../core/BattleClientFlags20260910.js';
 
+import {recentBattlePeak, sampleBattleFrame, stopBattleFrameSampling} from './BattlePerfProbe20261012.js';
+
 const PATCH_FLAG = Symbol.for('clbwz.perfOverlay20260911');
 const PANEL_ID = 'clbwz-perf-panel-20260911';
 /** 采样窗口（毫秒）：太短会跳，太长不灵敏。 */
 const SAMPLE_MS = 500;
 
-function battleEngine() {
+function battleView() {
   try {
     const view = document.querySelector('.battlefield-wrap')?.__battleView
       ?? globalThis.__activeBattleWorldView
       ?? null;
-    return view?.engine ?? view?.battleEngine ?? null;
+    return view;
   } catch {
     return null;
   }
@@ -25,6 +27,7 @@ function battleEngine() {
 export class PerfOverlay {
   constructor({ document: doc = globalThis.document } = {}) {
     this.doc = doc;
+    this.onVisibility = () => { stopBattleFrameSampling(); this.windowStart = performance.now(); this.frames = 0; };
     this.running = false;
     this.frames = 0;
     this.windowStart = 0;
@@ -54,10 +57,12 @@ export class PerfOverlay {
     this.windowStart = performance.now();
     const node = this.panel();
     if (node) node.hidden = false;
+    this.doc.addEventListener('visibilitychange', this.onVisibility);
     const tick = () => {
       if (!this.running) return;
       this.frames += 1;
       const now = performance.now();
+      sampleBattleFrame(this.view, now);
       const elapsed = now - this.windowStart;
       if (elapsed >= SAMPLE_MS) {
         this.fps = Math.round((this.frames * 1000) / elapsed);
@@ -76,6 +81,9 @@ export class PerfOverlay {
 
   stop() {
     this.running = false;
+    this.doc?.removeEventListener('visibilitychange', this.onVisibility);
+    stopBattleFrameSampling();
+    this.view = null;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     const node = this.doc?.getElementById(PANEL_ID);
@@ -85,13 +93,20 @@ export class PerfOverlay {
   render() {
     const node = this.panel();
     if (!node) return;
-    const engine = battleEngine();
+    this.view = battleView();
+    const engine = this.view?.engine;
     const units = Array.isArray(engine?.units) ? engine.units.filter((u) => u?.alive).length : null;
     const fx = Array.isArray(engine?.skillFx) ? engine.skillFx.length : null;
     const parts = [`${this.fps} FPS`];
     if (units != null) parts.push(`单位 ${units}`);
     if (fx != null) parts.push(`特效 ${fx}`);
     if (this.lowFpsStreak >= 2) parts.push('帧率偏低');
+    const peak = recentBattlePeak(performance.now());
+    if (engine && peak) {
+      let detail = peak.stage + ' ' + peak.cost + 'ms';
+      if (peak.stage === '单位动画' && peak.unit && peak.unitMs >= 5) detail += '（' + peak.unit + ' ' + peak.unitMs + 'ms）';
+      parts.push('近10秒峰值 ' + peak.ms + 'ms · ' + detail);
+    }
     node.textContent = parts.join(' · ');
     node.classList.toggle('is-low', this.lowFpsStreak >= 2);
   }

@@ -299,7 +299,6 @@ function normalizeSmithyLayout() {
     }
     if (list) {
       list.style.display = 'grid';
-      void list.getBoundingClientRect().height;
     }
   }
 }
@@ -335,26 +334,29 @@ export function installSmithyCharmAndChatPolish20260908() {
   ensureStyle();
   enhance(document);
 
+  const relevant = '.classic-chat, [data-charm-id="50024"], [data-smithy-art="powder"], .smithy-material-line, .smithy-stone-btn, #lobby-recharge, .lobby-btn-recharge, #lobby-room-inside, .classic-smithy-screen';
   const observer = new MutationObserver((mutations) => {
-    let needsEnhance = false;
     for (const mutation of mutations) {
+      const target = mutation.target;
       if (mutation.type === 'attributes') {
-        needsEnhance = true;
+        if (target.matches('#lobby-room-inside, .classic-smithy-screen')) queueLayoutSync();
+        continue;
+      }
+      if (target.closest('.classic-smithy-screen')) {
+        enhance(target);
         continue;
       }
       for (const node of mutation.addedNodes) {
-        if (!(node instanceof Element)) continue;
-        if (node.matches?.('.classic-chat, [data-charm-id="50024"], [data-smithy-art="powder"], .smithy-material-line, .smithy-stone-btn, #lobby-recharge, .lobby-btn-recharge, #lobby-room-inside, .classic-smithy-screen')) {
-          enhance(node.parentElement ?? node);
-          needsEnhance = false;
-        } else if (node.querySelector?.('.classic-chat, [data-charm-id="50024"], [data-smithy-art="powder"], .smithy-material-line, .smithy-stone-btn, #lobby-recharge, .lobby-btn-recharge, #lobby-room-inside, .classic-smithy-screen')) {
+        if (node instanceof Element && (node.matches(relevant) || (node.childElementCount && node.querySelector(relevant)))) {
           enhance(node);
-          needsEnhance = false;
+        }
+      }
+      for (const node of mutation.removedNodes) {
+        if (node instanceof Element && (node.id === 'lobby-room-inside' || (node.childElementCount && node.querySelector('#lobby-room-inside')))) {
+          queueLayoutSync();
         }
       }
     }
-    if (needsEnhance) queueLayoutSync();
-    else queueLayoutSync();
   });
   observer.observe(document.body, {
     childList: true,

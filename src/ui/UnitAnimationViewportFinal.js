@@ -1,3 +1,4 @@
+import { drawFrameRegion } from '../battle/FramePaintRegion.js';
 import { drawStatusSpriteFrame } from '../battle/StatusSpriteFrameCache20261013.js';
 import {
   isEffectivelyFlying,
@@ -262,14 +263,14 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   if (flipX) {
     ctx.translate(dx + dw, dy);
     ctx.scale(-1, 1);
-    drawStatusSpriteFrame(ctx,
-      source.sheet, srcX, srcY, sourceW, sourceH,
-      sourceDestX, sourceDestY, sourceW * scale, sourceH * scale,
+    drawFrameRegion(ctx,
+      source.sheet, source.frame, srcX, srcY, sourceW, sourceH,
+      sourceDestX, sourceDestY, sourceW * scale, sourceH * scale, drawStatusSpriteFrame,
     );
   } else {
-    drawStatusSpriteFrame(ctx,
-      source.sheet, srcX, srcY, sourceW, sourceH,
-      dx + sourceDestX, dy + sourceDestY, sourceW * scale, sourceH * scale,
+    drawFrameRegion(ctx,
+      source.sheet, source.frame, srcX, srcY, sourceW, sourceH,
+      dx + sourceDestX, dy + sourceDestY, sourceW * scale, sourceH * scale, drawStatusSpriteFrame,
     );
   }
   ctx.restore();

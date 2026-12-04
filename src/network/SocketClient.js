@@ -24,7 +24,7 @@ export class SocketClient {
     if (!this.socket) {
       this.socket = io(this.url, {
         autoConnect: false,
-        auth: { token: this.getToken(), unitColumns: 1 },
+        auth: { token: this.getToken(), unitColumns: 1, projectileBatches: 1 },
         transports: ['websocket', 'polling'],
       });
       this.socket.prependAny((event, snapshot) => {
@@ -34,7 +34,7 @@ export class SocketClient {
         }
       });
     }
-    this.socket.auth = { token: this.getToken(), unitColumns: 1 };
+    this.socket.auth = { token: this.getToken(), unitColumns: 1, projectileBatches: 1 };
     this.socket.connect();
     return this.socket;
   }

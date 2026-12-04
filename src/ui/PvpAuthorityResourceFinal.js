@@ -33,7 +33,7 @@ function canonicalTarget(view, target) {
 }
 
 function applyActionResponse(view, response) {
-  const snapshot = response?.snapshot;
+  const snapshot = response?.personal ?? response?.snapshot;
   if (snapshot) applyPersonalBattleState(view, snapshot);
   else if (response?.skill || response?.result?.skill) {
     applyPersonalBattleState(view, { skill: response.skill ?? response.result.skill });
@@ -76,6 +76,7 @@ async function sendSkillCast(view, skillId, target = null) {
   view.__pvpSkillPending = true;
   try {
     const response = await view.pvpSocket.emitAck('pvp:authority:cast-skill', {
+      personalStateOnly: true,
       skillId: Number(skillId),
       target: canonicalTarget(view, target),
     });
@@ -136,6 +137,7 @@ function installResourceSync(view) {
   if (view.pvpSocket?.emitAck) {
     // maxMp 只能由服务器账号/天赋状态推导，客户端不再上报一个可篡改数字。
     void view.pvpSocket.emitAck('pvp:authority:set-loadout', {
+      personalStateOnly: true,
       loadout: [...(view.engine?.skillLoadout ?? [])],
     }).then((response) => applyActionResponse(view, response))
       .catch((error) => {
@@ -212,6 +214,7 @@ export function installPvpAuthorityResourceFinal() {
         : Number(col);
       const instance = entry.instance ?? {};
       const response = await this.pvpSocket.emitAck('pvp:authority:deploy', {
+        personalStateOnly: true,
         ...(this.pvp?.endless ? { handIndex } : {}),
         cardId: card.id,
         lane: Number(lane),

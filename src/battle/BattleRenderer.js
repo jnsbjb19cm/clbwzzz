@@ -1,5 +1,6 @@
+import { drawFrameRegion } from './FramePaintRegion.js';
 import { drawUnitFootStars, drawUnitFootHp } from './BattleUnitFootUi.js';
-import { drawBattleFloatText } from './BattleFloatText.js';
+import { withBattleFloatText } from './BattleFloatText.js';
 import { drawSummonVisuals, preloadSummonVisual } from './BattleSummonVisual.js';
 import { preloadIceWheelAtlas } from './OriginalAtlasEffects.js';
 import {
@@ -980,8 +981,8 @@ export class BattleRenderer {
     const dy = cy - ((b.top + b.bottom + 1) / 2) * scale;
     ctx.save();
     ctx.globalAlpha = 0.95;
-    ctx.drawImage(
-      pack.sheet,
+    drawFrameRegion(
+      ctx, pack.sheet, frame,
       frame.x, frame.y, frame.w, frame.h,
       dx, dy, frame.w * scale, frame.h * scale,
     );
@@ -1233,15 +1234,18 @@ export class BattleRenderer {
 
   drawFloats(ctx, engine) {
     const list = engine.floats;
-    for (let i = this._effectSliceStart(list); i < list.length; i += 1) {
-      const f = list[i];
-      const g = this.battleVisualGrid;
-      const cx = g && !this.isBaseFloat(f.col) ? g.x0 + g.stepX * f.col : this.isBaseFloat(f.col)
-        ? Math.min(fracColToCenterX(f.col), FIELD_W - 22)
-        : fracColToCenterX(f.col);
-      const cy = (g ? g.y0 + g.stepY * f.lane : cellCenterY(f.lane)) - 14 + (f.y || 0) * 36;
-      drawBattleFloatText(ctx, f.amount, cx, cy, { alpha: Math.min(1, f.life) });
-    }
+    if (!list.length) return;
+    withBattleFloatText(ctx, draw => {
+      for (let i = this._effectSliceStart(list); i < list.length; i += 1) {
+        const f = list[i];
+        const g = this.battleVisualGrid;
+        const cx = g && !this.isBaseFloat(f.col) ? g.x0 + g.stepX * f.col : this.isBaseFloat(f.col)
+          ? Math.min(fracColToCenterX(f.col), FIELD_W - 22)
+          : fracColToCenterX(f.col);
+        const cy = (g ? g.y0 + g.stepY * f.lane : cellCenterY(f.lane)) - 14 + (f.y || 0) * 36;
+        draw(f.amount, cx, cy, Math.min(1, f.life));
+      }
+    });
   }
 
   draw(engine) {

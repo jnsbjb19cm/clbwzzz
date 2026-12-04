@@ -1,3 +1,4 @@
+import { drawFrameRegion } from './FramePaintRegion.js';
 const metaCache = new Map();
 import { loadSharedImage, loadSharedAssetJson } from '../core/SharedImageAssets20261013.js';
 import { drawStatusSpriteFrame } from './StatusSpriteFrameCache20261013.js';
@@ -218,7 +219,7 @@ function frameSource(pack, state, frameIndex, res) {
       frame,
       originX: stateSheet.originX,
       originY: stateSheet.originY,
-      packed: true,
+      packed: !pack.meta.fullFrameStateSheets,
     };
   }
   if (pack?.compactRuntimeMeta?.animations?.[state]) {
@@ -252,7 +253,7 @@ async function loadAnimPack(res) {
       if (meta.stateSheets) {
         const entries = await Promise.all(Object.entries(meta.stateSheets).map(async ([state,file]) => {
           const files = Array.isArray(file) ? file : [file];
-          if (!files.length || files.some(name => !/^[a-zA-Z0-9_.-]+\.png$/.test(name))) return null;
+          if (!files.length || files.some(name => !/^[a-zA-Z0-9_.-]+\.(?:png|webp)$/.test(name))) return null;
           const pages = await Promise.all(files.map(name => loadImage(`/sprites/unit_anim/${name}?v=${animationCacheVersion(key)}`)));
           const [originX, originY] = meta.stateSheetOrigins?.[state] ?? [0, 0];
           return pages.every(Boolean) && meta.animations?.[state]?.frames?.length ? [state,{
@@ -867,7 +868,7 @@ export class UnitAnimPlayer {
     const dy = boxY + (boxH - dh) / 2;
 
     ctx.clearRect(boxX, boxY, boxW, boxH);
-    ctx.drawImage(source.sheet, srcX, srcY, srcW, srcH, dx, dy, dw, dh);
+    drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, srcW, srcH, dx, dy, dw, dh);
     return true;
   }
 
@@ -1046,9 +1047,9 @@ export class UnitAnimPlayer {
     if (flipX) {
       ctx.translate(shiftedDx + dw, dy);
       ctx.scale(-1, 1);
-      drawStatusSpriteFrame(ctx, source.sheet, srcX, srcY, srcW, srcH, 0, 0, dw, dh);
+      drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, srcW, srcH, 0, 0, dw, dh, drawStatusSpriteFrame);
     } else {
-      drawStatusSpriteFrame(ctx, source.sheet, srcX, srcY, srcW, srcH, shiftedDx, dy, dw, dh);
+      drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, srcW, srcH, shiftedDx, dy, dw, dh, drawStatusSpriteFrame);
     }
     ctx.restore();
     return true;

@@ -264,6 +264,7 @@ function socketStub(room, db) {
     sendPvpDeploy: async () => ({ ok: true }),
     leaveRoom: async () => null,
     disconnect() {},
+    deliverAuthorityEvent: emitLocal,
     emitFixture(event, payload) {
       if (event === 'pvp:deploy') {
         addFixtureDeploy(payload);
@@ -330,7 +331,7 @@ export function installPvpWildernessRoomDiagnostics() {
     const target = root.querySelector('#battle-fixture-root');
     const room = fixtureRoom();
     room.mapId = String(options.mapId ?? room.mapId);
-    const socket = socketStub(room, db);
+    const socket = options.socket ?? socketStub(room, db);
     const deckSlots = inventory.getSlots()
       .map((slot, index) => (slot ? index : -1))
       .filter((index) => index >= 0)
@@ -338,7 +339,9 @@ export function installPvpWildernessRoomDiagnostics() {
     const battle = new BattleView(db, {
       cardInventory: inventory,
       heroSkills,
-      pvp: { roomId: room.id, team: 'blue', socket, deckSlots, mapId: room.mapId },
+      pvp: { ...(options.bossId ? {mode:'boss',bossId:options.bossId,difficulty:'简单',
+        room:{id:options.roomId,mode:'boss',bossId:options.bossId,difficulty:'简单'}} : {}),
+        roomId: options.roomId ?? room.id, team: options.team ?? 'blue', socket, deckSlots, mapId: room.mapId },
       onNavigate: () => {},
     });
     await battle.render(target);

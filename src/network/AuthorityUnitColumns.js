@@ -25,6 +25,21 @@ export function encodeUnitColumns(units) {
       sparse[key] = entries;
     } else if ((first === null || typeof first !== 'object') && values.every(value => value === first)) {
       common[key] = first;
+    } else if (count >= 8 && (first === null || typeof first !== 'object')
+      && first === values[count >> 1] && first === values[count - 1]) {
+      // Most units often share a status, with only a few affected by a hit.
+      // The existing decoder applies sparse overrides after the shared value.
+      const exceptions = [];
+      for (let i = 0; i < count; i++) {
+        if (values[i] !== first) exceptions.push(i, values[i]);
+        if (exceptions.length > count / 3) break;
+      }
+      if (exceptions.length <= count / 3) {
+        common[key] = first;
+        sparse[key] = exceptions;
+      } else {
+        columns[key] = values;
+      }
     } else {
       columns[key] = values;
     }

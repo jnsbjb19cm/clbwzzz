@@ -159,14 +159,29 @@ function projectileSnapshot(projectile, serverTimeMs = monotonicNowMs()) {
   };
 }
 
+// Emit an ordered volley once per compatible group. Old clients still receive
+// individual events. Births and removals are reliable even on a congested link.
+function sendProjectileEvents(io, room, entry, kind, events) {
+  if (!events.length) return;
+  const individual = [], batched = [];
+  for (const id of recipientSocketIds(room, entry)) {
+    const supportsBatch = io.sockets?.sockets?.get(id)?.handshake.auth?.projectileBatches === 1;
+    if (events.length > 1 && supportsBatch) batched.push(id);
+    else individual.push(id);
+  }
+  if (batched.length) io.to(batched).emit('pvp:authority:projectiles', {kind, events});
+  if (individual.length) {
+    const peers = io.to(individual);
+    for (const event of events) peers.emit('pvp:authority:projectile-' + kind, event);
+  }
+}
+
 /** projectile 真正离膛时只发一次轨迹合同。 */
 export function emitNewProjectileLaunchEvents(io, room, entry) {
   if (!io || !room || !entry?.battle?.engine) return 0;
   entry.launchedProjectileIds ??= new Set();
   const engine = entry.battle.engine;
-  const recipients = [...recipientSocketIds(room, entry)];
-  if (!recipients.length) return 0;
-  let launched = 0;
+  const events = [];
 
   for (const projectile of engine.projectiles ?? []) {
     if (!isTimelineProjectile(projectile)) continue;
@@ -177,7 +192,6 @@ export function emitNewProjectileLaunchEvents(io, room, entry) {
     if (!timeline) continue;
 
     entry.launchedProjectileIds.add(id);
-    launched += 1;
     const payload = {
       t: Number(engine.time) || 0,
       serverNow: Date.now(),
@@ -185,11 +199,10 @@ export function emitNewProjectileLaunchEvents(io, room, entry) {
       ...timeline,
       projectile: projectileSnapshot(projectile, serverTimeMs),
     };
-    for (const socketId of recipients) {
-      io.to(socketId).emit('pvp:authority:projectile-spawn', payload);
-    }
+    events.push(payload);
   }
-  return launched;
+  sendProjectileEvents(io, room, entry, 'spawn', events);
+  return events.length;
 }
 
 /** projectile 最终碰撞/伤害由服务端决定，消失时即时发 despawn。 */
@@ -197,17 +210,14 @@ export function emitRemovedProjectileEvents(io, room, entry, previousProjectiles
   if (!io || !room || !entry?.battle?.engine || !(previousProjectiles instanceof Map)) return 0;
   entry.despawnedProjectileIds ??= new Set();
   const engine = entry.battle.engine;
-  const recipients = [...recipientSocketIds(room, entry)];
-  if (!recipients.length) return 0;
   const liveIds = new Set((engine.projectiles ?? []).map((projectile) => Number(projectile?.id)));
-  let removed = 0;
+  const events = [];
 
   for (const [id, projectile] of previousProjectiles) {
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || liveIds.has(numericId)) continue;
     if (!entry.launchedProjectileIds?.has(numericId) || entry.despawnedProjectileIds.has(numericId)) continue;
     entry.despawnedProjectileIds.add(numericId);
-    removed += 1;
 
     const payload = {
       id: numericId,
@@ -219,11 +229,10 @@ export function emitRemovedProjectileEvents(io, room, entry, previousProjectiles
       resolveCol: Number(projectile?.resolveCol ?? projectile?.hitCol),
       hitLane: Number(projectile?.hitLane ?? projectile?.lane),
     };
-    for (const socketId of recipients) {
-      io.to(socketId).emit('pvp:authority:projectile-despawn', payload);
-    }
+    events.push(payload);
   }
-  return removed;
+  sendProjectileEvents(io, room, entry, 'despawn', events);
+  return events.length;
 }
 
 function impactSnapshot(entry, impact) {
@@ -260,7 +269,7 @@ function activeAnimationStart(battle, unit, state, animUntil) {
   return time;
 }
 
-function unitSnapshot(battle, unit) {
+function unitSnapshot(battle, unit, decorated) {
   const base = battle.publicUnit(unit);
   const time = battle.engine.time;
   let state = base.animState || base.state;
@@ -278,6 +287,7 @@ function unitSnapshot(battle, unit) {
       Number(unit.frozenUntil) || 0,
     );
   return {
+    ...(decorated === base ? null : decorated),
     ...base,
     state,
     animState: base.animState || state,
@@ -320,10 +330,7 @@ function buildWorldSnapshot(entry, seq, { includeProjectiles = true } = {}) {
     },
     units: engine.units
       .filter((unit) => unit.alive)
-      .map((unit) => ({
-        ...(decoratedUnits.get(Number(unit.uid)) ?? {}),
-        ...unitSnapshot(battle, unit),
-      })),
+      .map((unit) => unitSnapshot(battle, unit, decoratedUnits.get(Number(unit.uid)))),
     ...(includeProjectiles ? {
       projectiles: engine.projectiles
         .filter((projectile) => !projectile.done)
@@ -395,31 +402,36 @@ function emitPersonalized(
   { excludeUserId = null, includeProjectiles = false } = {},
 ) {
   const seq = ++entry.seq;
-  const world = buildWorldSnapshot(entry, seq, { includeProjectiles });
-  let compactWorld;
-  const worldForSocket = socketId => {
-    if (eventName !== 'pvp:authority:snapshot' || world.units.length < 8
-      || io.sockets?.sockets?.get(socketId)?.handshake.auth?.unitColumns !== 1) return world;
-    if (!compactWorld) {
-      const { units, ...shared } = world;
-      compactWorld = { ...shared, unitColumns: encodeUnitColumns(units) };
+  const periodic = eventName === 'pvp:authority:snapshot' && !includeProjectiles && entry.battle.status === 'playing';
+  const queued = entry.queuedWorldUpdates ??= new WeakSet();
+  let world, compactWorld;
+  function send(socketId, userId, personalize) {
+    const socket = io.sockets?.sockets?.get(socketId);
+    const connection = socket?.conn;
+    // Each update describes the entire live roster. Once a full world is in
+    // this peer's send queue, wait for drain; the next tick sends current state.
+    if (periodic && connection && queued.has(connection)) return;
+    world ??= buildWorldSnapshot(entry, seq, { includeProjectiles });
+    let packet = world;
+    if (eventName === 'pvp:authority:snapshot' && world.units.length >= 8 && socket?.handshake.auth?.unitColumns === 1) {
+      if (!compactWorld) {
+        const { units, ...shared } = world;
+        compactWorld = { ...shared, unitColumns: encodeUnitColumns(units) };
+      }
+      packet = compactWorld;
     }
-    return compactWorld;
-  };
+    io.to(socketId).emit(eventName, personalize(entry, userId, seq, packet, { includeProjectiles }));
+    if (periodic && connection?.writeBuffer?.length) {
+      queued.add(connection);
+      connection.once('drain', () => queued.delete(connection));
+    }
+  }
   const excluded = excludeUserId == null ? null : Number(excludeUserId);
   for (const member of room.members.values()) {
-    if (!member.socketId || (excluded != null && Number(member.userId) === excluded)) continue;
-    io.to(member.socketId).emit(
-      eventName,
-      buildSnapshot(entry, member.userId, seq, worldForSocket(member.socketId), { includeProjectiles }),
-    );
+    if (member.socketId && Number(member.userId) !== excluded) send(member.socketId, member.userId, buildSnapshot);
   }
-  for (const [spectatorUserId, socketId] of entry.spectators ?? []) {
-    if (!socketId || (excluded != null && Number(spectatorUserId) === excluded)) continue;
-    io.to(socketId).emit(
-      eventName,
-      buildSpectatorSnapshot(entry, spectatorUserId, seq, worldForSocket(socketId), { includeProjectiles }),
-    );
+  for (const [userId, socketId] of entry.spectators ?? []) {
+    if (socketId && Number(userId) !== excluded) send(socketId, userId, buildSpectatorSnapshot);
   }
 }
 
@@ -427,12 +439,27 @@ function broadcastSnapshots(io, room, entry, options = {}) {
   emitPersonalized(io, room, entry, 'pvp:authority:snapshot', options);
 }
 
-function deferBroadcast(io, room, entry, excludeUserId = null) {
-  // ACK 先排入当前玩家连接，其他玩家的全量状态包装移到下一事件循环，降低操作手感延迟。
-  setImmediate(() => {
-    if (!roomManager.getRoom(room.id) || !authorityBattles.has(Number(room.id))) return;
-    broadcastSnapshots(io, room, entry, { excludeUserId, includeProjectiles: false });
-  });
+// The current action UI only consumes the player's resources and cooldowns.
+// Other callers still receive a complete snapshot for immediate world recovery.
+function acknowledgeBattleAction(entry, userId, request, ack, data) {
+  const personalOnly = request.personalStateOnly === true;
+  if (personalOnly) {
+    const personal = {
+      seq: ++entry.seq,
+      viewerUserId: Number(userId),
+      resources: entry.battle.publicResources(userId),
+      skill: entry.battle.publicSkillState(userId),
+    };
+    ackOk(ack, { ...data, personal });
+  } else {
+    const snapshot = buildSnapshot(entry, userId, undefined, null, { includeProjectiles: false });
+    ackOk(ack, { ...data, snapshot });
+  }
+  // One shared update at the next simulation tick, even if several players
+  // act together. Never exclude a player who only received a personal receipt.
+  const exclude = personalOnly ? null : Number(userId);
+  entry.actionExclude = !entry.actionWorldPending || entry.actionExclude === exclude ? exclude : null;
+  entry.actionWorldPending = true;
 }
 
 function broadcastFinished(io, room, entry) {
@@ -577,11 +604,19 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
       : unitCount >= HEAVY_UNIT_SNAPSHOT_THRESHOLD
         ? HEAVY_BROADCAST_SECONDS
         : BROADCAST_SECONDS;
-    if (entry.broadcastAccumulator + 1e-8 >= broadcastInterval || entry.battle.status !== 'playing') {
-      // Keep the remainder so the 30Hz timer does not round every send interval upward.
-      entry.broadcastAccumulator = Math.max(0, entry.broadcastAccumulator - broadcastInterval) % broadcastInterval;
-      broadcastSnapshots(io, room, entry, { includeProjectiles: false });
-      if (entry.battle.status !== 'playing') {
+    const periodicDue = entry.broadcastAccumulator + 1e-8 >= broadcastInterval;
+    const finished = entry.battle.status !== 'playing';
+    if (periodicDue || entry.actionWorldPending || finished) {
+      const excludeUserId = periodicDue || finished ? null : entry.actionExclude;
+      entry.broadcastAccumulator = periodicDue ? Math.max(0, entry.broadcastAccumulator - broadcastInterval) % broadcastInterval : 0;
+      entry.actionWorldPending = false;
+      entry.actionExclude = null;
+      broadcastSnapshots(io, room, entry, { excludeUserId, includeProjectiles: false });
+      if (finished) {
+        // Keep the result available to rejoining sockets without simulating
+        // or rebroadcasting the finished battlefield during retention.
+        clearInterval(entry.timer);
+        entry.timer = null;
         broadcastFinished(io, room, entry);
         scheduleFinishedCleanup(numericRoomId, entry);
       }
@@ -675,16 +710,14 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
 
     socket.on('pvp:authority:set-loadout', async (payload = {}, ack) => {
       try {
-        const { room, entry } = currentRoomAndBattle(socket, io, cardDb);
+        const { entry } = currentRoomAndBattle(socket, io, cardDb);
         const talentProfile = await configurePlayerTalents(entry.battle, socket.user.id);
         const skill = entry.battle.setSkillLoadout(
           socket.user.id,
           payload.loadout,
           talentProfile.maxMp,
         );
-        const snapshot = buildSnapshot(entry, socket.user.id, undefined, null, { includeProjectiles: false });
-        ackOk(ack, { skill, snapshot });
-        deferBroadcast(io, room, entry, socket.user.id);
+        acknowledgeBattleAction(entry, socket.user.id, payload, ack, { skill });
       } catch (error) {
         ackError(ack, error);
       }
@@ -692,11 +725,9 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
 
     socket.on('pvp:authority:deploy', async (payload = {}, ack) => {
       try {
-        const { room, entry } = currentRoomAndBattle(socket, io, cardDb);
+        const { entry } = currentRoomAndBattle(socket, io, cardDb);
         const result = await entry.battle.deploy(socket.user.id, payload);
-        const snapshot = buildSnapshot(entry, socket.user.id, undefined, null, { includeProjectiles: false });
-        ackOk(ack, { result, snapshot });
-        deferBroadcast(io, room, entry, socket.user.id);
+        acknowledgeBattleAction(entry, socket.user.id, payload, ack, { result });
       } catch (error) {
         ackError(ack, error);
       }
@@ -718,9 +749,7 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
         const { room, entry } = currentRoomAndBattle(socket, io, cardDb);
         const result = entry.battle.castSkill(socket.user.id, payload);
         io.to(`room:${room.id}`).emit('pvp:authority:skill-cast', result);
-        const snapshot = buildSnapshot(entry, socket.user.id, undefined, null, { includeProjectiles: false });
-        ackOk(ack, { result, snapshot });
-        deferBroadcast(io, room, entry, socket.user.id);
+        acknowledgeBattleAction(entry, socket.user.id, payload, ack, { result });
       } catch (error) {
         ackError(ack, error);
       }

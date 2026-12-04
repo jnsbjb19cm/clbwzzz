@@ -157,19 +157,20 @@ function applyLaunchPayload(view, projectile, payload) {
   return projectile;
 }
 
-function createImmediateProjectile(view, payload) {
+function createImmediateProjectile(view, payload, index) {
   const data = payload?.projectile;
   const engine = view?.engine;
   if (!data || !engine || data.done) return null;
   const id = Number(data.id);
   if (!Number.isFinite(id)) return null;
 
-  let projectile = (engine.projectiles ?? []).find((entry) => Number(entry?.id) === id);
+  let projectile = index ? index.get(id) : (engine.projectiles ?? []).find((entry) => Number(entry?.id) === id);
   if (!projectile && latestSnapshotAlreadyRemoved(view, payload, id)) return null;
   if (!projectile) {
     projectile = createProjectile(view, data);
     engine.projectiles ??= [];
     engine.projectiles.push(projectile);
+    index?.set(id, projectile);
   }
 
   applyLaunchPayload(view, projectile, payload);
@@ -178,7 +179,7 @@ function createImmediateProjectile(view, payload) {
 }
 
 function adoptSnapshotTimelines(view, snapshot) {
-  if (!view?.engine || !snapshot) return;
+  if (!view?.engine || !snapshot?.projectiles?.length) return;
   const localNow = performance.now();
   const locals = new Map((view.engine.projectiles ?? []).map((projectile) => [Number(projectile.id), projectile]));
   for (const data of snapshot.projectiles ?? []) {
@@ -219,6 +220,20 @@ function removeImmediateProjectile(view, payload) {
   return (view.engine.projectiles?.length ?? 0) !== before;
 }
 
+function applyProjectileBatch(view, batch) {
+  const engine = view.engine;
+  if (!engine || !Array.isArray(batch?.events)) return;
+  if (batch.kind === 'spawn') {
+    const index = new Map((engine.projectiles ?? []).map(p => [Number(p.id), p]));
+    for (const event of batch.events) createImmediateProjectile(view, event, index);
+  } else if (batch.kind === 'despawn') {
+    const removed = new Set(batch.events.map(event => Number(event.id)).filter(Number.isFinite));
+    view.__pvpProjectileDespawnedIds ??= new Set();
+    for (const id of removed) view.__pvpProjectileDespawnedIds.add(id);
+    engine.projectiles = (engine.projectiles ?? []).filter(p => !removed.has(Number(p.id)));
+  }
+}
+
 function installForView(view) {
   if (!view?.pvp || !view.pvpSocket?.on || view.__pvpProjectileSpawnEventUnsub) return;
   view.__pvpProjectileDespawnedIds ??= new Set();
@@ -230,6 +245,7 @@ function installForView(view) {
     'pvp:authority:projectile-despawn',
     (payload) => removeImmediateProjectile(view, payload),
   );
+  view.__pvpProjectileBatchUnsub = view.pvpSocket.on('pvp:authority:projectiles', batch => applyProjectileBatch(view, batch));
   view.__pvpProjectileSnapshotTimelineUnsub = view.pvpSocket.on(
     'pvp:authority:snapshot',
     (snapshot) => queueMicrotask(() => adoptSnapshotTimelines(view, snapshot)),
@@ -241,6 +257,8 @@ function cleanupForView(view) {
   view.__pvpProjectileSpawnEventUnsub?.();
   view.__pvpProjectileDespawnEventUnsub?.();
   view.__pvpProjectileSnapshotTimelineUnsub?.();
+  view.__pvpProjectileBatchUnsub?.();
+  view.__pvpProjectileBatchUnsub = null;
   view.__pvpProjectileSpawnEventUnsub = null;
   view.__pvpProjectileDespawnEventUnsub = null;
   view.__pvpProjectileSnapshotTimelineUnsub = null;

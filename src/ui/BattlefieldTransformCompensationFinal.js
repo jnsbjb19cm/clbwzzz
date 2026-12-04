@@ -289,7 +289,16 @@ function scheduleColumnAlignment(view) {
 
 function installColumnObserver(view) {
   view.__viewportColumnObserver?.disconnect?.();
-  const observer = new MutationObserver(() => {
+  const selector = '.pvp-authority-column, .bg-layer-left-column, .bg-layer-right-column, [data-battle-viewport-portal]';
+  const includesColumn = nodes => {
+    for (const node of nodes) {
+      if (node.nodeType !== 1) continue;
+      if (node.matches(selector) || (node.childElementCount && node.querySelector(selector))) return true;
+    }
+    return false;
+  };
+  const observer = new MutationObserver(records => {
+    if (!records.some(record => includesColumn(record.addedNodes) || includesColumn(record.removedNodes))) return;
     if (authorityOwnsColumns()) {
       removePortalColumns(view);
       removeLateLegacyColumns();

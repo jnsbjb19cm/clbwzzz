@@ -94,10 +94,10 @@ function ensureStyle() {
 function ensureAnnouncementLayer(view) {
   const wrap = view.viewRoot?.querySelector?.('.battle-game-wrap');
   if (!wrap) return null;
-  ensureStyle();
-  if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   let layer = wrap.querySelector('[data-battle-skill-announcement-layer]');
   if (!layer) {
+    ensureStyle();
+    if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
     layer = document.createElement('div');
     layer.className = 'battle-skill-announcement-layer';
     layer.dataset.battleSkillAnnouncementLayer = 'true';
@@ -226,7 +226,7 @@ function processSkillEvents(view, events = []) {
 function processFlyShoeAuthorityAudio(view, snapshot) {
   if (!snapshot || !view.engine) return;
   view.__battlePresentationUnitTokens ??= new Map();
-  const localUnits = new Map((view.engine.units ?? []).map((unit) => [Number(unit.__authorityUid ?? unit.uid), unit]));
+  let localUnits;
 
   for (const data of snapshot.units ?? []) {
     if (Number(data.cardId) !== 23) continue;
@@ -247,6 +247,7 @@ function processFlyShoeAuthorityAudio(view, snapshot) {
       view.__battlePresentationAudit.audio.push({ uid, cardId: 23, kind: 'fly-shoe-special', token: next.forcedToken });
     }
     if (next.attackToken && next.attackToken !== previous.attackToken && next.state === 'attacking') {
+      localUnits ??= new Map(view.engine.units.map(unit => [Number(unit.__authorityUid ?? unit.uid), unit]));
       audio.playAttack(23, localUnits.get(uid) ?? { cardId: 23, id: uid });
       view.__battlePresentationAudit.audio.push({ uid, cardId: 23, kind: 'fly-shoe-normal', token: next.attackToken });
     }

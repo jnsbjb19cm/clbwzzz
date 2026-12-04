@@ -261,8 +261,10 @@ export function installPvpRound2Gameplay() {
     normalizeNeutralUnits(this);
     const snapshot = previousSnapshot.call(this);
     normalizeNeutralUnits(this);
+    const unitsById = new Map();
+    for (const unit of this.engine.units) unitsById.set(Number(unit.uid), unit);
     for (const data of snapshot.units ?? []) {
-      const unit = this.engine.units.find((candidate) => Number(candidate.uid) === Number(data.uid));
+      const unit = unitsById.get(Number(data.uid));
       if (isNeutralBarrier(unit)) {
         data.hp = round1(unit.hp);
         data.maxHp = BARRIER_HP_FALLBACK;

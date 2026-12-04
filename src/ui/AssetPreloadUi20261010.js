@@ -1,3 +1,4 @@
+import { getBossById } from '../data/bossList.js';
 import { App } from './App.js';
 import { RoomView } from './RoomView.js';
 import { authStore } from '../core/AuthStore.js';
@@ -54,6 +55,11 @@ function warmRoomDeck(view) {
   const bag = view.cardInventory?.getSlots?.() ?? [];
   const selected = view.deckSelect?._selected ?? [];
   const units = new Set();
+  if (view.room?.mode === 'boss' && view.room.bossId) {
+    const boss = getBossById(view.room.bossId);
+    const card = boss && view.db?.getById(boss.cardId);
+    if (card?.spriteRes != null) units.add(String(card.spriteRes));
+  }
   for (const slot of selected) {
     const card = view.db?.getById(bag[slot]?.cardId);
     if (card?.spriteRes != null) units.add(String(card.spriteRes));

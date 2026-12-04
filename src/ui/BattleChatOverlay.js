@@ -119,20 +119,42 @@ function pushMessage(state, channel, message) {
   }
   target.push(message);
   if (target.length > MAX_LOG_ITEMS) target.splice(0, target.length - MAX_LOG_ITEMS);
+  return message;
+}
+
+function chatRow(message) {
+  const row = document.createElement('div');
+  row.className = `battle-chat-message${message.system ? ' system' : ''}${message.spectator ? ' spectator' : ''}`;
+  const prefix = message.spectator ? '[观战] ' : '';
+  row.innerHTML = `<b>${escapeHtml(prefix + (message.nickname || ''))}：</b><span>${escapeHtml(message.text)}</span>`;
+  return row;
+}
+
+// Perform one scroll after layout even if both teams cast during the same tick.
+const pendingScrolls = new WeakSet();
+function scrollToLatest(log) {
+  if (pendingScrolls.has(log)) return;
+  pendingScrolls.add(log);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    pendingScrolls.delete(log);
+    if (log.isConnected) log.scrollTop = 1e7;
+  }));
+}
+
+function appendVisibleRow(shell, message) {
+  if (shell?.classList.contains('minimized')) return;
+  const log = shell?.querySelector('.battle-chat-log');
+  if (!log || !message) return;
+  log.appendChild(chatRow(message));
+  if (log.childElementCount > MAX_LOG_ITEMS) log.firstElementChild.remove();
+  scrollToLatest(log);
 }
 
 function renderLog(shell, state) {
   const log = shell?.querySelector('.battle-chat-log');
   if (!log) return;
-  log.replaceChildren();
-  for (const message of state.buffers.get(state.active) ?? []) {
-    const row = document.createElement('div');
-    row.className = `battle-chat-message${message.system ? ' system' : ''}${message.spectator ? ' spectator' : ''}`;
-    const prefix = message.spectator ? '[观战] ' : '';
-    row.innerHTML = `<b>${escapeHtml(prefix + (message.nickname || ''))}：</b><span>${escapeHtml(message.text)}</span>`;
-    log.appendChild(row);
-  }
-  log.scrollTop = log.scrollHeight;
+  log.replaceChildren(...(state.buffers.get(state.active) ?? []).map(chatRow));
+  scrollToLatest(log);
   const title = shell.querySelector('.battle-chat-title');
   if (title) {
     title.textContent = state.active === 'private' && state.privateTargetName
@@ -142,8 +164,9 @@ function renderLog(shell, state) {
 }
 
 function appendMessage(shell, state, channel, message) {
-  pushMessage(state, channel, message);
-  if (channel === state.active) renderLog(shell, state);
+  const added = pushMessage(state, channel, message);
+  if (!added) return;
+  if (channel === state.active) appendVisibleRow(shell, added);
 
   if (shell.classList.contains('minimized')) {
     const unread = Number(shell.dataset.unread || 0) + 1;
@@ -319,7 +342,10 @@ export function mountBattleChatOverlay(view) {
   shell.dataset.unread = '0';
 
   shell.querySelector('.battle-chat-min')?.addEventListener('click', () => setMinimized(shell, true));
-  shell.querySelector('.battle-chat-toggle')?.addEventListener('click', () => setMinimized(shell, false));
+  shell.querySelector('.battle-chat-toggle')?.addEventListener('click', () => {
+    setMinimized(shell, false);
+    renderLog(shell, state);
+  });
   shell.querySelectorAll('[data-battle-chat-channel]').forEach((button) => {
     button.addEventListener('click', () => selectChannel(shell, state, button.dataset.battleChatChannel));
   });
@@ -382,14 +408,14 @@ export function mountBattleChatOverlay(view) {
 
     // 系统信息不是某一个聊天频道私有的：四个频道都保留一份，切换后仍能看到系统播报。
     for (const channel of CHANNELS) {
-      pushMessage(state, channel.id, {
+      const added = pushMessage(state, channel.id, {
         id: `system-${data.id || Date.now()}-${channel.id}`,
         nickname: '系统',
         text: `${data.title ? `${data.title}：` : ''}${data.text}`,
         system: true,
       });
+      if (channel.id === state.active) appendVisibleRow(shell, added);
     }
-    renderLog(shell, state);
   };
 
   const unsubs = [

@@ -32,6 +32,12 @@ export function presentationFrame(pack,state,index,res,source){
     ctx.save();ctx.globalAlpha=layer.alpha;apply(ctx,layer.t);apply(ctx,layer.d);
     const r=layer.rect;ctx.drawImage(atlas,r.x,r.y,r.width,r.height,-layer.d.pX,-layer.d.pY,r.width,r.height);ctx.restore();
   }
-  const result={...source,sheet:canvas,frame:{...source.frame,x:0,y:0}};
+  // The presentation atlas is a fresh 220x220 canvas. Tight-atlas metadata
+  // still points into the packed WebP; keeping paintAt/paintBounds here makes
+  // drawFrameRegion sample outside the composed canvas (巨盾核桃卫兵闪烁).
+  const frame={...source.frame,x:0,y:0};
+  delete frame.paintAt;
+  delete frame.paintBounds;
+  const result={...source,sheet:canvas,frame};
   cache.set(key,result);return result;
 }

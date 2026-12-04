@@ -1,7 +1,7 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.battleRenderLoadShedding20260905');
-const NAME_WIDTH_CACHE_LIMIT = 256;
+const NAME_LABEL_CACHE_LIMIT = 256;
 const UNIT_NAME_FONT = 'bold 9px "Microsoft YaHei", sans-serif';
 // Only lossless caching/measurement here. Never trade animation fidelity for load.
 
@@ -77,22 +77,34 @@ export function installBattleRenderLoadShedding20260905() {
     const nameText = String(name ?? '').trim();
     if (!nameText) return;
     const label = nameText.length > 5 ? `${nameText.slice(0, 5)}…` : nameText;
-    ctx.font = UNIT_NAME_FONT;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(0,0,0,0.65)';
-
-    let cache = this.__perfNameWidthCache20260905;
-    if (!cache) cache = this.__perfNameWidthCache20260905 = new Map();
-    let textWidth = cache.get(label);
-    if (textWidth == null) {
-      textWidth = ctx.measureText(label).width + 6;
-      if (cache.size >= NAME_WIDTH_CACHE_LIMIT) cache.clear();
-      cache.set(label, textWidth);
+    const friendly = team === 'player';
+    const baseline = ctx.textBaseline;
+    const key = `${baseline}:${friendly}:${label}`;
+    const cache = this.__nameLabels ??= new Map();
+    let stamp = cache.get(key);
+    if (!stamp) {
+      const density = 3;
+      const image = document.createElement('canvas');
+      const pen = image.getContext('2d');
+      pen.font = UNIT_NAME_FONT;
+      const width = pen.measureText(label).width + 6;
+      // Leave room above and below the anchor for all native text baselines.
+      image.width = Math.ceil(width * density);
+      image.height = 32 * density;
+      pen.scale(density, density);
+      pen.font = UNIT_NAME_FONT;
+      pen.textAlign = 'center';
+      pen.textBaseline = baseline;
+      pen.fillStyle = friendly ? '#bbf7d0' : '#fecaca';
+      pen.fillText(label, image.width / (2 * density), 16);
+      stamp = { image, width, drawWidth: image.width / density };
+      if (cache.size >= NAME_LABEL_CACHE_LIMIT) cache.delete(cache.keys().next().value);
+      cache.set(key, stamp);
     }
-
-    ctx.fillRect(x + w / 2 - textWidth / 2, y - 2, textWidth, 12);
-    ctx.fillStyle = team === 'player' ? '#bbf7d0' : '#fecaca';
-    ctx.fillText(label, x + w / 2, y + 8);
+    const center = x + w / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(center - stamp.width / 2, y - 2, stamp.width, 12);
+    ctx.drawImage(stamp.image, center - stamp.drawWidth / 2, y - 8, stamp.drawWidth, 32);
   };
 
   if (typeof window !== 'undefined') {
@@ -102,7 +114,7 @@ export function installBattleRenderLoadShedding20260905() {
         renderCadence: 'requestAnimationFrame; no internal frame throttle',
         visualQuality: 'manual only; load never replaces or skips unit animation',
         decorativeHaloDisabledAt: 'manual low-quality setting only; no automatic visual changes',
-        unitNames: 'setting read once per frame; text width cached per label',
+        unitNames: 'setting read once per frame; native text raster cached per label, team and baseline',
       },
     });
   }

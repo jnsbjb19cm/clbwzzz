@@ -13,6 +13,7 @@ import {
   roundBattleAmount,
 } from '../battle/BattleConfig.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
+import { measureBattleFloatViewport } from '../battle/BattleFloatText.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { resolveProjectileHit } from '../battle/Projectile.js';
 import { isEffectivelyFlying, unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
@@ -447,6 +448,7 @@ function configureViewportCanvas(view, root) {
     .map((value) => value.toFixed(1))
     .join(',');
   field.dataset.viewportCanvas = 'true';
+  measureBattleFloatViewport(canvas);
 }
 
 function alignBaseBars(root) {
@@ -505,11 +507,29 @@ export function installBattlefieldSceneV3Final() {
     root.querySelector('.game-container')?.classList.add('battle-scene-v3-final');
     configureViewportCanvas(this, root);
     alignBaseBars(root);
+    this._baseBarResize?.disconnect();
+    const top = root.querySelector('.top-ui');
+    const canvas = root.querySelector('#battle-canvas');
+    if (top && typeof ResizeObserver === 'function') {
+      this._baseBarResize = new ResizeObserver(() => {
+        alignBaseBars(root);
+        measureBattleFloatViewport(canvas);
+      });
+      this._baseBarResize.observe(top);
+      if (canvas) this._baseBarResize.observe(canvas);
+    }
     requestAnimationFrame(() => {
       configureViewportCanvas(this, root);
       alignBaseBars(root);
     });
     return result;
+  };
+
+  const previousDestroy = BattleView.prototype.destroy;
+  BattleView.prototype.destroy = function destroySceneLayout(...args) {
+    this._baseBarResize?.disconnect();
+    this._baseBarResize = null;
+    return previousDestroy.apply(this, args);
   };
 
   const previousFit = BattleView.prototype.fitBattleScale;
@@ -520,12 +540,7 @@ export function installBattlefieldSceneV3Final() {
     return result;
   };
 
-  const previousSyncHud = BattleView.prototype.syncHud;
-  BattleView.prototype.syncHud = function syncBattleSceneV3(root) {
-    const result = previousSyncHud.call(this, root);
-    alignBaseBars(root);
-    return result;
-  };
+
 
   window.__verifyBattlefieldSceneV3 = () => {
     const canvas = document.querySelector('#battle-canvas.battle-canvas-viewport-v3');

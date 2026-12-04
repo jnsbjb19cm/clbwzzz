@@ -91,7 +91,7 @@ const TALENT_BRANCH_PATHS = {
   ] },
 };
 const legacyNodes = new Map(LEGACY_TALENT_NODES.map(node => [node.id, node]));
-legacyNodes.set('mana_economy', {id:'mana_economy', name:'开源节流', kind:'passive', cost:1, desc:'单格技能每施放一次，该技能本局后续消耗降低5 MP，最多降低15 MP。已学习并携带雷霆风暴时，触发过单格减耗后施放雷霆风暴，在2秒内每秒追加1点伤害，下次施放前的冷却增加30秒。首次触发后，本局后续雷霆风暴消耗降低20 MP。'});
+legacyNodes.set('mana_economy', {id:'mana_economy', name:'开源节流', kind:'passive', cost:1, desc:'只作用于单格的技能每施放一次，该技能本局后续消耗降低5 MP，最多降低15 MP。已学习并携带雷霆风暴时，触发过单格减耗后施放雷霆风暴，在2秒内每秒追加1点伤害，下次施放前的冷却增加30秒。首次触发后，本局后续雷霆风暴消耗降低20 MP。'});
 legacyNodes.set('west_bastion', { id:'west_bastion', name:'稳守', kind:'minor', hpBonus:25, cost:1 });
 function branchNode(id, branch, lane, depth, parent) {
   const node = { ...legacyNodes.get(id), branch, prerequisites:[parent] };

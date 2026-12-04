@@ -72,6 +72,9 @@ export function ensurePlayerStands(view, players = []) {
 
   const ownTeam = String(view.pvp?.team || 'blue');
   const normalized = Array.isArray(players) ? players : [];
+  const rosterKey = JSON.stringify([ownTeam, ...normalized.map(p => [p.userId, p.team, p.nickname])]);
+  if (layer.__rosterKey === rosterKey) return;
+  layer.__rosterKey = rosterKey;
   layer.innerHTML = normalized.map((player, index) => {
     const localSide = String(player.team) === ownTeam ? 'left' : 'right';
     const sameSideIndex = normalized
@@ -88,8 +91,8 @@ export function ensurePlayerStands(view, players = []) {
 
 function removeBaseLabels(view) {
   view.viewRoot?.querySelectorAll?.('.base-hp-slot .label')?.forEach((label) => {
-    label.textContent = '';
-    label.setAttribute('aria-hidden', 'true');
+    if (label.textContent) label.textContent = '';
+    if (label.getAttribute('aria-hidden') !== 'true') label.setAttribute('aria-hidden', 'true');
   });
 }
 

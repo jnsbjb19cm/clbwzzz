@@ -2,11 +2,16 @@ import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleHandAvailabilityFinal');
 
+function setAttributeIfChanged(node, name, value) {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+
 function applyHandAvailability(view, root) {
   const hand = root?.querySelector?.('#hand');
   const engine = view?.engine;
   if (!hand || !engine) return;
 
+  const pointerDrag = hand.classList.contains('pointer-drag-hand');
   for (const button of hand.querySelectorAll('[data-hand-idx]')) {
     const handIndex = Number(button.dataset.handIdx);
     const entry = engine.deck?.[handIndex];
@@ -28,14 +33,12 @@ function applyHandAvailability(view, root) {
     button.classList.toggle('state-resource-low', !cooling && resourceLow);
     button.classList.toggle('state-ready', !blocked);
     button.classList.toggle('unavailable', blocked);
-    button.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    setAttributeIfChanged(button, 'aria-disabled', blocked ? 'true' : 'false');
     const selected = Boolean(engine.placingActive && engine.selectedHandIndex === handIndex);
     button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-    const nativeDragEnabled = !hand.classList.contains('pointer-drag-hand') && !blocked;
-    button.draggable = nativeDragEnabled;
-    button.setAttribute('draggable', String(nativeDragEnabled));
-    button.dataset.handState = cooling ? 'cooldown' : resourceLow ? 'resource-low' : 'ready';
+    setAttributeIfChanged(button, 'aria-pressed', selected ? 'true' : 'false');
+    setAttributeIfChanged(button, 'draggable', String(!pointerDrag && !blocked));
+    setAttributeIfChanged(button, 'data-hand-state', cooling ? 'cooldown' : resourceLow ? 'resource-low' : 'ready');
 
     let badge = button.querySelector('.slot-state-badge');
     if (cooling) {
@@ -46,17 +49,17 @@ function applyHandAvailability(view, root) {
       }
       const seconds = String(Math.ceil(cooldown));
       if (badge.textContent !== seconds) badge.textContent = seconds;
-      badge.setAttribute('aria-label', `冷却剩余${seconds}秒`);
-      button.title = `${card.name}：冷却剩余 ${seconds} 秒`;
+      setAttributeIfChanged(badge, 'aria-label', `冷却剩余${seconds}秒`);
+      setAttributeIfChanged(button, 'title', `${card.name}：冷却剩余 ${seconds} 秒`);
     } else {
       badge?.remove();
       if (resourceLow) {
         const missing = [];
         if (engine.sunlight < cost.sun) missing.push(`阳光${cost.sun}`);
         if (engine.food < cost.food) missing.push(`食物${cost.food}`);
-        button.title = `${card.name}：资源不足(需要${missing.join('、')})`;
+        setAttributeIfChanged(button, 'title', `${card.name}：资源不足(需要${missing.join('、')})`);
       } else if (!blocked) {
-        button.title = button.dataset.readyTitle;
+        setAttributeIfChanged(button, 'title', button.dataset.readyTitle);
       }
     }
   }

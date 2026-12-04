@@ -1,3 +1,4 @@
+import { drawFrameRegion } from './FramePaintRegion.js';
 import {
   fullScreenHardCutTail,
   getCraterOverlay,
@@ -15,14 +16,6 @@ import { loadSharedImage, loadSharedAssetJson } from '../core/SharedImageAssets2
 import { requestOriginalSongPack, drawOriginalSequenceFrame } from './OriginalSequenceAnimations.js';
 // 技能骨骼需要看清完整过程；仅改变播放速度，不改变技能结算数值。
 const SKILL_PLAYBACK_RATE = 0.72;
-/**
- * 2026-10-10（玩家反馈「蘑菇仙人的毒泡泡还是掉帧」）：
- * 全屏特效「预缩放帧」缓存（coverFrames）的容量上限。
- * 原来写死 8 张，工作集一超就每帧淘汰 + 重新栅格化整屏大图 —— 详见 drawCover 里的注释。
- */
-const MAX_COVER_ENTRIES = 24;
-const MAX_COVER_BYTES = 64 * 1024 * 1024;
-
 /**
  * 伪插帧：把浮点帧位置换算成「底层画面 + 上层画面 + 淡入权重」。
  *
@@ -141,9 +134,6 @@ class SkillAnimPlayer {
   constructor() {
     this.packs = new Map();
     this.loading = new Map();
-    this.coverFrames = new Map();
-    // 2026-10-10：coverFrames 的字节用量（用于按内存预算淘汰，见 drawCover）
-    this.coverBytes = 0;
   }
 
   request(skillId) {
@@ -164,7 +154,7 @@ class SkillAnimPlayer {
   }
 
   preload(skillIds) {
-    return Promise.all([...new Set(skillIds.map(resolveSkillResourceId))].map((id) => this.request(id)));
+    return Promise.all([...new Set(skillIds.filter(id => Number(id) > 0).map(resolveSkillResourceId))].map((id) => this.request(id)));
   }
 
   /**
@@ -237,8 +227,8 @@ class SkillAnimPlayer {
     const anchorY = anchor ? (anchor.y - bounds.top) * scale : drawH / 2;
     ctx.save();
     ctx.globalAlpha *= alpha;
-    ctx.drawImage(
-      sheet,
+    drawFrameRegion(
+      ctx, sheet, frame,
       frame.x + bounds.left,
       frame.y + bounds.top,
       sourceW,
@@ -274,100 +264,23 @@ class SkillAnimPlayer {
     };
     const sourceW = bounds.right - bounds.left + 1;
     const sourceH = bounds.bottom - bounds.top + 1;
-    const cacheWidth = Math.max(1, Math.ceil(width));
-    const cacheHeight = Math.max(1, Math.ceil(height));
-    // Interpolation and overlapping DOT casts request different frames in the same RAF.
-    // Key by frame as well: one mutable canvas otherwise rerasterizes A/B/A/B forever.
     const contain = options?.fit === 'contain';
-    const cacheKey = `${id}:${frameIndex}:${cacheWidth}x${cacheHeight}:${contain ? 'contain' : 'cover'}`;
-    let cached = this.coverFrames.get(cacheKey);
-    if (typeof OffscreenCanvas !== 'undefined') {
-      if (!cached) {
-        // 2026-10-10（玩家反馈「蘑菇仙人的毒泡泡还是掉帧」）：
-        // 原来这里写死上限 8 张。可是：插值一次要 2 帧(A/B)、毒泡泡/多段伤害又会同时叠几套特效，
-        // 工作集一超过 8 就变成**每帧淘汰 + 重新栅格化整屏大图**（正是上面注释说的 A/B/A/B forever），
-        // 越到后期单位越多越明显。现在按「条目上限 24 + 总字节预算 64MB」控制，
-        // 正常战斗规模内不再抖动；只有真的堆到几十个全屏特效才会开始淘汰。
-        const needBytes = cacheWidth * cacheHeight * 4;
-        let recycled = null;
-        while (
-          this.coverFrames.size > 0
-          && (
-            this.coverFrames.size >= MAX_COVER_ENTRIES
-            || (this.coverBytes + needBytes > MAX_COVER_BYTES && this.coverFrames.size > 4)
-          )
-        ) {
-          const oldest = this.coverFrames.keys().next().value;
-          const victim = this.coverFrames.get(oldest);
-          this.coverFrames.delete(oldest);
-          this.coverBytes -= (victim.canvas.width * victim.canvas.height * 4) || 0;
-          recycled = victim;   // 保留最后一个被淘汰的缓冲来复用，避免频繁新建 OffscreenCanvas
-        }
-        if (recycled) {
-          cached = recycled;
-          if (cached.canvas.width !== cacheWidth) cached.canvas.width = cacheWidth;
-          if (cached.canvas.height !== cacheHeight) cached.canvas.height = cacheHeight;
-          // A recycled buffer may belong to another skill with the same frame number.
-          cached.frameIndex = -1;
-        } else {
-          const canvas = new OffscreenCanvas(cacheWidth, cacheHeight);
-          cached = { canvas, context: canvas.getContext('2d'), frameIndex: -1 };
-        }
-        this.coverBytes += needBytes;
-        this.coverFrames.set(cacheKey, cached);
-      } else {
-        // LRU: retain active frame pairs; evict older animation frames first.
-        this.coverFrames.delete(cacheKey);
-        this.coverFrames.set(cacheKey, cached);
-      }
-      if (cached.context && cached.frameIndex !== frameIndex) {
-        const coverScale = (contain ? Math.min : Math.max)(cacheWidth / Math.max(1, sourceW), cacheHeight / Math.max(1, sourceH));
-        const coverW = sourceW * coverScale;
-        const coverH = sourceH * coverScale;
-        cached.context.clearRect(0, 0, cacheWidth, cacheHeight);
-        cached.context.drawImage(
-          sheet,
-          frame.x + bounds.left,
-          frame.y + bounds.top,
-          sourceW,
-          sourceH,
-          (cacheWidth - coverW) / 2,
-          (cacheHeight - coverH) / 2,
-          coverW,
-          coverH,
-        );
-        cached.frameIndex = frameIndex;
-      }
-      if (cached.context) {
-        ctx.save();
-        ctx.globalAlpha *= alpha;
-        ctx.drawImage(cached.canvas, x, y, width, height);
-        ctx.restore();
-        return true;
-      }
-    }
     const scale = (contain ? Math.min : Math.max)(width / Math.max(1, sourceW), height / Math.max(1, sourceH));
-    const drawW = sourceW * scale;
-    const drawH = sourceH * scale;
-    const drawX = x + (width - drawW) / 2;
-    const drawY = y + (height - drawH) / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, width, height);
-    ctx.clip();
-    ctx.globalAlpha *= alpha;
-    ctx.drawImage(
-      sheet,
-      frame.x + bounds.left,
-      frame.y + bounds.top,
-      sourceW,
-      sourceH,
-      drawX,
-      drawY,
-      drawW,
-      drawH,
-    );
-    ctx.restore();
+    if (!(scale > 0)) return false;
+    // Clip in source pixels. Cropping the decoded sheet directly avoids an
+    // intermediate viewport-sized surface and a second full-screen GPU copy.
+    const sw = Math.min(sourceW, width / scale);
+    const sh = Math.min(sourceH, height / scale);
+    const dw = sw * scale, dh = sh * scale;
+    const previousAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = previousAlpha * alpha;
+    try {
+      drawFrameRegion(ctx, sheet, frame, frame.x + bounds.left + (sourceW - sw) / 2,
+        frame.y + bounds.top + (sourceH - sh) / 2, sw, sh,
+        x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
+    } finally {
+      ctx.globalAlpha = previousAlpha;
+    }
     return true;
   }
 }

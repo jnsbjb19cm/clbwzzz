@@ -1,147 +1,152 @@
-/**
- * 2026-10-12：BOSS 战卡顿排查用「耗时探针」（临时工具，定位后即可删除）
- *
- * ：「痴情的多特的 那个先加探针看怎么回事」
- *
- * 做什么：
- *   1) 统计真实 FPS（requestAnimationFrame 间隔）
- *   2) 给 BattleRenderer.prototype.draw 计时（每次绘制的耗时 ms，取最近 120 帧）
- *   3) 统计同屏单位数 / 特效数 / 弹幕数（卡顿时通常是这些爆了）
- *   4) 每 3 秒往控制台打一行汇总；也可以随时手动调用 window.__clbwzPerf()
- *
- * 怎么用：
- *   打一局痴情的多特 → 卡的时候看控制台（或随时敲 __clbwzPerf()）→ 把输出发给助手
- *
- * 注意：只读不写，不改游戏逻辑；删除本文件与 main.js 里的一行 import 即可移除。
- */
+// The FPS overlay owns sampling. Attach to the active battle only while it is visible.
+let active = null;
+let lastReport = null;
 
-const FLAG = Symbol.for('clbwz.battlePerfProbe20261012');
-
-const state = {
-  frames: [],
-  drawMs: [],
-  lastAt: 0,
-  slowFrames: 0,
-  maxDrawMs: 0,
-  hookInstalled: false,
+const phases = {
+  draw: '其他绘制', drawUnits: '单位排序与布局', drawUnitSprite: '单位动画',
+  drawUnitHalo: '底座', drawUnitUi: '单位血条与名称', drawUnitCardFace: '单位覆盖图',
+  drawProjectiles: '弹道', drawSkillFx: '技能', drawImpactFx: '命中效果',
+  drawFloats: '跳字', ensureSprites: '准备素材',
 };
+const renderLabels = Object.values(phases);
+const hud = ['syncHud','renderHand','syncCooldownOverlay','syncPlaceGridOverlay','renderCardInfo'];
 
-function pct(arr, p) {
-  if (!arr.length) return 0;
-  const sorted = [...arr].sort((a, b) => a - b);
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)));
-  return sorted[idx];
+export function stopBattleFrameSampling() {
+  if (!active) return;
+  for (const restore of active.restore) restore();
+  lastReport = perfReport();
+  active = null;
 }
 
-function avg(arr) {
-  if (!arr.length) return 0;
-  let sum = 0;
-  for (const v of arr) sum += v;
-  return sum / arr.length;
+function hook(sample, object, method, label) {
+  const original = object?.[method];
+  if (typeof original !== 'function') return;
+  const own = Object.getOwnPropertyDescriptor(object, method);
+  function measured(...args) {
+    const started = performance.now();
+    const parentChildren = sample.children;
+    sample.children = 0;
+    try {
+      return original.apply(this,args);
+    } finally {
+      const duration = performance.now() - started;
+      const exclusive = Math.max(0, duration - sample.children);
+      sample.children = parentChildren + duration;
+      sample.totals[label] = (sample.totals[label] || 0) + exclusive;
+      if (method === 'drawUnitSprite' && exclusive > sample.unitCost) {
+        const unit = args[2];
+        sample.unitCost = exclusive;
+        sample.unit = unit?.name || unit?.cardId;
+        sample.action = unit?.__pvpAuthorityAnimState || '';
+      }
+    }
+  }
+  object[method] = measured;
+  sample.restore.push(() => {
+    if (object[method] !== measured) return;
+    if (own) Object.defineProperty(object, method, own);
+    else delete object[method];
+  });
 }
 
-function battleView() {
-  return document.querySelector('.battlefield-wrap')?.__battleView
-    ?? document.querySelector('.battle-game-wrap')?.__battleView
-    ?? null;
+// Called from the existing FPS animation callback, using wall-clock boundaries
+// rather than the compositor's timestamp (which can precede earlier callbacks).
+export function sampleBattleFrame(view, now) {
+  if (!view?.renderer || !view.engine || document.hidden) { stopBattleFrameSampling(); return; }
+  if (active?.view !== view || active.renderer !== view.renderer || active.engine !== view.engine) {
+    stopBattleFrameSampling();
+    const sample = {view, renderer:view.renderer, engine:view.engine, restore:[], peaks:[], totals:{}, last:now, children:0, unitCost:0};
+    active = sample;
+    sample.start = now;
+    sample.elapsed = new Float64Array(300);
+    sample.drawMs = new Float64Array(300);
+    sample.frames = sample.slow = sample.maxDraw = 0;
+    sample.worst = [];
+    sample.browserFrames = [];
+    if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('long-animation-frame')) {
+      const observer = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          const end = entry.startTime + entry.duration;
+          if (end < sample.start) continue;
+          const script = entry.scripts.reduce((top,s)=>!top || s.duration>top.duration ? s : top,null);
+          sample.browserFrames.push({start:entry.startTime,end,
+            layoutMs:Math.round(entry.styleAndLayoutStart ? end-entry.styleAndLayoutStart : 0),
+            script:script?.sourceFunctionName || script?.invoker || '', scriptMs:Math.round(script?.duration || 0)});
+        }
+        if (sample.browserFrames.length > 100) sample.browserFrames.splice(0,sample.browserFrames.length-100);
+      });
+      observer.observe({type:'long-animation-frame'});
+      sample.restore.push(()=>observer.disconnect());
+    }
+    for (const [method,label] of Object.entries(phases)) hook(sample, view.renderer, method, label);
+    for (const method of hud) hook(sample,view,method,'战斗界面');
+    hook(sample,view.engine,'tick','战斗更新');
+    view.__measureSnapshot = apply => apply();
+    hook(sample,view,'__measureSnapshot','联机同步');
+    sample.restore.push(()=>{ delete view.__measureSnapshot; });
+    return;
+  }
+  const sample = active;
+  const elapsed = now - sample.last;
+  const index = sample.frames++ % sample.elapsed.length;
+  sample.elapsed[index] = elapsed;
+  let drawing = 0;
+  for (const label of renderLabels) drawing += sample.totals[label] || 0;
+  sample.drawMs[index] = drawing;
+  sample.maxDraw = Math.max(sample.maxDraw,drawing);
+  if (elapsed >= 33) {
+    sample.slow++;
+    const totals = {...sample.totals};
+    const accounted = Object.values(totals).reduce((sum,n)=>sum+n,0);
+    totals['未计时段'] = Math.max(0,elapsed-accounted);
+    const [stage, cost] = Object.entries(totals).sort((a,b)=>b[1]-a[1])[0];
+    const engine = view.engine;
+    const peak = {at:now, ms:Math.round(elapsed),stage,cost:Math.round(cost),
+      unit:sample.unit, action:sample.action, unitMs:Math.round(sample.unitCost),
+      units:engine.units?.filter(u=>u.alive).length, projectiles:engine.projectiles?.length || 0,
+      skills:engine.skillFx?.length || 0, phases:Object.fromEntries(
+        Object.entries(totals).map(([k,v])=>[k,Math.round(v)]))};
+    if (sample.worst.length < 10 || peak.ms > sample.worst.at(-1).ms) {
+      sample.worst.push(peak);
+      sample.worst.sort((a,b)=>b.ms-a.ms);
+      sample.worst.length = Math.min(10,sample.worst.length);
+    }
+    sample.peaks.push(peak);
+    if (sample.peaks.length > 305) sample.peaks.shift();
+  }
+  sample.last = now;
+  // Reuse the per-frame counters even during long sessions.
+  for (const name in sample.totals) sample.totals[name] = 0;
+  sample.children = sample.unitCost = 0;
+  sample.unit = sample.action = undefined;
 }
 
-function snapshotCounts() {
-  const engine = battleView()?.engine;
-  const units = engine?.units ?? [];
-  let alive = 0;
-  for (const u of units) if (u?.alive) alive += 1;
-  const count = (x) => (Array.isArray(x) ? x.length : 0);
-  return {
-    单位总数: count(units),
-    存活单位: alive,
-    中立单位: units.filter((u) => u && (u.team === 'neutral' || u.pvpNeutral)).length,
-    特效: count(engine?.fx) + count(engine?.effects) + count(engine?.impactFx),
-    弹幕: count(engine?.projectiles) + count(engine?.flights),
-    飘字: count(engine?.floats),
-    日志: count(engine?.logs),
-    画布: document.querySelectorAll('.battlefield-wrap canvas, .battle-game-wrap canvas').length,
-  };
+export function recentBattlePeak(now) {
+  let peak;
+  for (const frame of active?.peaks || []) {
+    if (now-frame.at <= 10000 && (!peak || frame.ms > peak.ms)) peak = frame;
+  }
+  return peak;
 }
 
 export function perfReport() {
-  const r = {
-    采样帧数: state.frames.length,
-    FPS_平均: Number((1000 / (avg(state.frames) || 16.7)).toFixed(1)),
-    FPS_最低1percent: Number((1000 / (pct(state.frames, 0.99) || 16.7)).toFixed(1)),
-    帧间隔_中位ms: Number((pct(state.frames, 0.5) || 0).toFixed(2)),
-    帧间隔_最差ms: Number((pct(state.frames, 1) || 0).toFixed(2)),
-    掉帧数_超过33ms: state.slowFrames,
-    绘制_平均ms: Number(avg(state.drawMs).toFixed(2)),
-    绘制_p95ms: Number(pct(state.drawMs, 0.95).toFixed(2)),
-    绘制_最差ms: Number(state.maxDrawMs.toFixed(2)),
-    ...snapshotCounts(),
-  };
-  console.table ? console.table(r) : console.log(r);
-  return r;
+  if (!active) return lastReport ?? {采样帧数:0, 慢帧:[]};
+  const s = active;
+  const n = Math.min(s.frames,s.elapsed.length);
+  const times = Array.from(s.elapsed.subarray(0,n)).sort((a,b)=>a-b);
+  const draw = Array.from(s.drawMs.subarray(0,n)).sort((a,b)=>a-b);
+  const at = (arr,q)=>arr[Math.max(0,Math.ceil(arr.length*q)-1)] || 0;
+  const avg = arr=>arr.reduce((sum,x)=>sum+x,0)/(arr.length || 1);
+  const peaks = s.worst.map(frame=>{
+    const browser = s.browserFrames.find(b=>b.start < frame.at && b.end > frame.at-frame.ms);
+    return {...frame,browser};
+  });
+  return {采样帧数:n, FPS_平均:n ? Math.round(1000/avg(times)) : 0,
+    FPS_最低1percent:n ? Math.round(1000/at(times,.99)) : 0, 帧间隔_中位ms:at(times,.5),
+    帧间隔_最差ms:at(times,1),掉帧数_超过33ms:s.slow,
+    绘制_平均ms:avg(draw),绘制_p95ms:at(draw,.95),绘制_最差ms:s.maxDraw,慢帧:peaks};
 }
 
 export function installBattlePerfProbe20261012() {
-  if (globalThis[FLAG]) return;
-  globalThis[FLAG] = true;
-
-  // 1) FPS 采样
-  const tick = (now) => {
-    if (state.lastAt) {
-      const dt = now - state.lastAt;
-      if (dt > 0 && dt < 1000) {
-        state.frames.push(dt);
-        if (state.frames.length > 300) state.frames.shift();
-        if (dt > 33) state.slowFrames += 1;
-      }
-    }
-    state.lastAt = now;
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-
-  // 2) 给渲染器 draw 计时（只包裹一次；即使渲染器类之后被替换，也会在下面兜住）
-  const patch = async () => {
-    try {
-      const mod = await import('../battle/BattleRenderer.js');
-      const proto = mod?.BattleRenderer?.prototype;
-      if (!proto || proto.__perfProbed) return false;
-      const original = proto.draw;
-      if (typeof original !== 'function') return false;
-      proto.draw = function drawWithPerfProbe(...args) {
-        const t0 = performance.now();
-        try {
-          return original.apply(this, args);
-        } finally {
-          const dt = performance.now() - t0;
-          state.drawMs.push(dt);
-          if (state.drawMs.length > 300) state.drawMs.shift();
-          if (dt > state.maxDrawMs) state.maxDrawMs = dt;
-        }
-      };
-      proto.__perfProbed = true;
-      state.hookInstalled = true;
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  patch().then((ok) => {
-    console.info(`[clbwz:perf] 探针已安装（渲染计时${ok ? '已' : '未'}挂钩）· 随时敲 __clbwzPerf() 取快照`);
-  });
-
-  // 3) 每 3 秒汇总一次（只在战斗中，避免刷屏）
-  setInterval(() => {
-    if (!battleView()?.engine) return;
-    if (!state.frames.length) return;
-    const r = perfReport();
-    console.info(
-      `[clbwz:perf] FPS 平均 ${r.FPS_平均} / 最差1% ${r.FPS_最低1percent} · `
-      + `绘制 平均 ${r.绘制_平均ms}ms p95 ${r.绘制_p95ms}ms · `
-      + `单位 ${r.存活单位}/${r.单位总数} · 特效 ${r.特效} · 弹幕 ${r.弹幕} · 掉帧 ${r.掉帧数_超过33ms}`,
-    );
-  }, 3000);
-
   globalThis.__clbwzPerf = perfReport;
-  console.info('[clbwz:perf] 用法：打一局痴情的多特 → 卡的时候敲 __clbwzPerf() 把输出发给助手');
 }

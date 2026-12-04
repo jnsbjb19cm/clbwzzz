@@ -19,7 +19,11 @@ export function onPreloadProgress(listener) {
   return ()=>listeners.delete(listener);
 }
 function resources(group) {
-  const images=manifest.groups?.[group]??[];
+  const listed = manifest.groups?.[group] ?? [];
+  // A paged unit is one preload job. Read its versioned metadata to discover
+  // the same pages the battle uses, including video animations on older manifests.
+  const images = group === 'unitAnim' ? listed.map(url=>url.replace(
+    /^(.*\/(?:70|75|77))(?:\.[\w.-]+)?\.png$/, '$1.json')) : listed;
   if (!ANIM_GROUPS.includes(group)) return images;
   // Runtime animation needs JSON as well as PNG. Compact state sheets share metadata.
   return [...new Set([...images,...images.map(url=>url
@@ -36,7 +40,22 @@ function loadGroup(group, concurrency) {
   const worker=async()=>{
     while(cursor<urls.length) {
       const url=urls[cursor++];
-      const ok=url.endsWith('.json') ? await loadSharedAssetJson(url,{retry:true}) : await loadSharedImage(url,{retry:true});
+      let ok;
+      if (url.endsWith('.json')) {
+        ok = await loadSharedAssetJson(url,{retry:true});
+        if (ok?.stateSheets && group === 'unitAnim') {
+          const directory=url.slice(0,url.lastIndexOf('/')+1);
+          const pages=new Set(Object.values(ok.stateSheets).flat());
+          for (const page of pages) {
+            if (!/^[a-zA-Z0-9_.-]+\.(?:png|webp)$/.test(page) || !await loadSharedImage(directory+page,{retry:true})) {
+              ok=false;
+              break;
+            }
+          }
+        }
+      } else {
+        ok=await loadSharedImage(url,{retry:true});
+      }
       if(ok)report.loaded++;else report.failed++;
       // Yield between decoded assets so background warmup cannot monopolize a frame.
       await new Promise(resolve=>setTimeout(resolve,0));

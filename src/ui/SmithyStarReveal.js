@@ -24,7 +24,10 @@ export function showSmithyStar(root, view, card, before, after) {
   foil.className = 'smithy-star-foil';
   for (let row = 0; row < 8; row++) {
     const strip = document.createElement('i');
-    strip.style.setProperty('--row', row);
+    // CSS calc() with a unitless custom property multiplied by time is not
+    // valid in all browsers (Chromium drops the whole animation shorthand).
+    // Set the stagger as a real time value instead.
+    strip.style.animationDelay = `${0.18 + row * 0.19}s`;
     foil.append(strip);
   }
   const star = document.createElement('b');

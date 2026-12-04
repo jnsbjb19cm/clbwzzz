@@ -1,5 +1,5 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
-import { drawBattleFloatText } from '../battle/BattleFloatText.js';
+import { withBattleFloatText } from '../battle/BattleFloatText.js';
 import {
   COLS,
   FIELD_H,
@@ -356,22 +356,19 @@ function drawAuthorityFloats(renderer, ctx, engine) {
     (now - finite(item.bornAt, now)) / 1000 < FLOAT_DURATION);
   engine.__pvpAuthorityFloats = queue;
 
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 3;
-  for (const item of queue) {
-    const age = Math.max(0, (now - finite(item.bornAt, now)) / 1000);
-    const progress = Math.max(0, Math.min(1, age / FLOAT_DURATION));
-    const eased = 1 - (1 - progress) * (1 - progress);
-    const alpha = progress < 0.68 ? 1 : Math.max(0, (1 - progress) / 0.32);
-    const g = renderer.battleVisualGrid;
-    const x = g ? g.x0 + g.stepX * finite(item.col) : fracColToCenterX(finite(item.col));
-    const y = (g ? g.y0 + g.stepY * finite(item.lane, 2) : cellCenterY(finite(item.lane, 2))) - 14 - eased * FLOAT_RISE_PX;
-    drawBattleFloatText(ctx, finite(item.amount), x, y, { alpha });
-  }
-  ctx.restore();
+  if (!queue.length) return;
+  withBattleFloatText(ctx, draw => {
+    for (const item of queue) {
+      const age = Math.max(0, (now - finite(item.bornAt, now)) / 1000);
+      const progress = Math.max(0, Math.min(1, age / FLOAT_DURATION));
+      const eased = 1 - (1 - progress) * (1 - progress);
+      const alpha = progress < 0.68 ? 1 : Math.max(0, (1 - progress) / 0.32);
+      const g = renderer.battleVisualGrid;
+      const x = g ? g.x0 + g.stepX * finite(item.col) : fracColToCenterX(finite(item.col));
+      const y = (g ? g.y0 + g.stepY * finite(item.lane, 2) : cellCenterY(finite(item.lane, 2))) - 14 - eased * FLOAT_RISE_PX;
+      draw(finite(item.amount), x, y, alpha);
+    }
+  });
 }
 
 function scheduleStableFit(view) {

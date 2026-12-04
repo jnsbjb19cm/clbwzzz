@@ -7,7 +7,17 @@ const jsonPending = new Map();
 const jsonFailedAt = new Map();
 
 export function spriteAssetUrl(input) {
-  const url = String(input);
+  // Metadata and pixels must switch together: the grid contains the same
+  // animation frames in a GPU-sized texture with different source coordinates.
+  let url = String(input).replace(
+    /^(\/sprites\/(?:unit_anim\/(?:2|20|21|25|28|32|36|41|51|58|60|66|67|qualityLightCircle)|skill_anim\/(?:503|517)))\.(json|png)(?=\?|$)/,
+    (_, path, extension) => path.endsWith('/qualityLightCircle')
+      ? path + '.grid.' + extension : path + (extension === 'png' ? '.tight.webp' : '.tight.json'),
+  );
+  url = url.replace(/^\/sprites\/unit_anim\/(70|75)\.json(?=\?|$)/, '/sprites/unit_anim/$1.tight.json');
+  if (/\.grid\.json(?:\?|$)/.test(url) && !/[?&]ink=/.test(url)) {
+    url += (url.includes('?') ? '&' : '?') + 'ink=1';
+  }
   if (/[?&]v=/.test(url)) return url;
   let version;
   if (/^\/sprites\/cards\/77\.png(?:\?|$)/.test(url)) return url + (url.includes('?') ? '&' : '?') + 'v=20261118-frost-portrait-v5';
@@ -36,22 +46,48 @@ export function loadSharedImage(url, { retry = false, timeoutMs = 15000 } = {}) 
     const image = new Image();
     image.decoding = 'async';
     let ended = false;
-    const finish = ok => {
-      if (ended) return;
+    let request;
+    let blobUrl;
+    const finish = drawable => {
+      if (ended) {
+        drawable?.close?.();
+        return;
+      }
       ended = true;
       clearTimeout(timer);
       image.onload = image.onerror = null;
-      if (ok) { images.set(key,image);failedAt.delete(key); }
-      else failedAt.set(key,Date.now());
-      resolve(ok ? image : null);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (drawable) { images.set(key, drawable); failedAt.delete(key); }
+      else failedAt.set(key, Date.now());
+      resolve(drawable);
     };
-    const timer = setTimeout(() => finish(false), timeoutMs);
+    const timer = setTimeout(() => { request?.abort(); finish(null); }, timeoutMs);
     image.onload = async () => {
-      try { await image.decode?.(); finish(true); }
-      catch { finish(false); }
+      try { await image.decode?.(); finish(image); }
+      catch { finish(null); }
     };
-    image.onerror = () => finish(false);
-    image.src = key;
+    image.onerror = () => finish(null);
+    const isBattleTexture = /\.tight\.webp(?:\?|$)/.test(key)
+      || /^\/sprites\/unit_anim\/45\.\w+\.runtime\.png(?:\?|$)/.test(key);
+    if (!isBattleTexture || typeof createImageBitmap !== 'function') {
+      image.src = key;
+      return;
+    }
+    // Decode the large combat texture before publishing it to either renderer.
+    // Both preload and battle share this drawable and a single network request.
+    request = new AbortController();
+    fetch(key, {signal:request.signal}).then(async response => {
+      if (!response.ok) { finish(null); return; }
+      const blob = await response.blob();
+      if (ended) return;
+      try {
+        finish(await createImageBitmap(blob));
+      } catch {
+        if (ended) return;
+        blobUrl = URL.createObjectURL(blob);
+        image.src = blobUrl;
+      }
+    }).catch(() => finish(null));
   }).finally(() => pending.delete(key));
   pending.set(key,promise);
   return promise;

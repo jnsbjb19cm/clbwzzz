@@ -5,6 +5,7 @@ import { BattleUnit } from '../battle/BattleUnit.js';
 import { Projectile } from '../battle/Projectile.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
+import { skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
 import { sanitizeCustomCardName } from '../core/constants.js';
 import { syncBattleKills } from '../battle/BattleKillStats.js';
 import { recordCardUseForQuest } from '../battle/QuestBattleSettlement20261023.js';
@@ -120,7 +121,7 @@ function ensureStatus(view, text = '正在同步服务器战场…') {
     status.className = 'pvp-authority-status';
     page.append(status);
   }
-  status.textContent = text;
+  if (status.textContent !== text) status.textContent = text;
   return status;
 }
 
@@ -315,7 +316,13 @@ export function applyPersonalBattleState(view, snapshot) {
   if (!skill) return;
   engine.heroMpMax = Math.max(1, finite(skill.maxMp, engine.heroMpMax));
   engine.heroMp = Math.min(engine.heroMpMax, Math.max(0, finite(skill.mp, engine.heroMp)));
-  if (Array.isArray(skill.loadout)) engine.skillLoadout = [...skill.loadout];
+  if (Array.isArray(skill.loadout)) {
+    const previous = engine.skillLoadout;
+    if (!previous || previous.length !== skill.loadout.length || skill.loadout.some((id,i)=>id !== previous[i])) {
+      engine.skillLoadout = [...skill.loadout];
+      void skillAnimPlayer.preload(engine.skillLoadout);
+    }
+  }
   if (engine.skills && skill.cooldowns) engine.skills.cooldowns = { ...skill.cooldowns };
   if (engine.skills && skill.mpDiscounts) engine.skills.mpDiscounts = { ...skill.mpDiscounts };
   if (skill.deployCooldowns && engine.deck) {
@@ -329,7 +336,12 @@ export function applyPersonalBattleState(view, snapshot) {
   }
 }
 
-function applySnapshot(view, snapshot, { force = false } = {}) {
+function applySnapshot(view, snapshot, options) {
+  if (view.__measureSnapshot) return view.__measureSnapshot(() => applyWorldSnapshot(view, snapshot, options));
+  return applyWorldSnapshot(view, snapshot, options);
+}
+
+function applyWorldSnapshot(view, snapshot, { force = false } = {}) {
   if (!view.engine || !snapshot) return;
   const seq = Number(snapshot.seq) || 0;
   if (!force && seq && seq <= (view.__pvpAuthoritySeq || 0)) return;
@@ -390,12 +402,12 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
         },
       });
       unit.uid = Number(data.uid);
+      view.renderer?.requestSprite?.(card.spriteRes);
+      view.renderer?.requestBullet?.(card.spriteRes);
     }
     updateUnitFromSnapshot(view, unit, data, firstSnapshot || force);
     units.push(unit);
     incomingUnitIds.add(Number(data.uid));
-    view.renderer?.requestSprite?.(card.spriteRes);
-    view.renderer?.requestBullet?.(card.spriteRes);
   }
   for (const [uid, unit] of existingUnits) {
     if (incomingUnitIds.has(uid)) continue;
@@ -460,7 +472,7 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
   engine.impactFx ??= [];
   engine.bumpFx ??= [];
 
-  setStatus(view, `服务器同步 · ${snapshot.t?.toFixed?.(1) ?? snapshot.t ?? 0}s`, true);
+  setStatus(view, '服务器已同步', true);
 }
 
 function advanceAuthorityVisuals(view, dt) {
