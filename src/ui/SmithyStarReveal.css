@@ -17,16 +17,11 @@
 }
 .classic-smithy-screen .starup-info .starup-rate b {color:#ffe077;font-variant-numeric:tabular-nums}
 .classic-smithy-screen .starup-center #do-star-upgrade:enabled {background:linear-gradient(#ffdf8c,#dc9a41 56%,#ae6029);color:#45270e;border-color:#f0bf70}
-.smithy-star-foil,.smithy-new-star {position:absolute;pointer-events:none}
-.smithy-star-art-reveal {
-  animation:smithy-art-reveal 1s linear both;
-  will-change:clip-path;
-}
-@keyframes smithy-art-reveal {
-  from{clip-path:inset(0 0 100% 0)}
-  to{clip-path:inset(0 0 0 0)}
-}
-.smithy-new-star {right:5px;top:4px;color:#ffdb67;text-shadow:0 1px 3px #30170a;font-size:20px;animation:smithy-gain 1.65s both}
+.smithy-new-star {position:absolute;z-index:5;pointer-events:none}
+.smithy-star-scratch {position:absolute;z-index:3;display:block;pointer-events:none;border-radius:6px}
+.smithy-star-emote {position:absolute;z-index:5;transform:translate(-50%,-50%) scale(.3);font-size:38px;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35));animation:smithy-emote-pop .45s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes smithy-emote-pop {from{opacity:0;transform:translate(-50%,-50%) scale(.3)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.smithy-new-star {right:5px;top:4px;z-index:5;color:#ffdb67;text-shadow:0 1px 3px #30170a;font-size:20px;animation:smithy-gain 1.65s both}
 @keyframes smithy-gain {0%,58%{opacity:0;transform:scale(.5)}80%{opacity:1;transform:scale(1.28)}100%{opacity:1;transform:scale(1)}}
 .classic-smithy-screen .smithy-star-speech {width:92%;margin:8px auto 0;color:#fff0bd;text-align:center;font-size:14px}
 
