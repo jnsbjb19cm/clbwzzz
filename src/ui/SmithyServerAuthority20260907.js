@@ -129,9 +129,18 @@ function bindServerActions(view, root) {
     // 2026-10-09：主线29「强化10次卡牌（成功失败均可）」—— 服务端受理了这次升星就算一次尝试。
     if (data?.ok) view.onQuestEvent?.('card_strengthen_attempt', { count: 1 });
     view._starSubIdxs = [];
-    view.toast(root, data?.message ?? data?.error ?? '升星完成');
+    const succeeded = Boolean(data?.ok && data.success);
+    if (succeeded) {
+      const toast = root.querySelector('#smithy-toast');
+      if (toast) {
+        toast.classList.add('hidden');
+        toast.textContent = '';
+      }
+    } else {
+      view.toast(root, data?.message ?? data?.error ?? '升星失败');
+    }
     view.renderBody(root);
-    if (data?.ok && data.success) showSmithyStar(root,view,card,before,data.star);
+    if (succeeded) showSmithyStar(root,view,card,before,data.star);
   });
 
   replaceAction(root, '#do-decompose', async () => {

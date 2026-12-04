@@ -6,27 +6,86 @@ const lines = ['感觉实力变得更强了！','下次上场，看我的吧！'
 
 const REVEAL_MS = 1050;
 
-function makeNoiseField(w, h) {
-  const gw = 14;
-  const gh = 14;
-  const grid = Array.from({ length: gh }, () => Array.from({ length: gw }, () => Math.random()));
-  const noise = new Float32Array(w * h);
-  for (let y = 0; y < h; y += 1) {
-    const gy = (y / Math.max(1, h - 1)) * (gh - 1);
-    const y0 = Math.floor(gy);
-    const y1 = Math.min(gh - 1, y0 + 1);
-    const ty = gy - y0;
-    for (let x = 0; x < w; x += 1) {
-      const gx = (x / Math.max(1, w - 1)) * (gw - 1);
-      const x0 = Math.floor(gx);
-      const x1 = Math.min(gw - 1, x0 + 1);
-      const tx = gx - x0;
-      const a = grid[y0][x0] + (grid[y0][x1] - grid[y0][x0]) * tx;
-      const b = grid[y1][x0] + (grid[y1][x1] - grid[y1][x0]) * tx;
-      noise[y * w + x] = (a + (b - a) * ty) * 0.72 + Math.random() * 0.28;
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function makeScratchPlan(w, h) {
+  const brush = Math.max(2.2, w * 0.055);
+  const segments = [];
+  const blobs = [];
+  const steps = 34;
+  const path = [];
+  const seed = Math.random() * Math.PI * 2;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const y = t * h;
+    const sway = Math.sin(t * 6.8 + seed) * w * 0.045 * t;
+    const jitter = (Math.random() - 0.5) * w * 0.035 * (0.35 + t);
+    path.push({ x: clamp(w * 0.5 + sway + jitter, 0, w), y });
+  }
+  for (let i = 0; i < steps; i += 1) {
+    const t0 = i / steps;
+    const t1 = (i + 1) / steps;
+    segments.push({
+      t0,
+      t1,
+      a: path[i],
+      b: path[i + 1],
+      width: brush * (0.82 + Math.pow(t0, 0.7) * 1.7),
+    });
+  }
+  // Connected side scratches: they grow out from the main downward path.
+  const levels = [0.22, 0.34, 0.46, 0.58, 0.70, 0.82, 0.92];
+  for (const t of levels) {
+    const center = path[Math.min(steps, Math.round(t * steps))];
+    for (const side of [-1, 1]) {
+      const reach = w * (0.16 + t * 0.40);
+      const endX = clamp(center.x + side * reach, -brush * 0.5, w + brush * 0.5);
+      const midX = center.x + (endX - center.x) * (0.45 + Math.random() * 0.15);
+      const midY = center.y + (Math.random() - 0.5) * h * 0.06;
+      const endY = center.y + (Math.random() - 0.5) * h * 0.08;
+      const startT = Math.min(0.9, t);
+      segments.push({
+        t0: startT,
+        t1: Math.min(1, startT + 0.10),
+        a: center,
+        b: { x: midX, y: midY },
+        width: brush * (0.65 + t * 0.9),
+      });
+      segments.push({
+        t0: Math.min(1, startT + 0.06),
+        t1: Math.min(1, startT + 0.18),
+        a: { x: midX, y: midY },
+        b: { x: endX, y: endY },
+        width: brush * (0.55 + t * 0.8),
+      });
     }
   }
-  return noise;
+  // Bottom fan clears the remaining lower-left/lower-right areas.
+  for (let i = 0; i < 7; i += 1) {
+    const x = ((i + 0.5) / 7) * w;
+    segments.push({
+      t0: 0.90 + i * 0.008,
+      t1: 0.99,
+      a: { x: w * 0.5, y: h * 0.78 },
+      b: { x, y: h * 1.04 },
+      width: brush * 1.5,
+    });
+  }
+  // Roughen the main channel with connected brush blobs (not scattered noise).
+  for (let i = 1; i < path.length; i += 2) {
+    const p = path[i];
+    blobs.push({
+      t: i / steps,
+      x: p.x + (Math.random() - 0.5) * brush * 2.2,
+      y: p.y + (Math.random() - 0.5) * brush * 1.4,
+      rx: brush * (0.5 + Math.random() * 0.9),
+      ry: brush * (0.45 + Math.random() * 0.8),
+      rot: Math.random() * Math.PI,
+    });
+  }
+  return { segments, blobs };
 }
 
 function makeMaskTexture(w, h) {
@@ -60,7 +119,9 @@ export function showSmithyStar(root, view, card, before, after) {
   speech.setAttribute('role', 'status');
   const index = view.starSpeechIndex ?? Math.floor(Math.random() * lines.length);
   view.starSpeechIndex = (index + 1) % lines.length;
-  speech.textContent = `${player}，我又升了${stars - before > 1 ? '两' : '一'}星，${lines[index]}`;
+  const gained = Math.max(1, stars - before);
+  const gainedText = gained === 1 ? '一' : String(gained);
+  speech.textContent = `${player}，我又升了${gainedText}星，${lines[index]}`;
   slot.querySelectorAll('.smithy-star-scratch,.smithy-star-emote,.smithy-new-star').forEach((node) => node.remove());
   // 台词框回到卡牌左上角；动画期间隐藏，刮完后显示。
   slot.append(speech);
@@ -91,13 +152,14 @@ export function showSmithyStar(root, view, card, before, after) {
   slot.append(canvas);
 
   const ctx = canvas.getContext('2d');
-  const pixels = makeMaskTexture(w, h);
-  const noise = makeNoiseField(w, h);
   if (!ctx) {
     canvas.remove();
     speech.hidden = false;
     return;
   }
+  const pixels = makeMaskTexture(w, h);
+  ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+  const plan = makeScratchPlan(w, h);
 
   let finished = false;
   let rafId = 0;
@@ -109,7 +171,7 @@ export function showSmithyStar(root, view, card, before, after) {
     if (speech.isConnected) speech.hidden = false;
     const emote = document.createElement('span');
     emote.className = 'smithy-star-emote';
-    emote.textContent = String.fromCodePoint(0x1F604);
+    emote.setAttribute('aria-label', '强化成功');
     emote.style.left = `${artRect.left - slotRect.left + artRect.width / 2}px`;
     emote.style.top = `${artRect.top - slotRect.top + artRect.height * 0.55}px`;
     slot.append(emote);
@@ -117,26 +179,34 @@ export function showSmithyStar(root, view, card, before, after) {
   };
 
   const draw = (progress) => {
-    const image = ctx.createImageData(w, h);
-    const data = image.data;
-    for (let y = 0; y < h; y += 1) {
-      const ny = y / Math.max(1, h - 1);
-      for (let x = 0; x < w; x += 1) {
-        const i = y * w + x;
-        const nx = (x / Math.max(1, w - 1)) * 2 - 1;
-        const radial = Math.sqrt(nx * nx + Math.pow(ny * 0.82, 2));
-        const threshold = progress * 1.9 - radial * 0.78 + (noise[i] - 0.5) * 0.18;
-        let alpha = 255;
-        if (progress >= 0.999) alpha = 0;
-        else if (noise[i] < threshold) alpha = 0;
-        else if (noise[i] < threshold + 0.11) alpha = Math.round(((noise[i] - threshold) / 0.11) * 255);
-        data[i * 4] = pixels[i * 4];
-        data[i * 4 + 1] = pixels[i * 4 + 1];
-        data[i * 4 + 2] = pixels[i * 4 + 2];
-        data[i * 4 + 3] = alpha;
-      }
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.strokeStyle = '#000';
+    ctx.fillStyle = '#000';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const segment of plan.segments) {
+      if (progress <= segment.t0) continue;
+      const span = Math.max(0.0001, segment.t1 - segment.t0);
+      const local = clamp((progress - segment.t0) / span, 0, 1);
+      const endX = segment.a.x + (segment.b.x - segment.a.x) * local;
+      const endY = segment.a.y + (segment.b.y - segment.a.y) * local;
+      ctx.lineWidth = segment.width;
+      ctx.beginPath();
+      ctx.moveTo(segment.a.x, segment.a.y);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
     }
-    ctx.putImageData(image, 0, 0);
+    for (const blob of plan.blobs) {
+      if (progress < blob.t) continue;
+      ctx.beginPath();
+      ctx.ellipse(blob.x, blob.y, blob.rx, blob.ry, blob.rot, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // The last few percent is a clean finish; the visible edge before this
+    // point is still the connected irregular brush boundary.
+    if (progress >= 0.985) ctx.clearRect(0, 0, w, h);
+    ctx.restore();
   };
 
   draw(0);

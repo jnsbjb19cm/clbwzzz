@@ -415,7 +415,15 @@ export class SmithyView {
       // 2026-10-09：主线29「强化10次卡牌（成功失败均可）」—— 只要这一次真的执行了升星就算一次尝试。
       if (result && !result.error) this.onQuestEvent?.('card_strengthen_attempt', { count: 1 });
       this._starSubIdxs = [];
-      this.toast(root, result.message ?? result.error ?? '升星完成');
+      if (result.success) {
+        const toast = root.querySelector('#smithy-toast');
+        if (toast) {
+          toast.classList.add('hidden');
+          toast.textContent = '';
+        }
+      } else {
+        this.toast(root, result.message ?? result.error ?? '升星失败');
+      }
       this.renderBody(root);
       if (result.success) showSmithyStar(root,this,mainCard,star,result.star);
     });
