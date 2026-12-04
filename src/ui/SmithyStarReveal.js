@@ -23,6 +23,17 @@ export function showSmithyStar(root, view, card, before, after) {
   speech.hidden = true;
   const foil = document.createElement('span');
   foil.className = 'smithy-star-foil';
+  // Cover only the card artwork, matching the reference video; the card name
+  // and star row below stay visible while the artwork reveals from top down.
+  const artwork = slot.querySelector('img');
+  if (artwork) {
+    const slotRect = slot.getBoundingClientRect();
+    const artRect = artwork.getBoundingClientRect();
+    foil.style.left = `${artRect.left - slotRect.left}px`;
+    foil.style.top = `${artRect.top - slotRect.top}px`;
+    foil.style.width = `${artRect.width}px`;
+    foil.style.height = `${artRect.height}px`;
+  }
   const star = document.createElement('b');
   star.className = 'smithy-new-star';
   star.textContent = `★${stars}`;
