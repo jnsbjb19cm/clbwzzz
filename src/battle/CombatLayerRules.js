@@ -12,21 +12,21 @@ function targetLayerMask(targetOrLayer) {
 
 /**
  * Resolve the layers a unit may attack at the instant it launches an attack.
- * A flying unit attacks air only; a mobile ground unit attacks ground only.
- * Stationary lobbers are the sole ground units that can also attack air.
+ * A flying unit attacks air only. A ground unit attacks ground unless its card
+ * explicitly declares antiAir; a parabola trajectory alone never grants anti-air.
  */
 export function getUnitAttackLayerMask(unit) {
   if (unit?.isFlying?.()) return AIR;
 
+  const traits = getCardTraits(unit?.cardId) || {};
+  // 抛物线只决定弹道表现，不再自动获得对空能力。只有明确标注 antiAir
+  // 的卡（南瓜投手/怪物面包机/玉米炮手/幼小玉米）可以锁定空中目标。
+  if (traits.antiAir) return ALL_LAYERS;
+  if (traits.groundOnly) return GROUND;
   const movable = typeof unit?.isMovable === 'function'
     ? unit.isMovable()
     : Number(unit?.moveSpeed) > 0;
   if (movable) return GROUND;
-
-  // 极·寒冰椰子(54) 只打地面：它的 3×3 溅射本来就不对空，主目标也不能打空中。
-  if (getCardTraits(unit?.cardId)?.groundOnly) return GROUND;
-
-  if (unit?.isParabola?.()) return ALL_LAYERS;
   return GROUND;
 }
 

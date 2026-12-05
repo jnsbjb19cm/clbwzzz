@@ -34,11 +34,11 @@ export const ATTACK_PATTERNS = new Map([
 ]);
 
 export const CARD_TRAITS = new Map([
-  [9, { preferFlying: true }],
+  [9, { preferFlying: true, antiAir: true }],
   [14, { shots: 2 }],
   [15, { contactThorns: true }],
-  [17, { slowSec: 4 }],
-  [20, { preferFlying: true, slowSec: 4 }],
+  [17, { slowSec: 4, groundOnly: true }],
+  [20, { preferFlying: true, slowSec: 4, antiAir: true }],
   // 2026-10-09（要求）：巨盾核桃卫兵(21) 只反弹**直线子弹**，不再反弹近战伤害。
   [21, { projectileReflectChance: 0.35, reflectRatio: 0.5 }],
   [23, { firstHitStunSec: 1.5 }],
@@ -52,11 +52,12 @@ export const CARD_TRAITS = new Map([
   [54, { slowSec: 4, groundOnly: true }],
   [55, { healOnHitRatio: 0.2 }],
   [63, { poisonChance: 0.35, poisonDps: 3, poisonSec: 5 }],
-  [70, { stunChance: 0.3, stunSec: 1.5 }],
+  [70, { stunChance: 0.3, stunSec: 1.5, antiAir: true }],
+  [82, { antiAir: true }],
   // 玉米迫击炮：4 级卡，攻击更高更贵，保留 30% 3x3 溅射 + 晕眩
-  [106, { stunChance: 0.3, stunSec: 1.5 }],
+  [106, { stunChance: 0.3, stunSec: 1.5, groundOnly: true }],
   [71, { stealResource: 1 }],
-  [72, { forceParabola: true }],
+  [72, { forceParabola: true, groundOnly: true }],
   [73, { stunChance: 0.3, stunSec: 1.5 }],
   [75, { poisonChance: 0.3, poisonDps: 3, poisonSec: 5, poisonRadius: 1 }],
   [76, { whiteSlashChance: 0.3 }],

@@ -178,7 +178,7 @@ function chooseDeployment(battle, userId, state) {
       const movable = isMovable(card);
       const guard = Number(card.atkStyle) === 1;
       const healer = Number(card.viewType) === 4;
-      const antiAir = Number(card.atkStyle) === 3 || Number(card.viewType) === 6;
+      const antiAir = Boolean(traits.antiAir) || Number(card.viewType) === 6;
       const cost = battle.deployCost(card);
       const urgent = stats.enemyNearBase > 0;
       if (guard && !urgent && defenders) continue;
