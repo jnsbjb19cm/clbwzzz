@@ -49,7 +49,7 @@ export const CARD_TRAITS = new Map([
   [46, { farthestInLane: true }],
   [52, { contactThorns: true }],
   [53, { charmLowQuality: true }],
-  [54, { slowSec: 4 }],
+  [54, { slowSec: 4, groundOnly: true }],
   [55, { healOnHitRatio: 0.2 }],
   [63, { poisonChance: 0.35, poisonDps: 3, poisonSec: 5 }],
   [70, { stunChance: 0.3, stunSec: 1.5 }],

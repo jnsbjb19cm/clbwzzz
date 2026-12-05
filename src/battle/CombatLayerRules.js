@@ -1,3 +1,5 @@
+import { getCardTraits } from '../core/CardTraitRegistry.js';
+
 export const GROUND = 1;
 export const AIR = 2;
 
@@ -20,6 +22,9 @@ export function getUnitAttackLayerMask(unit) {
     ? unit.isMovable()
     : Number(unit?.moveSpeed) > 0;
   if (movable) return GROUND;
+
+  // 极·寒冰椰子(54) 只打地面：它的 3×3 溅射本来就不对空，主目标也不能打空中。
+  if (getCardTraits(unit?.cardId)?.groundOnly) return GROUND;
 
   if (unit?.isParabola?.()) return ALL_LAYERS;
   return GROUND;
