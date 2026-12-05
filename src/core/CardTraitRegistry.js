@@ -52,10 +52,9 @@ export const CARD_TRAITS = new Map([
   [54, { slowSec: 4, groundOnly: true }],
   [55, { healOnHitRatio: 0.2 }],
   [63, { poisonChance: 0.35, poisonDps: 3, poisonSec: 5 }],
-  [70, { stunChance: 0.3, stunSec: 1.5, antiAir: true }],
-  [82, { antiAir: true }],
+  [70, { stunChance: 0.3, stunSec: 1.5 }],
   // 玉米迫击炮：4 级卡，攻击更高更贵，保留 30% 3x3 溅射 + 晕眩
-  [106, { stunChance: 0.3, stunSec: 1.5, groundOnly: true }],
+  [106, { stunChance: 0.3, stunSec: 1.5, antiAir: true }],
   [71, { stealResource: 1 }],
   [72, { forceParabola: true, groundOnly: true }],
   [73, { stunChance: 0.3, stunSec: 1.5 }],

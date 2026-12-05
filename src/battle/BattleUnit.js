@@ -165,8 +165,8 @@ export class BattleUnit {
   }
 
   isParabola() {
-    // 2026-10-13：atkStyle 5（弱对空，玉米炮手/幼小玉米专用档）与 3 一样是**抛物线**弹道，
-    // 区别只在"是否无脑优先打空中"（见 BattleEngine.chooseTarget）。
+    // 2026-10-13：atkStyle 5（玉米炮手/幼小玉米）同样是抛物线弹道；
+    // 是否对空由卡牌 antiAir 特性决定，不再由弹道决定。
     // （之前漏了这一条，导致玉米炮手/幼小玉米的子弹从抛物线变成了直线 ✗）
     return this.atkStyle === 3 || this.atkStyle === 5 || this.cardId === 72 || this.name.includes('椰子');
   }

@@ -20,7 +20,7 @@ export function getUnitAttackLayerMask(unit) {
 
   const traits = getCardTraits(unit?.cardId) || {};
   // 抛物线只决定弹道表现，不再自动获得对空能力。只有明确标注 antiAir
-  // 的卡（南瓜投手/怪物面包机/玉米炮手/幼小玉米）可以锁定空中目标。
+  // 的卡（南瓜投手/怪物面包机/玉米迫击炮）可以锁定空中目标。
   if (traits.antiAir) return ALL_LAYERS;
   if (traits.groundOnly) return GROUND;
   const movable = typeof unit?.isMovable === 'function'
