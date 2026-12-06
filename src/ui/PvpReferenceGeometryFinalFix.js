@@ -55,6 +55,18 @@ function expandCanvasToViewport(view, root, field) {
   renderer.fieldOffsetX = logicalLeft;
   renderer.fieldOffsetY = logicalTop;
 
+  // 参考区域是宽屏比例；单位必须按 X 方向补偿，否则超宽屏会把人物横向拉扁。
+  renderer.battleDisplayCompensation = fieldScreenScaleX > 0
+    ? fieldScreenScaleY / fieldScreenScaleX
+    : 1;
+  renderer.battleCanvasClientRect = {
+    left: viewportRect.left,
+    top: viewportRect.top,
+    width: viewportRect.width,
+    height: viewportRect.height,
+  };
+  canvas.dataset.displayCompensation = renderer.battleDisplayCompensation.toFixed(6);
+
   // field 已经 fixed 且没有 transform；Canvas 作为其 absolute 子元素用负偏移即可铺满 viewport。
   field.style.setProperty('overflow', 'visible', 'important');
   canvas.style.setProperty('position', 'absolute', 'important');

@@ -1,0 +1,72 @@
+﻿/*
+ * 2026-12-04：战斗 HUD 分辨率收口。
+ * 与 ViewportAdaptation 的分辨率 class 配合，不改变战斗逻辑和 Canvas 坐标。
+ */
+
+/* 基地血条固定在视口顶角，顶部卡牌栏下移，避免宽屏/小屏互相压住。 */
+body.battle-immersive .battle-game-wrap .top-ui,
+body.battle-immersive .battle-game-wrap.battle-fullscreen-final .top-ui {
+  top: clamp(38px, 5.2vh, 78px) !important;
+  max-width: calc(100vw - 16px) !important;
+  z-index: 300 !important;
+}
+
+/* 左右场景柱不能盖住可点击的卡牌、资源或基地血条。 */
+body.battle-immersive .battle-game-wrap .base-hp-slot,
+body.battle-immersive .battle-game-wrap.battle-fullscreen-final .base-hp-slot {
+  z-index: 301 !important;
+}
+
+/* game-container 是 HUD 的 stacking context；必须高于场景柱，HUD 才不会被树挡住。 */
+body.battle-immersive .battle-game-wrap > .game-container {
+  z-index: 40 !important;
+}
+
+/* 手牌始终用 10 等分网格；小屏缩格子，而不是把卡牌往右溢出。 */
+body.battle-immersive .battle-game-wrap #hand {
+  display: grid !important;
+  grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+body.battle-immersive .battle-game-wrap #hand .deck-slot {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: 1 1 0 !important;
+  margin: 0 !important;
+}
+
+/* 手机竖屏/低高度时，资源数字和手牌按视口缩，不保留桌面固定宽度。 */
+html.vp-mobile body.battle-immersive .battle-game-wrap .top-ui,
+html.vp-mobile body.battle-immersive .battle-game-wrap.battle-fullscreen-final .top-ui {
+  height: clamp(84px, 11vh, 108px) !important;
+}
+
+html.vp-mobile body.battle-immersive .battle-game-wrap .top-ui .slots-container {
+  left: clamp(74px, 9vw, 112px) !important;
+  right: 3px !important;
+}
+
+html.vp-mobile body.battle-immersive .battle-game-wrap .base-hp-slot {
+  height: 30px !important;
+}
+
+/* 超宽屏不再把整个战斗区横向撑到失真；侧边留给背景柱。 */
+html.vp-ultrawide body.battle-immersive .battle-game-wrap .battlefield-wrap {
+  max-width: none;
+}
+
+html.vp-portrait body.battle-immersive .battle-game-wrap .top-ui,
+html.vp-portrait body.battle-immersive .battle-game-wrap.battle-fullscreen-final .top-ui {
+  top: clamp(34px, 4.6vh, 58px) !important;
+}
+
+/* 低高度横屏：卡牌栏紧贴血条下方，给战场多留纵向空间。 */
+html.vp-short body.battle-immersive .battle-game-wrap .top-ui,
+html.vp-short body.battle-immersive .battle-game-wrap.battle-fullscreen-final .top-ui {
+  top: clamp(30px, 4.4vh, 46px) !important;
+}
