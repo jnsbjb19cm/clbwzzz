@@ -3,6 +3,7 @@ import { BUILD_STAMP } from './data/buildStamp.js';
 import { CARD_FUNCTION_ICON_FRAMES, cardFunctionIcon } from './data/cardFunctionIcon.js';
 import { installBattleLootVariety20260908 } from './battle/BattleLootVariety20260908.js';
 import { installPlayerStorageScope } from './core/PlayerStorage20261010.js';
+import { installViewportAdaptation20261204 } from './ui/ViewportAdaptation20261204.js';
 import { installAssetPreloadUi20261010 } from './ui/AssetPreloadUi20261010.js';
 import { installEconomyInventoryRules20260905 } from './ui/EconomyInventoryRules20260905.js';
 import { installEconomyInventoryPersistence20260905 } from './ui/EconomyInventoryPersistence20260905.js';
@@ -103,6 +104,7 @@ globalThis.__clbwzIconOf = (card) => {
   return cardFunctionIcon(card);
 };
 
+installSafely('installViewportAdaptation20261204', () => installViewportAdaptation20261204());
 installSafely('installPlayerStorageScope', () => installPlayerStorageScope());
 // 2026-10-10：资源预加载（登录页预热轻量资源 + 进房间的精灵动画加载界面）。
 installSafely('installAssetPreloadUi20261010', () => installAssetPreloadUi20261010());

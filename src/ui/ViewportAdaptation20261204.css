@@ -1,0 +1,105 @@
+﻿/*
+ * 2026-12-04：统一视口适配入口。
+ * 只负责布局/安全区/断点 class，不缩放整页 DOM，避免文字和点击坐标走样。
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --app-content-max: 1680px;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+html.vp-touch button,
+html.vp-touch [role='button'],
+html.vp-touch .bottom-nav-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.vp-mobile .page {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 手机端不要让固定宽度的弹窗顶出屏幕 */
+html.vp-mobile .city-modal-window,
+html.vp-mobile .smithy-rules-card,
+html.vp-mobile .smithy-confirm-card,
+html.vp-mobile .gallery-detail,
+html.vp-mobile .bag-detail-panel,
+html.vp-mobile [role='dialog'] > section,
+html.vp-mobile .modal-box {
+  max-width: calc(100vw - 16px) !important;
+  max-height: calc(100dvh - 16px) !important;
+  overflow: auto;
+}
+
+/* 刘海屏/底部手势条：只给真正的底部操作区留空间 */
+body.battle-immersive .battle-immersive-dock,
+body.battle-immersive .bottom-nav,
+body.battle-immersive .battle-bottom-bar {
+  padding-bottom: var(--safe-bottom);
+}
+
+html.vp-mobile body.battle-immersive .battle-immersive-dock,
+html.vp-mobile body.battle-immersive .battle-immersive-dock > * {
+  max-width: 100vw;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+html.vp-mobile body.battle-immersive .battle-immersive-dock {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 超宽屏：内容居中，背景自然铺满，战场仍由 fitBattleScale 等比 contain */
+html.vp-ultrawide .page,
+html.vp-ultrawide .classic-city-screen .page,
+html.vp-ultrawide .bag-page,
+html.vp-ultrawide .gallery-page {
+  max-width: var(--app-content-max);
+  margin-inline: auto;
+}
+
+/* 低高度桌面：优先压缩顶部 HUD，不裁掉手牌和战场 */
+html.vp-short body.battle-immersive .top-ui {
+  top: 0;
+}
+
+html.vp-short body.battle-immersive .battle-immersive-dock {
+  min-height: 48px;
+}
+
+/* 竖屏只做提示性留白，不强制旋转；战场内部仍然是 contain 缩放 */
+html.vp-portrait body.battle-immersive .battle-game-wrap {
+  min-height: 100dvh;
+}
+
+/* 小屏且触屏：保证最常用的底部操作有可点击高度 */
+html.vp-mobile.vp-touch .bottom-nav-btn,
+html.vp-mobile.vp-touch .battle-immersive-dock button {
+  min-height: 40px;
+}
+
+@media (max-width: 520px) {
+  html.vp-mobile .bag-page,
+  html.vp-mobile .gallery-page,
+  html.vp-mobile .quest-page,
+  html.vp-mobile .smithy-page {
+    padding-inline: 6px;
+  }
+}
