@@ -91,6 +91,16 @@ function normalizeTarget(effect, target) {
   return { lane, col };
 }
 
+function bossMinionLane(engine, cardId, preferredLane) {
+  if (Number(cardId) !== 73) return preferredLane;
+  const used = new Set((engine?.units ?? [])
+    .filter((unit) => unit?.alive !== false && Number(unit.cardId) === 73)
+    .map((unit) => Number(unit.lane)));
+  const preferred = Math.max(0, Math.min(4, Math.floor(Number(preferredLane) || 0)));
+  if (!used.has(preferred)) return preferred;
+  return [0, 1, 2, 3, 4].find((lane) => !used.has(lane)) ?? preferred;
+}
+
 function animState(engine, unit) {
   const now = engine.time;
   if (!unit.alive) return 'death';
@@ -351,10 +361,15 @@ export class CoopBossBattle {
     const cell = bossDeploymentCell(this, card, this.bossMinionCount % 5);
     if (!cell) return null;
     const {lane, col} = cell;
-    const unit = new BattleUnit({ card, lane, col, team: 'enemy' });
+    const spawnLane = bossMinionLane(this.engine, card.id, lane);
+    const unit = new BattleUnit({ card, lane: spawnLane, col, team: 'enemy' });
     unit.uid = ++this.uidSeq;
     unit.pvpBossMinion = true;
     unit.pvpOwnerUserId = null;
+    if (Number(card.id) === 73) {
+      unit.moveSpeed = 1;
+      unit.moveEvery = 20;
+    }
     // BOSS 难度也影响召唤物，但不让小怪属性膨胀到盖过 BOSS 本体。
     const minionMult = 1 + Math.max(0, this.difficultyMult - 1) * 0.5;
     unit.maxHp = Math.max(1, round2(unit.maxHp * minionMult));
@@ -472,10 +487,15 @@ export class CoopBossBattle {
   }
 
   spawnDefenseMinion(wave, card, { lane, col }) {
-    const unit = new BattleUnit({ card, lane, col, team: 'enemy' });
+    const spawnLane = bossMinionLane(this.engine, card.id, lane);
+    const unit = new BattleUnit({ card, lane: spawnLane, col, team: 'enemy' });
     unit.uid = ++this.uidSeq;
     unit.pvpBossMinion = true;
     unit.pvpOwnerUserId = null;
+    if (Number(card.id) === 73) {
+      unit.moveSpeed = 1;
+      unit.moveEvery = 20;
+    }
     unit.__defenseWave = wave;
     // 难度与波次双重成长：后期波更硬，但不指数膨胀。
     const minionMult = (1 + Math.max(0, this.difficultyMult - 1) * 0.5)
@@ -499,6 +519,21 @@ export class CoopBossBattle {
     return unit;
   }
 
+  defenseFallbackCell(card, wave, units = []) {
+    const col = bossDeploymentColumn(card);
+    const occupied = new Set();
+    for (const unit of [...this.engine.units, ...units]) {
+      if (!unit?.alive || Number(unit.cardId) !== Number(card.id)) continue;
+      if (Math.round(Number(unit.col)) !== col) continue;
+      occupied.add(Number(unit.lane));
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const lane = (wave + i) % 5;
+      if (!occupied.has(lane)) return { lane, col };
+    }
+    return { lane: wave % 5, col };
+  }
+
   startDefenseWave() {
     const defense = this.defense;
     if (!this.defenseMode || !defense || defense.wave >= defense.total) return;
@@ -516,7 +551,7 @@ export class CoopBossBattle {
       if ([39, 51].includes(Number(card.id)) && this.activeBossMinions().some((unit) => Number(unit.cardId) === Number(card.id))) continue;
       let cell = bossDeploymentCell(this, card, (wave + units.length) % 5);
       // 波次可以重叠；当四列暂时没有空格时仍然要补足本波数量（同格叠放）。
-      if (!cell) cell = { lane: (wave + units.length) % 5, col: bossDeploymentColumn(card) };
+      if (!cell) cell = this.defenseFallbackCell(card, wave, units);
       units.push(this.spawnDefenseMinion(wave, card, cell));
     }
     if (!units.length) return;

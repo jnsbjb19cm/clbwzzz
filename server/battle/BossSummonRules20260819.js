@@ -165,6 +165,16 @@ function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } 
   return null;
 }
 
+function bossMinionLane(battle, cardId, preferredLane) {
+  if (Number(cardId) !== 73) return preferredLane;
+  const units = [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])]
+    .filter((unit) => unit?.alive !== false && Number(unit.cardId) === 73);
+  const used = new Set(units.map((unit) => Number(unit.lane)));
+  const preferred = Math.max(0, Math.min(4, Math.floor(Number(preferredLane) || 0)));
+  if (!used.has(preferred)) return preferred;
+  return [0, 1, 2, 3, 4].find((lane) => !used.has(lane)) ?? preferred;
+}
+
 function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpecial = false } = {}) {
   if (!battle.bossUnit?.alive || !card) return null;
   if (battle.activeBossMinions().length >= effectiveMinionCap(battle)) return null;
@@ -175,10 +185,11 @@ function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpeci
   if (formation && activeCardCount(battle, card.id) >= formation.cap) return null;
 
   // 多特/沃里尔 BOSS 战中，敌方蒲公英精灵固定为普通品质、0 星。
+  const spawnLane = bossMinionLane(battle, card.id, lane);
   const isDandelion = isTargetBoss(battle) && Number(card.id) === DANDELION_CARD_ID;
   const unit = new BattleUnit({
     card,
-    lane,
+    lane: spawnLane,
     col,
     team: 'enemy',
     instance: isDandelion
@@ -187,6 +198,10 @@ function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpeci
   });
   unit.pvpBossMinion = true;
   unit.pvpOwnerUserId = null;
+  if (Number(card.id) === 73) {
+    unit.moveSpeed = 1;
+    unit.moveEvery = 20;
+  }
 
   const minionMult = 1 + Math.max(0, battle.difficultyMult - 1) * 0.5;
   unit.maxHp = Math.max(1, Math.round(unit.maxHp * minionMult * 100) / 100);
@@ -223,6 +238,21 @@ function deployMinion(battle, unit) {
     target: { lane, col },
     duration: sentinel ? ALIEN_SENTINEL_DELAY : 0.8,
   });
+}
+
+function fallbackCellForCard(battle, card, wave, extra = []) {
+  const col = bossDeploymentColumn(card);
+  const occupied = new Set();
+  for (const unit of [...battle.engine.units, ...(battle.pendingMinions ?? []), ...extra]) {
+    if (!unit?.alive || Number(unit.cardId) !== Number(card.id)) continue;
+    if (Math.round(Number(unit.col)) !== col) continue;
+    occupied.add(Number(unit.lane));
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const lane = (wave + i) % 5;
+    if (!occupied.has(lane)) return { lane, col };
+  }
+  return { lane: wave % 5, col };
 }
 
 function groupSize(battle, id, wave) {
@@ -365,7 +395,7 @@ export function installBossSummonRules20260819() {
         if (!card) continue;
         const col = bossDeploymentColumn(card);
         const lane = (wave + spawned.length) % 5;
-        const cell = bossDeploymentCell(this, card, lane) ?? { lane, col };
+        const cell = bossDeploymentCell(this, card, lane) ?? fallbackCellForCard(this, card, wave, spawned);
         const unit = spawnUnit(this, card, cell.lane, cell.col, wave, { forceSpecial: true });
         if (unit) spawned.push(unit);
       }

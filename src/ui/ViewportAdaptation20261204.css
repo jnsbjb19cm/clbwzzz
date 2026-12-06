@@ -48,24 +48,6 @@ html.vp-mobile .modal-box {
   overflow: auto;
 }
 
-/* 刘海屏/底部手势条：只给真正的底部操作区留空间 */
-body.battle-immersive .battle-immersive-dock,
-body.battle-immersive .bottom-nav,
-body.battle-immersive .battle-bottom-bar {
-  padding-bottom: var(--safe-bottom);
-}
-
-html.vp-mobile body.battle-immersive .battle-immersive-dock,
-html.vp-mobile body.battle-immersive .battle-immersive-dock > * {
-  max-width: 100vw;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-html.vp-mobile body.battle-immersive .battle-immersive-dock {
-  -webkit-overflow-scrolling: touch;
-}
-
 /* 超宽屏：内容居中，背景自然铺满，战场仍由 fitBattleScale 等比 contain */
 html.vp-ultrawide .page,
 html.vp-ultrawide .classic-city-screen .page,
@@ -73,33 +55,4 @@ html.vp-ultrawide .bag-page,
 html.vp-ultrawide .gallery-page {
   max-width: var(--app-content-max);
   margin-inline: auto;
-}
-
-/* 低高度桌面：优先压缩顶部 HUD，不裁掉手牌和战场 */
-html.vp-short body.battle-immersive .top-ui {
-  top: 0;
-}
-
-html.vp-short body.battle-immersive .battle-immersive-dock {
-  min-height: 48px;
-}
-
-/* 竖屏只做提示性留白，不强制旋转；战场内部仍然是 contain 缩放 */
-html.vp-portrait body.battle-immersive .battle-game-wrap {
-  min-height: 100dvh;
-}
-
-/* 小屏且触屏：保证最常用的底部操作有可点击高度 */
-html.vp-mobile.vp-touch .bottom-nav-btn,
-html.vp-mobile.vp-touch .battle-immersive-dock button {
-  min-height: 40px;
-}
-
-@media (max-width: 520px) {
-  html.vp-mobile .bag-page,
-  html.vp-mobile .gallery-page,
-  html.vp-mobile .quest-page,
-  html.vp-mobile .smithy-page {
-    padding-inline: 6px;
-  }
 }
