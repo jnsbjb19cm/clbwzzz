@@ -116,7 +116,7 @@ function resolveReleasedAttack(engine, action) {
     const applied = engine.damageBase(action.targetBase, action.damage);
     if (applied > 0) {
       engine.spawnImpactFx(action.lane, baseCol, applied, unit.res);
-      engine.spawnFloat(action.lane, baseCol, -applied);
+      if (!(engine.coopBoss && action.targetBase === 'enemy')) engine.spawnFloat(action.lane, baseCol, -applied);
     }
     return;
   }

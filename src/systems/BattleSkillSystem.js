@@ -283,7 +283,7 @@ export class BattleSkillSystem {
         {
           if (eng.coopBoss && Number(skillId) !== BOSS_TARGETING_SKILL_ID) break;
           const applied = eng.damageBase('enemy', effect.damage);
-          if (applied > 0) eng.spawnFloat(2, eng.getOpponentBaseEdgeCol('player'), -applied);
+          if (applied > 0 && !eng.coopBoss) eng.spawnFloat(2, eng.getOpponentBaseEdgeCol('player'), -applied);
         }
         break;
       case 'enemy_hero_stun':

@@ -245,7 +245,7 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
     const dmg = engine.damageBase(proj.targetBase, proj.damage);
     const floatCol = proj.resolveCol ?? proj.hitCol;
     engine.spawnImpactFx?.(proj.hitLane, floatCol, proj.damage, proj.sourceRes);
-    if (dmg > 0) engine.spawnFloat(proj.hitLane, floatCol, -dmg);
+    if (dmg > 0 && !(engine.coopBoss && proj.targetBase === 'enemy')) engine.spawnFloat(proj.hitLane, floatCol, -dmg);
     return;
   }
 
@@ -304,7 +304,7 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
     const floatCol = proj.resolveCol ?? proj.hitCol;
     engine.spawnImpactFx?.(dl, floatCol, proj.damage, proj.sourceRes);
     const d = engine.damageBase('enemy', proj.damage);
-    if (d > 0) engine.spawnFloat(dl, floatCol, -d);
+    if (d > 0 && !(engine.coopBoss && proj.owner === 'player')) engine.spawnFloat(dl, floatCol, -d);
   } else if (proj.owner === 'enemy' && dc <= 0) {
     const floatCol = proj.resolveCol ?? proj.hitCol;
     engine.spawnImpactFx?.(dl, floatCol, proj.damage, proj.sourceRes);

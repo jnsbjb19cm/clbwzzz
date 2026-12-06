@@ -1256,7 +1256,7 @@ export class BattleEngine {
       // 只剩 20 血挨 500 就显示 -20，而不是溢出的 -500）。没装该补丁时退回名义伤害。
       const baseDealt = Number(this.damageBase(side, dmg));
       const shown = Number.isFinite(baseDealt) && baseDealt > 0 ? baseDealt : dmg;
-      this.spawnFloat(unit.lane, unit.getBaseFracCol(), -roundBattleAmount(shown));
+      if (!(this.coopBoss && side === 'enemy')) this.spawnFloat(unit.lane, unit.getBaseFracCol(), -roundBattleAmount(shown));
       this.pushLog(`${unit.name} 炸击敌方基地`);
     }
 
@@ -1595,7 +1595,7 @@ export class BattleEngine {
         // 同上：只显示实际扣掉的基地血量，避免基地只剩一点血时飘出溢出伤害。
         const baseDealt = Number(this.damageBase(unit.team === 'player' ? 'enemy' : 'player', dmg));
         const shown = Number.isFinite(baseDealt) && baseDealt > 0 ? baseDealt : dmg;
-        this.spawnFloat(unit.lane, target.col, -roundBattleAmount(shown));
+        if (!(this.coopBoss && unit.team === 'player')) this.spawnFloat(unit.lane, target.col, -roundBattleAmount(shown));
       }
       return true;
     }
@@ -1644,7 +1644,7 @@ export class BattleEngine {
       this.spawnImpactFx(target.lane, target.col, damage, unit.res);
       if (target._isBase) {
         const dealt = this.damageBase(unit.team === 'player' ? 'enemy' : 'player', damage);
-        if (dealt > 0) this.spawnFloat(target.lane, target.col, -dealt);
+        if (dealt > 0 && !(this.coopBoss && unit.team === 'player')) this.spawnFloat(target.lane, target.col, -dealt);
       } else {
         this.applyCardHit(unit, target, damage, { ranged: true, sourceTrajectory: 'skill' });
       }
@@ -2230,7 +2230,7 @@ export class BattleEngine {
     // 之前这种死法完全没有数字。这里用实际扣血量补一个。
     if (unit.__damageFloatAt !== this.time) {
       const shown = roundBattleAmount(Number(unit.lastDamageDealt) || 0);
-      if (shown > 0) {
+      if (shown > 0 && unit.isBoss !== true && unit.pvpBoss !== true && unit.bossCommanderOnly !== true) {
         this.spawnFloat(unit.lane, unit.col, -shown);
         unit.__damageFloatAt = this.time;
       }
@@ -2592,7 +2592,7 @@ export class BattleEngine {
     const baseCol = proj.owner === 'player' ? ENEMY_BASE_FRAC : PLAYER_BASE_FRAC;
     if (Math.abs(proj.flightEndCol - baseCol) < 1e-6 && canUnitHitBase(attacker)) {
       const dealt = this.damageBase(proj.owner === 'player' ? 'enemy' : 'player', proj.damage);
-      if (dealt > 0) this.spawnFloat(proj.lane, baseCol, -dealt);
+      if (dealt > 0 && !(this.coopBoss && proj.owner === 'player')) this.spawnFloat(proj.lane, baseCol, -dealt);
     }
   }
 
