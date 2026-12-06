@@ -229,9 +229,14 @@ function spawnBossDotWave8(battle) {
 }
 
 function scheduleSecondBossGroup(battle, wave, spawned) {
-  if (wave < 2 || !spawned.length) return;
+  if (!spawned.length) return;
   const used = new Set(spawned.map((unit) => Number(unit.cardId)));
-  const pool = fullPoolOf(battle).filter((id) => !used.has(Number(id)));
+  const capById = new Map(FORMATION.map((slot) => [Number(slot.id), Number(slot.cap) || 1]));
+  const pool = fullPoolOf(battle).filter((id) => {
+    const numericId = Number(id);
+    if (used.has(numericId)) return false;
+    return (capById.get(numericId) ?? 5) >= 5 && ![35, 39, 51].includes(numericId);
+  });
   const card = chooseCard(battle, pool, (wave * 3) % Math.max(1, pool.length), { avoidActiveStatic: false });
   if (!card) return;
   // 不同种类固定 5 只，和上一组间隔 8~10 秒；整波仍在 15 秒内出完。
@@ -386,6 +391,8 @@ export function installBossSummonRules20260819() {
         boss.atk = 0;
         boss.atkTimer = Number.POSITIVE_INFINITY;
       }
+      // 第一波小怪在开战约 3 秒后出现。
+      this.bossMinionTimer = Math.max(0, (this.getBossMinionInterval?.() ?? 15) - 3);
       return result;
     }
     spawnDisplayOnlyBoss20260908.__bossCommanderOnly20260908 = true;

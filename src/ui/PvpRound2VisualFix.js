@@ -1,3 +1,4 @@
+import { authorityUnitIndex } from './PvpAuthorityUnitIndex.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import {
   ENEMY_BASE_FRAC,
@@ -88,9 +89,9 @@ function snapshotUnitMap(snapshot) {
   }]));
 }
 
-function playSnapshotAudio(view, previous, next, initialized) {
+function playSnapshotAudio(view, snapshot, previous, next, initialized) {
   if (!initialized) return;
-  const engineUnits = new Map((view.engine?.units ?? []).map((unit) => [Number(unit.uid), unit]));
+  const engineUnits = authorityUnitIndex(view, snapshot);
 
   for (const [uid, data] of next) {
     const old = previous.get(uid);
@@ -119,8 +120,9 @@ function applySnapshotDeltas(view, snapshot) {
     for (const [uid, data] of next) {
       const old = previous.get(uid);
       if (!old) continue;
+      const bossUnit = data.boss === true || data.bossCommanderOnly === true;
       const delta = Math.round((data.hp - old.hp) * 10) / 10;
-      if (delta) pushAuthorityFloat(view, data.lane, localCol(view, data.col), delta);
+      if (delta && !bossUnit) pushAuthorityFloat(view, data.lane, localCol(view, data.col), delta);
     }
 
     // 2026-09-12：单位从快照里"消失"就是它死了 —— 上面的循环只遍历新快照里的单位，
@@ -128,7 +130,7 @@ function applySnapshotDeltas(view, snapshot) {
     // 剩余血量，也就是致命一击实际扣掉的血量。
     // 幻之境(550)会让卡牌离场 10 秒，那种"消失"不算死亡 —— 用引擎里的离场记录排除。
     for (const [uid, data] of previous) {
-      if (next.has(uid) || data.neutral) continue;
+      if (next.has(uid) || data.neutral || data.boss === true || data.bossCommanderOnly === true) continue;
       const phasedOut = (view.engine?.__phaseOutRecords20260830 ?? [])
         .some((record) => Number(record?.uid) === uid);
       if (phasedOut) continue;
@@ -154,7 +156,7 @@ function applySnapshotDeltas(view, snapshot) {
     }
     if (Number.isFinite(oldBases.enemy)) {
       const delta = Math.round((enemyHp - oldBases.enemy) * 10) / 10;
-      if (delta) pushAuthorityFloat(view, 2, ENEMY_BASE_FRAC, delta);
+      if (delta && view.pvp?.mode !== 'boss') pushAuthorityFloat(view, 2, ENEMY_BASE_FRAC, delta);
     }
     view.__pvpRound2BaseHp = { own: ownHp, enemy: enemyHp };
   } else {
@@ -166,7 +168,7 @@ function applySnapshotDeltas(view, snapshot) {
     };
   }
 
-  playSnapshotAudio(view, previous, next, initialized);
+  playSnapshotAudio(view, snapshot, previous, next, initialized);
   view.__pvpRound2UnitState = next;
   view.__pvpRound2SnapshotReady = true;
 }
