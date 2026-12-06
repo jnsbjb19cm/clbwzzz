@@ -60,7 +60,7 @@ export class BattleSkillSystem {
     }
     const card = this.getSkillCard(skillId);
     if (!card) return { ok: false, error: 'invalid skill' };
-    const mp = getSkillMpCost(card, this.mpDiscounts);
+    const mp = getSkillMpCost(card, this.mpDiscounts, this);
     if (!this.engine.trainingMode && this.engine.heroMp < mp) {
       return { ok: false, error: `not enough MP: ${mp}` };
     }
@@ -198,6 +198,15 @@ export class BattleSkillSystem {
     switch (effect.kind) {
       case 'aoe_damage':
         this.damageInRadius(target.lane, target.col, effect.radius, effect.damage, skillId, effect);
+        if (effect.markRadius && effect.markBonus) {
+          this.markSkillDamageVulnerability(
+            target.lane,
+            target.col,
+            effect.markRadius,
+            effect.markBonus,
+            skillId,
+          );
+        }
         break;
       case 'cell_damage': {
         this.damageInRadius(target.lane, target.col, 0, effect.damage, skillId, effect);
@@ -467,6 +476,21 @@ export class BattleSkillSystem {
     }
   }
 
+  markSkillDamageVulnerability(centerLane, centerCol, radius, bonus, skillId = null) {
+    const amount = Math.max(0, Number(bonus) || 0);
+    if (!amount) return;
+    for (const unit of this.engine.units) {
+      if (!isHostileSkillTarget(unit, this.engine, skillId)) continue;
+      const unitCol = this.engine.getUnitGridCol(unit);
+      if (Math.abs(unit.lane - centerLane) > radius) continue;
+      if (Math.abs(unitCol - centerCol) > radius) continue;
+      unit.skillDamageTakenBonus = Math.max(
+        Number(unit.skillDamageTakenBonus) || 0,
+        amount,
+      );
+    }
+  }
+
   damageInRadius(centerLane, centerCol, radius, damage, skillId = null, effect = null) {
     const t = this.engine.time;
     for (const u of [...this.engine.units]) {
@@ -543,7 +567,9 @@ export class BattleSkillSystem {
     const now = this.engine.time;
     const cursed = (unit.damageTakenBonusUntil ?? 0) > now && this.isUnitPoisoned(unit, now);
     const vulnerability = cursed && !ignoreVulnerability ? Number(unit.damageTakenBonus || 0) : 0;
-    const dmg = roundBattleAmount(damage + vulnerability);
+    // 魔刺突袭的 5×5 标记：后续受到我方技能伤害时固定 +10。
+    const skillVulnerability = Math.max(0, Number(unit.skillDamageTakenBonus) || 0);
+    const dmg = roundBattleAmount(damage + vulnerability + skillVulnerability);
     const applied = unit.takeDamage(dmg, now);
     if (applied > 0) {
       // 伤害数字只显示实际扣掉的血量（致死后不显示溢出伤害）。

@@ -325,6 +325,7 @@ export function applyPersonalBattleState(view, snapshot) {
   }
   if (engine.skills && skill.cooldowns) engine.skills.cooldowns = { ...skill.cooldowns };
   if (engine.skills && skill.mpDiscounts) engine.skills.mpDiscounts = { ...skill.mpDiscounts };
+  if (engine.skills) engine.skills.thunderCellDiscountPending = { ...(skill.thunderCellDiscountPending ?? {}) };
   if (skill.deployCooldowns && engine.deck) {
     for (const [index, entry] of engine.deck.entries()) {
       const cardId = entry?.card?.id;

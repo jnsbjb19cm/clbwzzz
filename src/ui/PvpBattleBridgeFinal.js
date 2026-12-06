@@ -139,9 +139,11 @@ export function installPvpBattleBridgeFinal() {
       // 联机要让被动生效必须由服务端读玩家的 hero_skills 后自己算（见 技能清单-20260912.md §5）。
       trainingMode: false,
       pvp: true,
+      talentBonus: this.talentBonusForBattle?.() ?? null,
       playerLevel: this.player?.level,
     });
     this.engine.pvp = true;
+    this.engine.__pvpLocalSide = String(this.pvp.team || 'blue') === 'red' ? 'enemy' : 'player';
     this.engine.waveNumber = 0;
     this.engine.totalWaves = 0;
     this.engine.stage = {

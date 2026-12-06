@@ -169,6 +169,10 @@ export class PvpBattle {
     const previous = this.playerTalentBonuses.get(id) ?? {};
     const bonus = { ...talentBonus };
     this.playerTalentBonuses.set(id, bonus);
+    this.engine.__sacredBodyTeamTalents ??= {};
+    if (bonus.sacredBody) {
+      this.engine.__sacredBodyTeamTalents[team === 'red' ? 'enemy' : 'player'] = true;
+    }
     const hpDelta = Math.max(0, Number(bonus.hp) || 0)
       - Math.max(0, Number(previous.hp) || 0);
     const maxKey = team === 'red' ? 'enemyHeroMaxHp' : 'heroMaxHp';
@@ -237,6 +241,7 @@ export class PvpBattle {
     return {
       loadout: [...state.loadout],
       mpDiscounts: {...state.mpDiscounts},
+      thunderCellDiscountPending: {...(state.thunderCellDiscountPending ?? {})},
       mp: round2(state.mp),
       maxMp: round2(state.maxMp),
       cooldowns,
@@ -335,7 +340,7 @@ export class PvpBattle {
     const effect = getSkillEffect(skillId);
     if (!card || !isActiveSkillCard(card) || !effect) throw new Error('技能无效');
     const target = normalizeTarget(effect, payload.target);
-    const mpCost = getSkillMpCost(card, state.mpDiscounts);
+    const mpCost = getSkillMpCost(card, state.mpDiscounts, state);
     if (state.mp < mpCost) throw new Error(`MP不足(需要 ${mpCost})`);
     const cooldown = Number(state.cooldowns[skillId]) || 0;
     if (cooldown > 0) throw new Error(`技能冷却中(${Math.ceil(cooldown)}秒)`);

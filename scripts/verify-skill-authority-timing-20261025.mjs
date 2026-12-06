@@ -34,7 +34,7 @@ for (const id of [527,528]) {
  assert.equal(getSkillResolutionDelay(id),getElementArrowImpactTime(id));
  assert.ok(getSkillVisualDuration(id)>getSkillResolutionDelay(id),'impact particles linger after the hit');
 }
-assert.equal(getSkillResolutionDelay(518),0);assert.equal(getSkillResolutionDelay(547),0);
+assert.equal(getSkillResolutionDelay(518),1);assert.equal(getSkillResolutionDelay(547),0);
 for(const id of [48,92])for(const team of ['player','enemy']){
  const b=new PvpBattle({roomId:9902,mapId:'2',db,teamBlue:[{userId:1}],teamRed:[{userId:2}]});
  const e=b.engine,dir=team==='player'?1:-1,start=dir===1?1:10;

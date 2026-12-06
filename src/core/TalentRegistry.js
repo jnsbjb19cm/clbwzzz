@@ -29,7 +29,7 @@ const LEGACY_TALENT_NODES = [
   { id: 'poison_mist', name: '毒雾', branch: 'west', x: 28, y: 42, cost: 1, prerequisites: ['west_resolve'], skillId: 514, desc: '使3*3范围内的所有敌方单位中毒,每秒造成4点伤害,持续10秒（主动技能）。' },
   { id: 'battle_roar', name: '疯狂咆哮', branch: 'west', x: 28, y: 58, cost: 1, prerequisites: ['west_resolve'], skillId: 522, desc: '瞬间提高己方所有单位的攻击力10点,持续15秒（主动技能）' },
   { id: 'fatal_curse', name: '致命诅咒', branch: 'west', x: 20, y: 36, cost: 1, prerequisites: ['poison_mist'], skillId: 539, desc: '瞬间对敌方所有卡牌造成中毒效果，并每秒扣除4点血量，持续10秒，在此技能造成的中毒持续期间，使敌方处于中毒状态下的卡牌单位受到的非中毒伤害伤害提高3点（主动技能）。' },
-  { id: 'guardian_shield', name: '圣盾术', branch: 'west', x: 20, y: 64, cost: 1, prerequisites: ['battle_roar'], skillId: 518, hpBonus: 75, desc: '瞬间令我方所有在场卡牌获得10S的圣咏效果，期间不会受到任何伤害，且免疫任何负面效果。（主动技能）。' },
+  { id: 'guardian_shield', name: '圣盾术', branch: 'west', x: 20, y: 64, cost: 1, prerequisites: ['battle_roar'], skillId: 518, hpBonus: 75, desc: '吟唱1秒后，令我方所有在场卡牌获得10秒圣咏效果，期间不会受到任何伤害，且免疫任何负面效果（主动技能）。' },
 
   // ============ 被动技能（点亮后永久生效）============
   { id: 'passive_will', name: '战意', kind: 'passive', branch: 'center', x: 58, y: 76, cost: 1, prerequisites: ['core'], cardAtkPct: 5, desc: '点亮后，我方所有卡牌攻击力永久 +5%。' },
@@ -40,7 +40,7 @@ const LEGACY_TALENT_NODES = [
   { id: 'passive_tough', name: '坚韧不屈', kind: 'passive', branch: 'center', x: 72, y: 90, cost: 1, prerequisites: ['passive_focus'], damageReductionPct: 10, desc: '点亮后，己方基地血量低于100时全单位受伤 -10%。' },
   { id: 'passive_war', name: '战神祝福', kind: 'passive', branch: 'center', x: 62, y: 96, cost: 1, prerequisites: ['passive_gamble'], cardAtkPct: 5, desc: '被动：稻草人系攻击加成 +50%（攻击力 +5%）。' },
   { id: 'passive_gift', name: '天使之赐', kind: 'passive', branch: 'center', x: 72, y: 96, cost: 1, prerequisites: ['passive_tough'], cardHpPct: 5, desc: '被动：蒲公英系治疗效果 +50%（生命 +5%）。' },
-  { id: 'passive_god', name: '神佑之体', kind: 'passive', branch: 'center', x: 56, y: 94, cost: 1, prerequisites: ['passive_war'], hpBonus: 100, desc: '点亮后，我方基地生命上限 +100。' },
+  { id: 'passive_god', name: '神佑之体', kind: 'passive', branch: 'center', x: 56, y: 94, cost: 1, prerequisites: ['passive_war'], hpBonus: 100, desc: '点亮后，我方基地生命上限 +100；基地生命低于100时自动触发10秒锁血，期间己方所有卡牌攻击力 +1（每场一次）。' },
   { id: 'passive_wisdom', name: '神圣智慧', kind: 'passive', branch: 'center', x: 78, y: 94, cost: 1, prerequisites: ['passive_gift'], mpBonus: 50, desc: '点亮后，我方魔力上限 +50。' },
   { id: 'passive_slay', name: '杀戮', kind: 'passive', branch: 'center', x: 56, y: 88, cost: 1, prerequisites: ['passive_god'], cardAtkPct: 10, desc: '点亮后，所有卡牌攻击力永久 +10%（可与战意叠加）。' },
   { id: 'passive_endure', name: '耐久训练', kind: 'passive', branch: 'center', x: 78, y: 88, cost: 1, prerequisites: ['passive_wisdom'], cardHpPct: 10, desc: '点亮后，所有卡牌生命值永久 +10%（可与强壮叠加）。' },
@@ -61,7 +61,7 @@ const LEGACY_TALENT_NODES = [
   { id: 'rock_break', name: '岩破术', branch: 'east', x: 90, y: 50, cost: 1, prerequisites: ['meteor_rain'], skillId: 529, desc: '瞬间对单格內的所有敌方单位造成20点伤害,且攻击正在减速状态下的卡牌威力提高25%（主动技能）。' },
   { id: 'war_cry', name: '恐惧咆哮', branch: 'east', x: 80, y: 66, cost: 1, prerequisites: ['firebird'], skillId: 541, desc: '瞬间提高己方所有单位的攻击力30点,持续15秒（主动技能）。' },
   { id: 'thunder_arrow', name: '灼热之箭', branch: 'south', x: 40, y: 80, cost: 1, prerequisites: ['thunderbolt'], skillId: 526, desc: '瞬间对单格內的所有敌方单位造成75点伤害攻击，且正在冰冻状态的卡牌威力提高30%（主动技能）。' },
-  { id: 'magic_arrow', name: '魔刺突袭', branch: 'south', x: 66, y: 76, cost: 1, prerequisites: ['lightning_hammer'], skillId: 532, desc: '瞬间对3*3范围內的所有敌方单位造成25点伤害（主动技能）。' },
+  { id: 'magic_arrow', name: '魔刺突袭', branch: 'south', x: 66, y: 76, cost: 1, prerequisites: ['lightning_hammer'], skillId: 532, desc: '对3×3范围内的所有敌方单位造成30点伤害，并使5×5范围内的所有非我方单位受到我方技能伤害时额外受到10点伤害（主动技能）。' },
   { id: 'illusion', name: '幻之境', branch: 'west', x: 10, y: 28, cost: 1, prerequisites: ['fatal_curse'], skillId: 550, desc: '瞬间令敌方的3-5张卡牌暂时消失10秒,技能结束后回归原位置，但同时恢复至血量最大值（主动技能）。' },
   { id: 'iron_body', name: '铁壳功', branch: 'west', x: 10, y: 72, cost: 1, prerequisites: ['guardian_shield'], skillId: 547, desc: '瞬间使己方基地在10秒内不受到任何伤害（主动技能）' },
 ];
@@ -91,7 +91,7 @@ const TALENT_BRANCH_PATHS = {
   ] },
 };
 const legacyNodes = new Map(LEGACY_TALENT_NODES.map(node => [node.id, node]));
-legacyNodes.set('mana_economy', {id:'mana_economy', name:'开源节流', kind:'passive', cost:1, desc:'只作用于单格的技能每施放一次，该技能本局后续消耗降低5 MP，最多降低15 MP。已学习并携带雷霆风暴时，触发过单格减耗后施放雷霆风暴，在2秒内每秒追加1点伤害，下次施放前的冷却增加30秒。首次触发后，本局后续雷霆风暴消耗降低20 MP。'});
+legacyNodes.set('mana_economy', {id:'mana_economy', name:'开源节流', kind:'passive', cost:1, desc:'单格技能每施放一次，该技能本局后续消耗降低5 MP，最多降低15 MP。携带雷霆风暴时，触发过单格减耗后施放雷霆风暴，在2秒内每秒追加1点伤害，本次冷却变为40秒；雷霆风暴冷却期间，所有单格类技能下一次使用前 MP 额外降低20。首次触发后，本局后续雷霆风暴消耗降低35 MP。'});
 legacyNodes.set('west_bastion', { id:'west_bastion', name:'稳守', kind:'minor', hpBonus:25, cost:1 });
 function branchNode(id, branch, lane, depth, parent) {
   const node = { ...legacyNodes.get(id), branch, prerequisites:[parent] };
@@ -137,6 +137,8 @@ export function calculateTalentBonus(unlockedTalents) {
     globalHpPct: 0,
     lowBaseAtkPct: 0,
     lowBaseDamageReductionPct: 0,
+    sacredBody: false,
+    sacredBodyAtk: 0,
     scarecrowAtkPct: 0,
     dandelionHpPct: 0,
     dandelionHealPct: 0,
@@ -149,6 +151,10 @@ export function calculateTalentBonus(unlockedTalents) {
       if (!node) continue;
       if (id === 'mana_economy') out.manaEconomy = true;
       if (id === 'thunderstorm') out.knowsThunderstorm = true;
+      if (id === 'passive_god') {
+        out.sacredBody = true;
+        out.sacredBodyAtk = 1;
+      }
       out.hp += finite(node.hpBonus);
 
       if (id === 'passive_gamble') {

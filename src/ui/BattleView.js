@@ -1,4 +1,5 @@
 import { BattleEngine } from '../battle/BattleEngine.js';
+import './SacredBodyVine.css';
 import { shouldReportAdventureComplete } from '../battle/QuestEventRules.js';
 import { recordCardUseForQuest, flushQuestBattleEvents } from '../battle/QuestBattleSettlement20261023.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
@@ -259,6 +260,7 @@ export class BattleView {
       talentBonus: this.talentBonusForBattle(),
       playerLevel: this.player?.level,
     });
+    if (this.pvp) this.engine.__pvpLocalSide = String(this.pvp.team || 'blue') === 'red' ? 'enemy' : 'player';
     await this.renderBattle(this.viewRoot);
     // 训练营教学：顶部显示当前试用卡的功能/用法提示条（viewRoot HTML 已 set，不被覆盖）
     if (this.trainingMode && this.tryCard && this.viewRoot) {
@@ -279,6 +281,10 @@ export class BattleView {
       for (const id of ids) {
         const node = TALENT_NODE_MAP.get(id);
         if (!node) continue;
+        if (id === 'passive_god') {
+          out.sacredBody = true;
+          out.sacredBodyAtk = 1;
+        }
         out.hp += Number(node.hpBonus || 0);
         out.mp += Number(node.mpBonus || 0);
         out.atkPct += Number(node.cardAtkPct || 0);
@@ -397,6 +403,7 @@ export class BattleView {
 
             <div class="base-hp-slot player" title="己方基地">
               <div class="base-hp-bg" aria-hidden="true"></div>
+              <div class="base-hp-vine" aria-hidden="true"></div>
               <div class="hp" id="orb-player-hp">${this.engine.heroHp}</div>
               <div class="label">基地</div>
             </div>
@@ -619,7 +626,7 @@ export class BattleView {
               <span>无效</span>
             </button>`;
         }
-        const mp = getSkillMpCost(card, this.engine.skills?.mpDiscounts);
+        const mp = getSkillMpCost(card, this.engine.skills?.mpDiscounts, this.engine.skills);
         const discount = getSkillMpCost(card) - mp;
         const cd = this.engine.skills.cooldowns[skillId] ?? 0;
         const canCast = this.engine.skills.canCast(skillId).ok;
@@ -771,6 +778,18 @@ export class BattleView {
     if (mpEl) mpEl.textContent = this.engine.heroMp;
     if (mpMaxEl) mpMaxEl.textContent = this.engine.heroMpMax;
 
+    const playerHpSlot = root.querySelector('.base-hp-slot.player');
+    if (playerHpSlot) {
+      const localSide = this.engine.__pvpLocalSide || 'player';
+      const sacredLearned = Boolean(this.talentBonusForBattle?.()?.sacredBody
+        || this.engine.talentBonus?.sacredBody);
+      const sacredTriggered = Boolean(this.engine.__sacredBodyTriggered?.[localSide])
+        || (sacredLearned && Number(this.engine.heroHp) < 100);
+      const sacredActive = Number(this.engine.__sacredBodyUntil?.[localSide] || 0) > Number(this.engine.time);
+      playerHpSlot.classList.toggle('sacred-body-ready', sacredLearned && !sacredTriggered);
+      playerHpSlot.classList.toggle('sacred-body-triggered', sacredTriggered);
+      playerHpSlot.classList.toggle('sacred-body-active', sacredActive);
+    }
 
     this.onResourceChange?.(this.engine.sunlight, this.engine.food);
     this.onHeroHpChange?.(this.engine.heroHp, this.engine.heroMaxHp);

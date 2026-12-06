@@ -72,7 +72,7 @@ export function installSkillTooltip(app) {
     const card = app.db.getById(Number(id));
     if (!card && !node) return hide();
     const effect = card && getSkillEffect(card.id);
-    const cost = card ? getSkillMpCost(card, battle?.view.engine?.skills?.mpDiscounts) : 0;
+    const cost = card ? getSkillMpCost(card, battle?.view.engine?.skills?.mpDiscounts, battle?.view.engine?.skills) : 0;
     const delay = card ? getSkillResolutionDelay(card.id) : 0;
     let status = '', blocked = false;
     if (battle) {

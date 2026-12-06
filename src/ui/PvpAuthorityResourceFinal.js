@@ -274,7 +274,7 @@ export function installPvpAuthorityResourceFinal() {
       this.renderCardInfo(this.viewRoot);
       return;
     }
-    const mpCost = getSkillMpCost(card, this.engine.skills?.mpDiscounts);
+    const mpCost = getSkillMpCost(card, this.engine.skills?.mpDiscounts, this.engine.skills);
     const cooldown = finite(this.engine.skills?.cooldowns?.[skillId]);
     if (this.engine.heroMp < mpCost) {
       this.engine.skillTargetError = `MP不足(需要 ${mpCost})`;

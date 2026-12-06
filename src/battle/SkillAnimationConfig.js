@@ -210,6 +210,8 @@ export function shouldInterpolateFrames(skillId) {
  */
 export function getSkillResolutionDelay(skillId, fallback = 0.9) {
   const id = Number(skillId);
+  // 圣盾术改为 1 秒吟唱，不再走即时技能分支。
+  if (id === 518) return 1.0;
   if (INSTANT_SKILL_IDS.includes(id)) return 0;
   if (id === 527 || id === 528) return getElementArrowImpactTime(id);
   // 神圣复苏不是瞬发；缺少独立素材时也保留完整的施法等待。
@@ -226,4 +228,4 @@ export function getSkillResolutionDelay(skillId, fallback = 0.9) {
 }
 
 // Explicit gameplay metadata, checked against TalentRegistry descriptions by regression tests.
-export const INSTANT_SKILL_IDS = Object.freeze([502, 503, 504, 518, 522, 526, 529, 532, 539, 541, 547, 550]);
+export const INSTANT_SKILL_IDS = Object.freeze([502, 503, 504, 522, 526, 529, 532, 539, 541, 547, 550]);

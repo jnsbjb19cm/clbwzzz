@@ -34,7 +34,7 @@ function syncSkillButtons(view, root) {
       const card = view.db.getById(skillId);
       const cost = button.querySelector('small');
       if (card && cost) {
-        const current = getSkillMpCost(card, engine.skills.mpDiscounts);
+        const current = getSkillMpCost(card, engine.skills.mpDiscounts, engine.skills);
         cost.textContent = String(current);
         cost.setAttribute('aria-label', '当前消耗' + current + '魔力');
         const saved = getSkillMpCost(card) - current;
@@ -71,7 +71,7 @@ function syncSkillButtons(view, root) {
       cooldownNode.dataset.duration = String(duration);
       const degrees = Math.round(360 * (1 - cooldown / duration));
       cooldownNode.style.setProperty('--ready-sector', degrees + 'deg');
-      button.classList.toggle('cooling-with-mana', engine.heroMp >= getSkillMpCost(card, engine.skills.mpDiscounts));
+      button.classList.toggle('cooling-with-mana', engine.heroMp >= getSkillMpCost(card, engine.skills.mpDiscounts, engine.skills));
       const label = String(Math.ceil(cooldown));
       if (cooldownNode.textContent !== label) cooldownNode.textContent = label;
     } else {

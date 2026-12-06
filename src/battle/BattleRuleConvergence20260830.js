@@ -14,6 +14,56 @@ function finite(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function talentUnitSide(engine, unit) {
+  const team = String(unit?.__talentTeam20260912 || '');
+  if (team === 'red') return 'enemy';
+  if (team === 'blue') return 'player';
+  return unit?.team === 'enemy' ? 'enemy' : 'player';
+}
+
+function baseSideForDamage(engine, damageSide) {
+  const localSide = engine?.__pvpLocalSide;
+  if (!localSide) return damageSide;
+  return damageSide === 'player'
+    ? localSide
+    : (localSide === 'player' ? 'enemy' : 'player');
+}
+
+function sacredBodyTalentForSide(engine, side) {
+  if (!engine || !side) return false;
+  if (engine.__sacredBodyTeamTalents?.[side]) return true;
+  if (engine.talentBonus?.sacredBody
+    && (engine.__pvpLocalSide ? engine.__pvpLocalSide === side : side === 'player')) {
+    return true;
+  }
+  return (engine.units ?? []).some((unit) =>
+    unit?.alive
+      && talentUnitSide(engine, unit) === side
+      && unit.__talentBonus20260912?.sacredBody === true);
+}
+
+function finishSacredBodyDamage(engine, damageSide) {
+  const side = baseSideForDamage(engine, damageSide);
+  const now = finite(engine?.time);
+  const hp = damageSide === 'enemy' ? finite(engine?.enemyHeroHp) : finite(engine?.heroHp);
+  const activeUntil = finite(engine?.__sacredBodyUntil?.[side]);
+  if (activeUntil > now && hp < 1) {
+    if (damageSide === 'enemy') engine.enemyHeroHp = 1;
+    else engine.heroHp = 1;
+  }
+  engine.__sacredBodyTriggered ??= {};
+  if (engine.__sacredBodyTriggered[side]) return;
+  if (hp >= 100 || !sacredBodyTalentForSide(engine, side)) return;
+  engine.__sacredBodyTriggered[side] = true;
+  engine.__sacredBodyUntil ??= {};
+  engine.__sacredBodyUntil[side] = now + 10;
+  if ((damageSide === 'enemy' ? engine.enemyHeroHp : engine.heroHp) < 1) {
+    if (damageSide === 'enemy') engine.enemyHeroHp = 1;
+    else engine.heroHp = 1;
+  }
+  engine.pushLog?.('[神佑之体]基地触发10秒锁血，己方全卡攻击 +1');
+}
+
 function isLaunchOwnedProjectile(projectile) {
   return Boolean(
     projectile
@@ -225,6 +275,7 @@ function installSkillSemanticRules() {
       if (finite(this.heroHp) < floor) this.heroHp = floor;
       this.pushLog?.('圣咏生效：基地血量锁定');
     }
+    finishSacredBodyDamage(this, side);
     return result;
   };
 }
@@ -269,6 +320,10 @@ function installTalentSemanticRules() {
       && finite(heroHpForUnit(this, unit)) < 100) {
       const pct = Math.max(0, finite(talentBonus?.lowBaseAtkPct));
       if (pct > 0) auraBonus += finite(unit.atk) * pct / 100;
+    }
+    const side = talentUnitSide(this, unit);
+    if (finite(this.__sacredBodyUntil?.[side]) > finite(this.time)) {
+      auraBonus += Math.max(1, finite(talentBonus?.sacredBodyAtk, 1));
     }
     return roundBattleAmount(auraBonus);
   };
@@ -321,6 +376,10 @@ function installTalentSemanticRules() {
     for (const unit of this.units ?? []) unit.__battleEngine20260830 = this;
     const result = previousTick.call(this, dt);
     for (const unit of this.units ?? []) unit.__battleEngine20260830 = this;
+    // Covers HP changes that do not go through damageBase (e.g. scripted damage)
+    // and makes the 10-second lock trigger reliable once HP is below 100.
+    finishSacredBodyDamage(this, 'player');
+    finishSacredBodyDamage(this, 'enemy');
     return result;
   };
 }

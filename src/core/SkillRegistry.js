@@ -35,7 +35,7 @@ export const SKILL_EFFECTS = {
   507: { kind: 'fire_wall', dps: 10, duration: 10, needsTarget: true, label: '纵向火墙' },
   514: { kind: 'poison_aoe', radius: 1, dps: 4, duration: 10, needsTarget: true, label: '3×3毒雾' },
   517: { kind: 'damage_all_enemies', damage: 35, label: '全屏陨石伤害' },
-  518: { kind: 'invuln_all_allies', duration: 10, debuffImmune: true, label: '圣盾术：10秒无敌并免疫负面效果' },
+  518: { kind: 'invuln_all_allies', duration: 10, debuffImmune: true, label: '圣盾术：1秒吟唱，10秒无敌并免疫负面效果' },
   522: { kind: 'buff_atk_allies', amount: 10, duration: 15, label: '全场攻击强化' },
   523: { kind: 'row_damage', damage: 50, needsTarget: true, label: '冰刺突袭' },
   526: { kind: 'cell_damage', damage: 75, bonusFrozenPct: 30, needsTarget: true, label: '灼热之箭（75伤害，冰冻目标提高30%）' },
@@ -44,7 +44,7 @@ export const SKILL_EFFECTS = {
   529: { kind: 'aoe_damage', radius: 1, damage: 65, bonusSlowedPct: 25, needsTarget: true, label: '岩破术(65,减速目标+25%)' },
   530: { kind: 'aoe_rect', lanes: 4, cols: 5, laneOffset: 1, colOffset: 2, damage: 15, needsTarget: true, label: '4行5列范围15伤害' },
   531: { kind: 'aoe_damage', radius: 1, damage: 25, needsTarget: true, label: '3×3范围25伤害' },
-  532: { kind: 'aoe_damage', radius: 1, damage: 25, needsTarget: true, label: '3×3范围25伤害' },
+  532: { kind: 'aoe_damage', radius: 1, damage: 30, markRadius: 2, markBonus: 10, needsTarget: true, label: '3×3范围30伤害并标记5×5技能易伤+10' },
   533: { kind: 'row_damage', damage: 50, needsTarget: true, label: '横向50伤害' },
   534: { kind: 'row_damage', damage: 50, needsTarget: true, label: '横向50伤害' },
   535: { kind: 'row_damage', damage: 70, needsTarget: true, label: '横向70伤害' },
@@ -75,12 +75,19 @@ export function getSkillEffect(cardId) {
 
 const MP_BY_OLD_COST = {5:15, 6:20, 7:35, 8:50, 9:55, 10:65};
 
-export function getSkillMpCost(card, discounts = {}) {
+const SINGLE_CELL_SKILL_IDS = new Set([506, 526, 527, 528]);
+
+export function getSkillMpCost(card, discounts = {}, state = null) {
   if (!card) return 100;
   const id = Number(card.id ?? card.card_id);
   const oldCost = Math.max(5, Math.round(Number(card.cost || 0) * .15));
-  const base = {500:50, 517:65, 518:35}[id] ?? (card.cost ? MP_BY_OLD_COST[oldCost] ?? 65 + 5 * (oldCost - 10) : 0);
-  return Math.max(0, base - (discounts?.[id] || 0));
+  const base = {500:50, 517:65, 518:40, 541:60}[id]
+    ?? (card.cost ? MP_BY_OLD_COST[oldCost] ?? 65 + 5 * (oldCost - 10) : 0);
+  const pending = SINGLE_CELL_SKILL_IDS.has(id)
+    && Number(state?.cooldowns?.[558]) > 0
+    ? Number(state?.thunderCellDiscountPending?.[id]) || 0
+    : 0;
+  return Math.max(0, base - (discounts?.[id] || 0) - pending);
 }
 
 // Called only after target, MP and cooldown checks succeed. State belongs to one caster.
@@ -88,10 +95,22 @@ export function applyManaEconomy(state, talent, loadout, skillId, effect) {
   if (!talent?.manaEconomy) return {effect, extraCooldown:0};
   const discounts = state.mpDiscounts ??= {};
   if (effect.kind === 'cell_damage') {
+    // 消耗雷霆风暴冷却期间为这个单格技能准备的一次性 -20。
+    if (state.thunderCellDiscountPending) delete state.thunderCellDiscountPending[skillId];
     discounts[skillId] = Math.min(15, (discounts[skillId] || 0) + 5);
   } else if (skillId === 558 && talent.knowsThunderstorm && loadout.includes(558) &&
       Object.keys(discounts).some(id => Number(id) !== 558)) {
-    discounts[558] = 20;
+    discounts[558] = 35;
+    state.thunderCellDiscountPending ??= {};
+    for (const id of loadout) {
+      const numericId = Number(id);
+      if (!SINGLE_CELL_SKILL_IDS.has(numericId)) continue;
+      state.thunderCellDiscountPending[numericId] = Math.max(
+        20,
+        Number(state.thunderCellDiscountPending[numericId]) || 0,
+      );
+    }
+    // 雷霆风暴基础 CD 10 秒；额外 30 秒后本次总 CD 为 40 秒。
     return {effect:{...effect, bonusSecondTicks:2}, extraCooldown:30};
   }
   return {effect, extraCooldown:0};

@@ -223,7 +223,7 @@ function socketStub(room, db) {
         const skillId = Number(payload.skillId);
         if (!skill.loadout.includes(skillId)) throw new Error('该技能未装备');
         const card = db.getById(skillId);
-        const mpCost = getSkillMpCost(card);
+        const mpCost = getSkillMpCost(card, skill.mpDiscounts, skill);
         if (skill.mp < mpCost) throw new Error('MP不足');
         skill.mp -= mpCost;
         skill.cooldowns[skillId] = getSkillCooldownSec(card);
