@@ -258,7 +258,8 @@ export function installBattleUnitPresentation20260906() {
     );
 
     // 2026-09-11：血条开关（默认开）。
-    if (shouldDrawUnitHpBar()) drawUnitFootHp(ctx, unit, layout);
+    const bossUnit = unit.isBoss === true || unit.pvpBoss === true || unit.bossCommanderOnly === true;
+    if (shouldDrawUnitHpBar() && !bossUnit) drawUnitFootHp(ctx, unit, layout);
     // 底座已在 drawUnitHalo 阶段绘制，保证它永远位于单位脚下而不是盖住角色。
     if (!this._lowQuality) {
       this.drawStrengthStars(ctx, unit, layout.cx, layout.footY, layout.circleSize);

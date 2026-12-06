@@ -14,7 +14,7 @@ const shared = {
   commanderOnly: true,
   displayScale: 4,
   minionCardIds: [28, 18, 31, 21],
-  minionInterval: 20,
+  minionInterval: 15,
   minionSpawnCol: 10,
   minionCap: 8,
   winMode: 'defense',

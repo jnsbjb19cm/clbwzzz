@@ -233,7 +233,9 @@ function getUnitDrawScale(lane, res, isBoss = false) {
 
 /** 攻击位移只由 XML 骨骼帧表现；渲染坐标不得额外推拉，否则动作结束会弹回。 */
 function getUnitRenderCol(unit) {
-  return unit.col;
+  // BOSS 只做显示层后移一格；命中格、射程和结算仍使用逻辑 col，避免改变战斗平衡。
+  const bossOffset = unit.isBoss === true || unit.pvpBoss === true || unit.bossCommanderOnly === true ? 1 : 0;
+  return Number(unit.col) + bossOffset;
 }
 
 /**
@@ -837,7 +839,9 @@ export class BattleRenderer {
       this.drawStrengthStars(ctx, unit, cx, footY, circleSize);
     }
     // 2026-09-11：血条可由设置页开关（默认开）。
-    if (shouldDrawUnitHpBar()) {
+    // BOSS 本体由顶部血条/HUD 承载，脚下不再绘制单位血条。
+    const bossUnit = unit.isBoss === true || unit.pvpBoss === true || unit.bossCommanderOnly === true;
+    if (shouldDrawUnitHpBar() && !bossUnit) {
       drawUnitFootHp(ctx, unit, layout);
     }
 

@@ -31,6 +31,8 @@ export function drawUnitFootStars(renderer, ctx, unit, cx, footY, circleSize) {
 }
 
 export function drawUnitFootHp(ctx, unit, layout) {
+  // BOSS 本体的血条由顶部 HUD 承载，任何渲染分支都不再画脚下血条。
+  if (unit.isBoss === true || unit.pvpBoss === true || unit.bossCommanderOnly === true) return;
   const disc = qualityPedestalGeometry(layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
   const x = disc.cx - disc.rx * .54;
   const y = disc.tangentY;

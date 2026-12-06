@@ -46,11 +46,11 @@ test('5 只海底神殿 BOSS 都是抵御 13 波的防御关', () => {
 test('波次从第 1 波开始，逐波推进，第 13 波清完才胜利', () => {
   const battle = makeBattle('boss_shark');
   assert.equal(battle.defense.cleared, 0);
-  // 第一波：首波延迟 10 秒后出现，3 只小怪（difficulty=简单 => 波间 6 秒）。
+  // 第一波：首波延迟 10 秒后出现，简单难度 6 只小怪（波间 6 秒）。
   battle.tickDefenseWaves(10.01);
   assert.equal(battle.defense.wave, 1, '应生成第 1 波');
   assert.equal(battle.defense.active, true);
-  assert.equal(battle.defense.units.length, 3, '第 1 波应为 3 只');
+  assert.equal(battle.defense.units.length, 6, '第 1 波应为 6 只');
   assert.ok(battle.defense.units.every((unit) => unit.pvpBossMinion && unit.__defenseWave === 1));
   killActiveWave(battle);
   battle.tickDefenseWaves(0);
@@ -60,7 +60,7 @@ test('波次从第 1 波开始，逐波推进，第 13 波清完才胜利', () =
     battle.tickDefenseWaves(battle.defense.nextGap + 0.05);
     assert.equal(battle.defense.wave, wave, `应生成第 ${wave} 波`);
     assert.equal(battle.defense.active, true, `第 ${wave} 波应处于战斗状态`);
-    assert.ok(battle.defense.units.length >= 3, `第 ${wave} 波至少 3 只`);
+    assert.ok(battle.defense.units.length >= battle.defenseWaveSize(wave), `第 ${wave} 波数量不足`);
     killActiveWave(battle);
     battle.tickDefenseWaves(0);
     assert.equal(battle.defense.cleared, wave, `第 ${wave} 波清完后 cleared=${wave}`);
@@ -118,13 +118,13 @@ test('snapshot 暴露 defense 进度（客户端 HUD 用）', () => {
   assert.equal(defense.wave, 1);
   assert.equal(defense.cleared, 0);
   assert.equal(defense.active, true);
-  assert.equal(defense.remaining, 3);
-  assert.equal(defense.waveTotal, 3);
+  assert.equal(defense.remaining, 6);
+  assert.equal(defense.waveTotal, 6);
   assert.equal(defense.shielded, true);
   assert.ok(String(battle.snapshot().title).includes('抵御13波'));
 });
 
-test('神殿每波同列，前波存活仍出下一波，最后清场才结算', () => {
+test('神殿每波按四列布阵，前波存活仍出下一波，最后清场才结算', () => {
   for (const boss of TEMPLE_BOSSES) {
     for (const difficulty of ['简单','普通','困难']) {
       const battle = makeBattle(boss.id, difficulty);
@@ -133,15 +133,12 @@ test('神殿每波同列，前波存活仍出下一波，最后清场才结算',
         if (wave > 1) battle.tickDefenseWaves(battle.defense.nextGap);
         const batch = battle.defense.units;
         assert.equal(battle.defense.wave, wave);
-        assert.equal(new Set(batch.map(u => u.col)).size, 1);
-        assert.equal(new Set(batch.map(u => u.lane)).size, batch.length);
-        assert.ok([3,5].includes(batch.length));
-        if (wave === 2) assert.ok(batch.every(u => u.cardId === 20));
-        if (wave === 4) assert.ok(batch.length === 5 && batch.every(u => u.cardId === 28));
-        if (wave === 6 || wave === 12) {
-          assert.equal(batch.length, difficulty === '简单' ? 3 : 5);
-          assert.ok(batch.every(unit => unit.cardId === (wave === 6 ? 16 : 45)));
-        }
+        assert.ok(batch.length >= battle.defenseWaveSize(wave), '波次数量不足');
+        assert.ok(batch.every(u => [8,9,10,11].includes(Math.round(u.col))), '小怪必须落在四列布阵中');
+        if (wave === 2 || wave === 7) assert.ok(batch.filter(u => u.cardId === 20).length >= 5, '面包机应至少 5 只');
+        if (wave === 4) assert.ok(batch.filter(u => u.cardId === 28).length >= 5, '软泥忍者应至少 5 只');
+        if (wave === 6) assert.ok(batch.filter(u => u.cardId === 16).length >= 5, '菠萝勇士应至少 5 只');
+        if (wave === 12) assert.ok(batch.filter(u => u.cardId === 45).length >= 5, '幻飞行忍者应至少 5 只');
         assert.equal(battle.status, 'playing');
       }
       for (const unit of battle.engine.units) if (unit.__defenseWave) unit.alive = false;

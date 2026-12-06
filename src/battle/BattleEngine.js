@@ -2786,6 +2786,8 @@ export class BattleEngine {
    */
   spawnDamageFloat(target, fallbackAmount = 0) {
     if (!target) return;
+    // BOSS 占位单位只同步顶部血条，不在脚下/占位格飘扣血数字。
+    if (target.isBoss === true || target.pvpBoss === true || target.bossCommanderOnly === true) return;
     const recorded = Number(target.lastDamageDealt);
     const shown = target.lastDamageDealt != null && Number.isFinite(recorded)
       ? recorded

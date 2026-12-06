@@ -1,4 +1,4 @@
-import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossGuardCard } from './BossDeployment.js';
+import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossDeploymentColumn, bossGuardCard } from './BossDeployment.js';
 import { CoopBossBattle } from './CoopBossBattle.js';
 
 const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
@@ -82,9 +82,9 @@ const BOSS_ROSTERS = Object.freeze({
  * 品质/星级还会随波数缓慢成长，但各难度区间互相错开。
  */
 const DIFFICULTY_SUMMON_PROFILE = Object.freeze({
-  简单: { interval: 20, batch: () => 3, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
-  普通: { interval: 16, batch: (wave) => (wave % 2 === 0 ? 5 : 3), craftBase: 2, craftMax: 4, starBase: 1, starMax: 4, cap: 36 },
-  困难: { interval: 12, batch: () => 5, craftBase: 3, craftMax: 5, starBase: 2, starMax: 6, cap: 46 },
+  简单: { interval: 15, batch: () => 5, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
+  普通: { interval: 12, batch: () => 5, craftBase: 2, craftMax: 4, starBase: 1, starMax: 4, cap: 36 },
+  困难: { interval: 9, batch: () => 5, craftBase: 3, craftMax: 5, starBase: 2, starMax: 6, cap: 46 },
 });
 
 function profileOf(battle) {
@@ -358,6 +358,17 @@ export function installBossSummonRules20260819() {
         }
       }
       if (!spawned.length || spawned.length > free) return [];
+      const targetSize = Math.min(free, profileOf(this).batch(wave));
+      const fillPool = mainPool.length ? mainPool : fullPoolOf(this);
+      for (let attempt = 0; attempt < fillPool.length * 2 && spawned.length < targetSize; attempt += 1) {
+        const card = chooseCard(this, fillPool, (wave + spawned.length + attempt) % fillPool.length, { avoidActiveStatic: false });
+        if (!card) continue;
+        const col = bossDeploymentColumn(card);
+        const lane = (wave + spawned.length) % 5;
+        const cell = bossDeploymentCell(this, card, lane) ?? { lane, col };
+        const unit = spawnUnit(this, card, cell.lane, cell.col, wave, { forceSpecial: true });
+        if (unit) spawned.push(unit);
+      }
     } finally {
       delete this.pendingMinions;
     }
