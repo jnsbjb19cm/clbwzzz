@@ -2,7 +2,7 @@ import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { audio } from '../core/AudioManager.js';
 import { BattleView } from './BattleView.js';
 import { loadSharedImage } from '../core/SharedImageAssets20261013.js';
-import { ENEMY_BASE_FRAC, FIELD_H, FIELD_TOP, cellCenterX } from '../battle/BattleConfig.js';
+import { ENEMY_BASE_FRAC, cellCenterX } from '../battle/BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlePresentationCompletion20260811');
 const BOSS_BASELINE_SCALE = 1.55;
@@ -339,43 +339,41 @@ function installBossScale() {
               .catch(() => {})
               .finally(() => { butterflyArtRequest = null; butterflyRetryAt = performance.now() + 2000; });
           }
-          const screenH = FIELD_H * 1.3;
-          const h = screenH / extra;
-          const w = h * forestArt.naturalWidth / forestArt.naturalHeight;
           const effects = engine.skillFx ?? engine.skillEffects ?? [];
           const casting = Number(unit._bossCastUntil) > Number(engine.time || 0) || effects.some((fx) => {
             const team = fx.pvpCasterTeam || fx.team;
             const duration = Math.max(0.001, finite(fx.duration, 1));
             return team === 'red' && finite(fx.t, 0) <= duration;
           });
-          // 树妖站在敌方正常基地位置，施法时身体轻微晃动。
-          const baseX = cellCenterX(ENEMY_BASE_FRAC);
-          const baseLocalX = layout.cx + (baseX - layout.cx) / extra;
-          const screenTop = FIELD_TOP - 8;
-          const localTopY = layout.footY + (screenTop - layout.footY) / extra;
-          const castSway = casting ? Math.sin((engine.time || 0) * 18) * w * .012 : 0;
-          const castLift = casting ? -Math.abs(Math.sin((engine.time || 0) * 14)) * h * .003 : 0;
-          ctx.translate(baseLocalX + castSway, localTopY + castLift);
+          const now = engine.time || 0;
+          // 以画布像素尺寸直接绘制，避免被普通 BOSS 格子的 4 倍缩放放大。
+          const artH = ctx.canvas.height * .62;
+          const artW = artH * forestArt.naturalWidth / forestArt.naturalHeight;
+          // 正常敌方基地列对应的画布横向位置。
+          const baseCanvasX = ctx.canvas.width * .90;
+
+          const baseCanvasY = ctx.canvas.height * .985;
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.translate(baseCanvasX, baseCanvasY);
+          // 绕根部旋转：根不动，只有树身/上身轻微摇晃。
+          const bodySway = casting ? Math.sin(now * 10) * .006 : 0;
+          ctx.rotate(bodySway);
           ctx.scale(unit.team === 'enemy' ? 1 : -1, 1);
-          ctx.rotate(casting ? Math.sin((engine.time || 0) * 16) * .018 : Math.sin((engine.time || 0) * 1.5) * .009);
-          const currentMatrix = ctx.getTransform();
-          const targetTop = ctx.canvas.height * .105;
-          ctx.translate(0, (targetTop - currentMatrix.f) / (Math.abs(currentMatrix.d) > .001 ? currentMatrix.d : 1));
-          ctx.drawImage(forestArt, -w / 2, 0, w, h);
+          ctx.drawImage(forestArt, -artW / 2, -artH, artW, artH);
           if (butterflyArt) {
-            // butterfly.png 是 10×3 精灵表，按悲伤密林同样的 30 帧 / 2 秒循环。
-            const frame = Math.floor(((engine.time || 0) % 2) * 15) % 30;
+            const frame = Math.floor((now % 2) * 15) % 30;
             const cellW = butterflyArt.naturalWidth / 10;
             const cellH = butterflyArt.naturalHeight / 3;
             const sx = (frame % 10) * cellW;
             const sy = Math.floor(frame / 10) * cellH;
-            const bw = w * .17;
+            const bw = artW * .17;
             const bh = bw * cellH / cellW;
-            const t = engine.time || 0;
-          const flutterX = Math.sin(t * 2.4) * w * .035;
-          const flutterY = Math.cos(t * 1.8) * h * .025;
-          ctx.drawImage(butterflyArt, sx, sy, cellW, cellH, -w * .25 + flutterX - bw * .5, h * .23 + flutterY - bh * .5, bw, bh);
+            const flutterX = Math.sin(now * 2.4) * artW * .035;
+            const flutterY = Math.cos(now * 1.8) * artH * .025;
+            ctx.drawImage(butterflyArt, sx, sy, cellW, cellH, -artW * .25 + flutterX - bw * .5, -artH * .77 + flutterY - bh * .5, bw, bh);
           }
+          ctx.restore();
           return true;
         }
       }

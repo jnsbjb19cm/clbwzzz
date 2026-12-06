@@ -260,7 +260,7 @@ function fallbackCellForCard(battle, card, wave, extra = []) {
 
 function groupSize(battle, id, wave) {
   if ([35, 39, 51].includes(id)) return 1;
-  if (id === SLIME_NINJA_CARD_ID || id === 5 || id === 16) return 5;
+  if (id === SLIME_NINJA_CARD_ID || id === 5 || id === 16 || id === 25) return 5;
   if (id === 70) return battle.bossInfo?.id === 'boss_dot' ? 3 : profileOf(battle).batch(wave);
   return profileOf(battle).batch(wave);
 }
@@ -421,7 +421,7 @@ export function installBossSummonRules20260819() {
       }
       if (!spawned.length || spawned.length > free) return [];
       const targetSize = Math.min(free, profileOf(this).batch(wave));
-      const fillPool = (mainPool.length ? mainPool : fullPoolOf(this)).filter((id) => id !== 70);
+      const fillPool = (mainPool.length ? mainPool : fullPoolOf(this)).filter((id) => id !== 70 && id !== 25);
       for (let attempt = 0; attempt < fillPool.length * 2 && spawned.length < targetSize; attempt += 1) {
         const card = chooseCard(this, fillPool, (wave + spawned.length + attempt) % fillPool.length, { avoidActiveStatic: false });
         if (!card) continue;
