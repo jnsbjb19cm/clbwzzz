@@ -1,4 +1,4 @@
-import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossDeploymentColumn, bossGuardCard } from './BossDeployment.js';
+﻿import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossDeploymentColumn, bossGuardCard } from './BossDeployment.js';
 import { CoopBossBattle } from './CoopBossBattle.js';
 
 const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
@@ -43,7 +43,7 @@ const DEFAULT_ROSTER = Object.freeze({
 
 const BOSS_ROSTERS = Object.freeze({
   boss_dot: {
-    fixed: [36, 32, 43, 31, MONSTER_TOASTER_CARD_ID],
+    fixed: [36, 32, 43, MONSTER_TOASTER_CARD_ID],
     random: [73, 46],
     low: [5, 28, 3, 25, 21, 41],
     bonus: [STONE_GIANT_CARD_ID, 39, WALNUT_GUARD_CARD_ID],
@@ -82,9 +82,9 @@ const BOSS_ROSTERS = Object.freeze({
  * 品质/星级还会随波数缓慢成长，但各难度区间互相错开。
  */
 const DIFFICULTY_SUMMON_PROFILE = Object.freeze({
-  简单: { interval: 15, batch: () => 5, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
-  普通: { interval: 12, batch: () => 5, craftBase: 2, craftMax: 4, starBase: 1, starMax: 4, cap: 36 },
-  困难: { interval: 9, batch: () => 5, craftBase: 3, craftMax: 5, starBase: 2, starMax: 6, cap: 46 },
+  简单: { interval: 10, batch: () => 3, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
+  普通: { interval: 8, batch: (wave) => (wave % 2 === 0 ? 5 : 3), craftBase: 2, craftMax: 4, starBase: 1, starMax: 4, cap: 36 },
+  困难: { interval: 6, batch: () => 5, craftBase: 3, craftMax: 5, starBase: 2, starMax: 6, cap: 46 },
 });
 
 function profileOf(battle) {
@@ -166,6 +166,7 @@ function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } 
 }
 
 function bossMinionLane(battle, cardId, preferredLane) {
+  if (Number(cardId) === 70) return 0;
   if (Number(cardId) !== 73) return preferredLane;
   const units = [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])]
     .filter((unit) => unit?.alive !== false && Number(unit.cardId) === 73);
@@ -173,74 +174,6 @@ function bossMinionLane(battle, cardId, preferredLane) {
   const preferred = Math.max(0, Math.min(4, Math.floor(Number(preferredLane) || 0)));
   if (!used.has(preferred)) return preferred;
   return [0, 1, 2, 3, 4].find((lane) => !used.has(lane)) ?? preferred;
-}
-
-function queueBossMinionGroup(battle, wave, cardId, { count = 5, lane = null, cols = null, delay = null } = {}) {
-  battle.bossScheduledMinionGroups ??= [];
-  const wait = delay == null ? 8 + (Math.max(1, Number(wave) || 1) % 3) : Math.max(0, Number(delay) || 0);
-  battle.bossScheduledMinionGroups.push({
-    wave: Math.max(1, Number(wave) || 1),
-    cardId: Number(cardId),
-    count: Math.max(1, Math.floor(Number(count) || 1)),
-    lane: lane == null ? null : Math.max(0, Math.min(4, Math.floor(Number(lane) || 0))),
-    cols: Array.isArray(cols) ? cols.map((value) => Math.max(0, Math.min(11, Math.floor(Number(value) || 0)))) : null,
-    at: Number(battle.engine.time || 0) + wait,
-  });
-}
-
-function drainBossMinionGroups(battle) {
-  const groups = battle.bossScheduledMinionGroups;
-  if (!Array.isArray(groups) || !groups.length) return [];
-  const now = Number(battle.engine.time || 0);
-  const waiting = [];
-  const spawned = [];
-  for (const group of groups) {
-    if (now + 1e-6 < Number(group.at || 0)) { waiting.push(group); continue; }
-    const card = battle.db?.getById?.(Number(group.cardId));
-    if (!card) continue;
-    for (let i = 0; i < group.count; i += 1) {
-      const lane = group.cols
-        ? (group.lane ?? 0)
-        : (group.lane != null ? group.lane : (group.wave + i) % 5);
-      const col = group.cols?.[i] ?? bossDeploymentColumn(card);
-      const unit = spawnUnit(battle, card, lane, col, group.wave, { forceSpecial: true });
-      if (unit) spawned.push(unit);
-    }
-  }
-  battle.bossScheduledMinionGroups = waiting;
-  return spawned;
-}
-
-function spawnBossDotWave8(battle) {
-  const spawned = battle.pendingMinions = [];
-  try {
-    const guard = battle.db.getById(21);
-    if (guard) {
-      spawnUnit(battle, guard, 0, bossDeploymentColumn(guard), 8, { forceSpecial: true });
-    }
-    // 第 8 波：第一行先出 1 个巨盾核桃卫兵，8 秒后再出 3 个玉米炮手。
-    queueBossMinionGroup(battle, 8, 70, { count: 3, lane: 0, cols: [9, 10, 11], delay: 8 });
-  } finally {
-    delete battle.pendingMinions;
-  }
-  for (const unit of spawned) deployMinion(battle, unit);
-  battle.bossMinionWave = 8;
-  return spawned;
-}
-
-function scheduleSecondBossGroup(battle, wave, spawned) {
-  if (!spawned.length) return;
-  const used = new Set(spawned.map((unit) => Number(unit.cardId)));
-  const capById = new Map(FORMATION.map((slot) => [Number(slot.id), Number(slot.cap) || 1]));
-  const pool = fullPoolOf(battle).filter((id) => {
-    const numericId = Number(id);
-    if (used.has(numericId)) return false;
-    return (capById.get(numericId) ?? 5) >= 5 && ![35, 39, 51].includes(numericId);
-  });
-  const card = chooseCard(battle, pool, (wave * 3) % Math.max(1, pool.length), { avoidActiveStatic: false });
-  if (!card) return;
-  // 不同种类固定 5 只，和上一组间隔 8~10 秒；整波仍在 15 秒内出完。
-  queueBossMinionGroup(battle, wave, card.id, { count: 5, delay: 8 + (wave % 3) });
 }
 
 function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpecial = false } = {}) {
@@ -331,6 +264,15 @@ function groupSize(battle, id, wave) {
 
 function stageGroup(battle, wave, id, count = groupSize(battle, id, wave), scheduled = false) {
   const card = battle.db.getById(id);
+  if (Number(id) === 70 && card) {
+    const amount = Math.max(1, Math.min(5, Number(count) || 1));
+    const start = battle.pendingMinions.length;
+    for (let i = 0; i < amount; i += 1) {
+      const unit = spawnUnit(battle, card, 0, 9 - i, wave, { forceSpecial: true });
+      if (!unit) { battle.pendingMinions.length = start; return false; }
+    }
+    return true;
+  }
   if (!card || (!scheduled && BURROW_CARD_IDS.has(id) && activeBurrowCount(battle))) return false;
   const cells = bossDeploymentCells(battle, card, wave % 5).slice(0, count);
   if (cells.length !== count) return false;
@@ -391,8 +333,6 @@ export function installBossSummonRules20260819() {
         boss.atk = 0;
         boss.atkTimer = Number.POSITIVE_INFINITY;
       }
-      // 第一波小怪在开战约 3 秒后出现。
-      this.bossMinionTimer = Math.max(0, (this.getBossMinionInterval?.() ?? 15) - 3);
       return result;
     }
     spawnDisplayOnlyBoss20260908.__bossCommanderOnly20260908 = true;
@@ -422,8 +362,7 @@ export function installBossSummonRules20260819() {
   CoopBossBattle.prototype.spawnBossMinionBatch = function spawnBossMinionBatch() {
     if (!this.bossUnit?.alive) return [];
     const wave = Math.max(0, Number(this.bossMinionWave) || 0) + 1;
-    if (this.bossInfo.id === 'boss_dot' && wave === 8) return spawnBossDotWave8(this);
-    const mainPool = fullPoolOf(this).filter(id => id !== MONSTER_TOASTER_CARD_ID && !FORMATION.some(slot => slot.id === id));
+    const mainPool = fullPoolOf(this).filter(id => id !== MONSTER_TOASTER_CARD_ID && id !== 39 && id !== 51 && !FORMATION.some(slot => slot.id === id));
     const free = effectiveMinionCap(this) - this.activeBossMinions().length;
     const spawned = this.pendingMinions = [];
     try {
@@ -439,8 +378,10 @@ export function installBossSummonRules20260819() {
         }
         if (scheduled) {
           const count = scheduled === PHANTOM_FLYING_NINJA_CARD_ID
-            ? DIFFICULTY_FLYING_NINJA_COUNT[this.difficulty] ?? 3 : profileOf(this).batch(wave);
+            ? DIFFICULTY_FLYING_NINJA_COUNT[this.difficulty] ?? 3
+            : (scheduled === 43 || scheduled === 41 ? 1 : profileOf(this).batch(wave));
           if (!stageGroup(this, wave, scheduled, count, true)) return [];
+          if (scheduled === PHANTOM_FLYING_NINJA_CARD_ID) stageGroup(this, wave, 39, 1, true);
         }
         const assault = postWorrierAssaultCard(this.bossInfo, wave);
         if (assault && !spawned.length && !stageGroup(this, wave, assault, groupSize(this, assault, wave), true)) return [];
@@ -460,7 +401,7 @@ export function installBossSummonRules20260819() {
       }
       if (!spawned.length || spawned.length > free) return [];
       const targetSize = Math.min(free, profileOf(this).batch(wave));
-      const fillPool = mainPool.length ? mainPool : fullPoolOf(this);
+      const fillPool = (mainPool.length ? mainPool : fullPoolOf(this)).filter((id) => id !== 70);
       for (let attempt = 0; attempt < fillPool.length * 2 && spawned.length < targetSize; attempt += 1) {
         const card = chooseCard(this, fillPool, (wave + spawned.length + attempt) % fillPool.length, { avoidActiveStatic: false });
         if (!card) continue;
@@ -474,18 +415,16 @@ export function installBossSummonRules20260819() {
     }
     this.bossMinionWave = wave;
     for (const unit of spawned) deployMinion(this, unit);
-    scheduleSecondBossGroup(this, wave, spawned);
     this.engine.pushLog?.('[' + this.bossInfo.name + ']第' + wave + '批：补充' + spawned.length + '个单位（卡池' + fullPoolOf(this).length + '种）');
     return spawned;
   };
 
   CoopBossBattle.prototype.tickBossMinions = function tickBossMinionsLatest(dt) {
     if (!this.bossUnit?.alive) return;
-    const delayed = drainBossMinionGroups(this);
-    if (delayed.length) {
-      this.engine.pushLog?.('[' + this.bossInfo.name + ']第' + (this.bossMinionWave || 0) + '波：第二组增援 ' + delayed.length + ' 只');
-    }
     const interval = this.getBossMinionInterval();
+    if (!this.bossMinionWave && this.bossMinionTimer === 0) {
+      this.bossMinionTimer = Math.max(0, interval - 3);
+    }
     this.bossMinionTimer += Math.max(0, Number(dt) || 0);
     while (this.bossMinionTimer + 1e-9 >= interval) {
       this.bossMinionTimer -= interval;
