@@ -15,7 +15,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "lan": "npm run build:deploy && node server/index.js",
-    "lan:dev": "concurrently -k -n SERVER,CLIENT \"npm:dev:server\" \"npm:dev:client\""
+    "lan:dev": "concurrently -k -n SERVER,CLIENT \"npm:dev:server\" \"npm:dev:client\"",
+    "lan:firewall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/open-lan-firewall.ps1",
+    "lan:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-lan.ps1"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
