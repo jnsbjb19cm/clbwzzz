@@ -817,6 +817,9 @@ export class CoopBossBattle {
       ? configured.map(Number).filter((id) => getSkillEffect(id))
       : (DEFAULT_BOSS_SKILL_IDS[this.bossInfo.id] ?? [527, 538, 522]);
     const skillId = chainId ?? skillIds[this.bossSpecialCount % skillIds.length];
+    // 给客户端一个明确的施法窗口，树妖等立绘可做轻微身体动作。
+    boss._bossCastStartedAt = Number(this.engine.time) || 0;
+    boss._bossCastUntil = boss._bossCastStartedAt + 1.35;
     const effect = getSkillEffect(skillId) ?? {};
     const duration = getSkillVisualDuration(skillId, 0.9);
     const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
@@ -1127,6 +1130,8 @@ export class CoopBossBattle {
       bossCommanderOnly: unit.bossCommanderOnly === true,
       bossScale: unit.isBoss || unit.pvpBoss ? Math.max(1, Number(unit.bossScale) || Number(this.bossInfo?.displayScale) || 4) : 1,
       bossMinion: Boolean(unit.pvpBossMinion),
+      bossCastStartedAt: Number(unit._bossCastStartedAt) || 0,
+      bossCastUntil: Number(unit._bossCastUntil) || 0,
     };
   }
 
@@ -1222,6 +1227,8 @@ export class CoopBossBattle {
         lane: Number(this.bossUnit?.lane ?? this.bossInfo.lane ?? 3),
         col: Number(this.bossUnit?.col ?? this.bossInfo.col ?? 10),
         displayScale: Math.max(1, Number(this.bossInfo.displayScale) || 4),
+        castStartedAt: Number(this.bossUnit?._bossCastStartedAt) || 0,
+        castUntil: Number(this.bossUnit?._bossCastUntil) || 0,
       },
       heroHp: {
         blue: round2(this.engine.heroHp),

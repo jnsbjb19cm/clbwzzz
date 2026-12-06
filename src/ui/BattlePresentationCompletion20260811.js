@@ -2,6 +2,7 @@ import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { audio } from '../core/AudioManager.js';
 import { BattleView } from './BattleView.js';
 import { loadSharedImage } from '../core/SharedImageAssets20261013.js';
+import { ENEMY_BASE_FRAC, cellCenterX } from '../battle/BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlePresentationCompletion20260811');
 const BOSS_BASELINE_SCALE = 1.55;
@@ -256,6 +257,11 @@ function processFlyShoeAuthorityAudio(view, snapshot) {
 
 function processSnapshot(view, snapshot) {
   if (!snapshot) return;
+  const boss = (view.engine?.units ?? []).find((unit) => unit.isBoss || unit.pvpBoss);
+  if (boss && snapshot.boss) {
+    boss._bossCastStartedAt = finite(snapshot.boss.castStartedAt, 0);
+    boss._bossCastUntil = finite(snapshot.boss.castUntil, 0);
+  }
   processFlyShoeAuthorityAudio(view, snapshot);
   processSkillEvents(view, snapshot.visualEvents ?? []);
 }
@@ -297,6 +303,9 @@ function installBossScale() {
   let forestArt = null;
   let forestArtRequest = null;
   let forestRetryAt = 0;
+  let butterflyArt = null;
+  let butterflyArtRequest = null;
+  let butterflyRetryAt = 0;
   const previousDrawUnitSprite = BattleRenderer.prototype.drawUnitSprite;
   BattleRenderer.prototype.drawUnitSprite = function drawBossScaleCompletion(ctx, engine, unit, layout, options = {}) {
     const boss = Boolean(unit?.isBoss || unit?.pvpBoss);
@@ -318,18 +327,49 @@ function installBossScale() {
     try {
       if (Number(unit.cardId) === 118 && boss) {
         if (!forestArt && !forestArtRequest && performance.now() >= forestRetryAt) {
-          forestArtRequest = loadSharedImage('/adventure-reset/lolita.png')
+          forestArtRequest = loadSharedImage('/adventure-reset/lolitapillar.png')
             .then(img => { forestArt = img; })
             .catch(() => {})
             .finally(() => { forestArtRequest = null; forestRetryAt = performance.now() + 2000; });
         }
         if (forestArt) {
+          if (!butterflyArt && !butterflyArtRequest && performance.now() >= butterflyRetryAt) {
+            butterflyArtRequest = loadSharedImage('/adventure-reset/butterfly.png')
+              .then(img => { butterflyArt = img; })
+              .catch(() => {})
+              .finally(() => { butterflyArtRequest = null; butterflyRetryAt = performance.now() + 2000; });
+          }
           const h = layout.portraitH * .98;
           const w = h * forestArt.naturalWidth / forestArt.naturalHeight;
-          ctx.translate(layout.cx, layout.footY);
+          const effects = engine.skillFx ?? engine.skillEffects ?? [];
+          const casting = Number(unit._bossCastUntil) > Number(engine.time || 0) || effects.some((fx) => {
+            const team = fx.pvpCasterTeam || fx.team;
+            const duration = Math.max(0.001, finite(fx.duration, 1));
+            return team === 'red' && finite(fx.t, 0) <= duration;
+          });
+          // 树妖站在敌方正常基地位置，施法时身体轻微晃动。
+          const baseX = cellCenterX(ENEMY_BASE_FRAC);
+          const baseLocalX = layout.cx + (baseX - layout.cx) / extra;
+          const castSway = casting ? Math.sin((engine.time || 0) * 18) * w * .012 : 0;
+          const castLift = casting ? -Math.abs(Math.sin((engine.time || 0) * 14)) * h * .012 : 0;
+          ctx.translate(baseLocalX + castSway, layout.footY + castLift);
           ctx.scale(unit.team === 'enemy' ? 1 : -1, 1);
-          ctx.rotate(Math.sin(engine.time * 1.5) * .009);
+          ctx.rotate(casting ? Math.sin((engine.time || 0) * 16) * .018 : Math.sin((engine.time || 0) * 1.5) * .009);
           ctx.drawImage(forestArt, -w / 2, -h, w, h);
+          if (butterflyArt) {
+            // butterfly.png 是 10×3 精灵表，按悲伤密林同样的 30 帧 / 2 秒循环。
+            const frame = Math.floor(((engine.time || 0) % 2) * 15) % 30;
+            const cellW = butterflyArt.naturalWidth / 10;
+            const cellH = butterflyArt.naturalHeight / 3;
+            const sx = (frame % 10) * cellW;
+            const sy = Math.floor(frame / 10) * cellH;
+            const bw = w * .17;
+            const bh = bw * cellH / cellW;
+            const t = engine.time || 0;
+          const flutterX = Math.sin(t * 2.4) * w * .035;
+          const flutterY = Math.cos(t * 1.8) * h * .025;
+          ctx.drawImage(butterflyArt, sx, sy, cellW, cellH, -w * .25 + flutterX - bw * .5, -h * .72 + flutterY - bh * .5, bw, bh);
+          }
           return true;
         }
       }

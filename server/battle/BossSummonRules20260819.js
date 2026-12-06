@@ -166,7 +166,9 @@ function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } 
 }
 
 function bossMinionLane(battle, cardId, preferredLane) {
-  if (Number(cardId) === 70) return 0;
+  if (Number(cardId) === 70) {
+    return battle.bossInfo?.id === 'boss_dot' ? 4 : preferredLane;
+  }
   if (Number(cardId) !== 73) return preferredLane;
   const units = [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])]
     .filter((unit) => unit?.alive !== false && Number(unit.cardId) === 73);
@@ -259,17 +261,17 @@ function fallbackCellForCard(battle, card, wave, extra = []) {
 function groupSize(battle, id, wave) {
   if ([35, 39, 51].includes(id)) return 1;
   if (id === SLIME_NINJA_CARD_ID || id === 5 || id === 16) return 5;
-  if (id === 70) return 3;
+  if (id === 70) return battle.bossInfo?.id === 'boss_dot' ? 3 : profileOf(battle).batch(wave);
   return profileOf(battle).batch(wave);
 }
 
 function stageGroup(battle, wave, id, count = groupSize(battle, id, wave), scheduled = false) {
   const card = battle.db.getById(id);
-  if (Number(id) === 70 && card) {
+  if (Number(id) === 70 && card && battle.bossInfo?.id === 'boss_dot') {
     const amount = Math.max(1, Math.min(5, Number(count) || 1));
     const start = battle.pendingMinions.length;
     for (let i = 0; i < amount; i += 1) {
-      const unit = spawnUnit(battle, card, 0, 9 - i, wave, { forceSpecial: true });
+      const unit = spawnUnit(battle, card, 4, 11 - i, wave, { forceSpecial: true });
       if (!unit) { battle.pendingMinions.length = start; return false; }
     }
     return true;
