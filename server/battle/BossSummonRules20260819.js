@@ -301,6 +301,7 @@ function spawnFormation(battle, wave, limit) {
   if (wave % 16 === 0) order.unshift(FORMATION.find(slot => slot.id === DANDELION_CARD_ID));
   for (const slot of order) {
     if (spawned.length >= limit) break;
+    if (battle.bossInfo.id !== 'boss_dot' && wave <= 6 && Number(slot.id) === 70) continue;
     if ([2, 21].includes(slot.id) && slot.id !== bossGuardCard(battle.bossInfo.id, wave)) continue;
     if (slot.id === DANDELION_CARD_ID && wave % 16 !== 0) continue;
     const card = battle.db?.getById?.(slot.id);
@@ -369,19 +370,21 @@ export function installBossSummonRules20260819() {
   CoopBossBattle.prototype.spawnBossMinionBatch = function spawnBossMinionBatch() {
     if (!this.bossUnit?.alive) return [];
     const wave = Math.max(0, Number(this.bossMinionWave) || 0) + 1;
-    const mainPool = fullPoolOf(this).filter(id => id !== MONSTER_TOASTER_CARD_ID && id !== 39 && id !== 51 && !FORMATION.some(slot => slot.id === id));
+    const earlyCornBlocked = this.bossInfo.id !== 'boss_dot' && wave <= 6;
+    const mainPool = fullPoolOf(this).filter(id => id !== MONSTER_TOASTER_CARD_ID && id !== 39 && id !== 51
+      && !(earlyCornBlocked && Number(id) === 70)
+      && !FORMATION.some(slot => slot.id === id));
     const free = effectiveMinionCap(this) - this.activeBossMinions().length;
     const spawned = this.pendingMinions = [];
     try {
-      if (this.bossInfo.id === 'boss_dot' && wave === 7
+      if (wave === 7
         && !this.engine.units.some((unit) => unit.alive && [2, 21].includes(Number(unit.cardId)))) {
-        stageGroup(this, wave, 2, 1, true);
+        stageGroup(this, wave, bossGuardCard(this.bossInfo.id, wave), 1, true);
       }
       const dotFixed = this.bossInfo.id === 'boss_dot'
-        ? ({ 3: { id: 5, count: 5 }, 4: { id: 70, count: 3 }, 6: { id: 16, count: 5 } }[wave] ?? null)
+        ? ({ 3: { id: 5, count: 5 }, 6: { id: 16, count: 5 }, 8: { id: 70, count: 3 } }[wave] ?? null)
         : null;
       if (dotFixed) {
-        if (wave === 4) stageGroup(this, wave, 43, 1, true);
         if (!stageGroup(this, wave, dotFixed.id, dotFixed.count, true)) return [];
       } else if (wave === 1) {
         if (!stageGroup(this, wave, bossGuardCard(this.bossInfo.id, wave))) return [];
