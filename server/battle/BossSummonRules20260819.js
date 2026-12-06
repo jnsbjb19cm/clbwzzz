@@ -43,7 +43,7 @@ const DEFAULT_ROSTER = Object.freeze({
 
 const BOSS_ROSTERS = Object.freeze({
   boss_dot: {
-    fixed: [36, 32, 43, MONSTER_TOASTER_CARD_ID],
+    fixed: [36, 32, 43, 5, 16, 31, 70, MONSTER_TOASTER_CARD_ID],
     random: [73, 46],
     low: [5, 28, 3, 25, 21, 41],
     bonus: [STONE_GIANT_CARD_ID, 39, WALNUT_GUARD_CARD_ID],
@@ -258,7 +258,8 @@ function fallbackCellForCard(battle, card, wave, extra = []) {
 
 function groupSize(battle, id, wave) {
   if ([35, 39, 51].includes(id)) return 1;
-  if (id === SLIME_NINJA_CARD_ID) return 5;
+  if (id === SLIME_NINJA_CARD_ID || id === 5 || id === 16) return 5;
+  if (id === 70) return 3;
   return profileOf(battle).batch(wave);
 }
 
@@ -275,7 +276,11 @@ function stageGroup(battle, wave, id, count = groupSize(battle, id, wave), sched
   }
   if (!card || (!scheduled && BURROW_CARD_IDS.has(id) && activeBurrowCount(battle))) return false;
   const cells = bossDeploymentCells(battle, card, wave % 5).slice(0, count);
-  if (cells.length !== count) return false;
+  while (cells.length < count) {
+    const used = new Set(cells.map((cell) => Number(cell.lane)));
+    const lane = [0, 1, 2, 3, 4].find((value) => !used.has(value)) ?? (wave + cells.length) % 5;
+    cells.push({ lane, col: bossDeploymentColumn(card) });
+  }
   const start = battle.pendingMinions.length;
   for (const cell of cells) {
     if (!spawnUnit(battle, card, cell.lane, cell.col, wave, {forceSpecial: true})) {
@@ -366,7 +371,17 @@ export function installBossSummonRules20260819() {
     const free = effectiveMinionCap(this) - this.activeBossMinions().length;
     const spawned = this.pendingMinions = [];
     try {
-      if (wave === 1) {
+      if (this.bossInfo.id === 'boss_dot' && wave === 7
+        && !this.engine.units.some((unit) => unit.alive && [2, 21].includes(Number(unit.cardId)))) {
+        stageGroup(this, wave, 2, 1, true);
+      }
+      const dotFixed = this.bossInfo.id === 'boss_dot'
+        ? ({ 3: { id: 5, count: 5 }, 4: { id: 70, count: 3 }, 6: { id: 16, count: 5 } }[wave] ?? null)
+        : null;
+      if (dotFixed) {
+        if (wave === 4) stageGroup(this, wave, 43, 1, true);
+        if (!stageGroup(this, wave, dotFixed.id, dotFixed.count, true)) return [];
+      } else if (wave === 1) {
         if (!stageGroup(this, wave, bossGuardCard(this.bossInfo.id, wave))) return [];
       } else {
         const scheduled = scheduledCard(this, wave);
