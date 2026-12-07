@@ -933,6 +933,13 @@ export class UnitAnimPlayer {
 
     const frameDur = 1 / effectiveFrameRate(anim, state);
     const effFrames = getEffectiveAnimFrames(anim);
+    // 蘑菇仙人待机：脚边小蘑菇必须持续轻微闪烁/摆动。
+    if (Number(unit.res) === 58 && state === 'default' && effFrames > 0) {
+      const idlePeriod = effFrames / Math.max(1, effectiveFrameRate(anim, state));
+      clock = unitAnimationTime(engine) % idlePeriod;
+      this.clocks.set(clockKey, clock);
+    }
+
     // 2026-10-13 修复"攻击动画回弹"：攻击类动画**不循环**。
     // 原因：帧号用 clock/frameDur 取模，只要攻击窗口(_attackAnimUntil)略长于动画本身，
     // 帧号就会绕回 0（末帧→首帧）—— 这就是肉眼看到的"明显回弹"。

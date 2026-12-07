@@ -129,6 +129,12 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   }
 
   const frameCount = anim.frames.length;
+  if (Number(unit.res) === 58 && state === 'default' && frameCount > 0) {
+    const idlePeriod = frameCount / Math.max(1, frameRate);
+    clock = unitAnimationTime(engine) % idlePeriod;
+    player.clocks.set(clockKey, clock);
+  }
+
   const frameIndex = (anim.loop || state === 'underMoving')
     ? Math.floor(clock / frameDuration) % frameCount
     : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration)));
