@@ -2638,8 +2638,10 @@ export class BattleEngine {
       if (!vic.alive) continue;
       const isPrimaryVictim = primary ? vic.uid === primary.uid : true;
       const victimDamage = isPrimaryVictim ? proj.damage : roundBattleAmount(proj.damage * splashFactor);
-      // 溅射目标也补命中特效，否则玩家只会看到主目标掉血，误以为溅射没生效。
-      if (!isPrimaryVictim) this.spawnImpactFx(vic.lane, vic.col, victimDamage, proj.sourceRes);
+      // 只有配置了 splashFactor 的溅射卡才补多目标命中特效；燃烧瓶专家的 X 火本身不再被复制。
+      if (!isPrimaryVictim && Number.isFinite(Number(p?.splashFactor))) {
+        this.spawnImpactFx(vic.lane, vic.col, victimDamage, proj.sourceRes);
+      }
       this.applyCardHit(attacker, vic, victimDamage, {
         ranged: true,
         ignoreCombatLayers: true,
