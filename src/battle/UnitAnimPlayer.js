@@ -593,7 +593,7 @@ export class UnitAnimPlayer {
     const fallback = Number(unit.res) === 70
       ? CORN_VIDEO_ANIMATION.attackFrames / CORN_VIDEO_ANIMATION.fps
       : Number(unit.res) === 77
-        ? FROST_VIDEO_ANIMATION.attackFrames / FROST_VIDEO_ANIMATION.fps : 3.5;
+        ? FROST_VIDEO_ANIMATION.attackFrames / FROST_VIDEO_ANIMATION.fps : Number(unit.res) === 58 ? 80 / 24 : 3.5;
     return animationDuration(anim, fallback, atkState);
   }
 
@@ -943,6 +943,20 @@ export class UnitAnimPlayer {
     let fi = (shouldLoopUnitAnimation(state, anim) && !isAttackAnim)
       ? (Math.floor(clock / frameDur) % effFrames)
       : Math.min(effFrames - 1, Math.max(0, Math.floor(clock / frameDur)));
+    if (state === 'death' && unit._rebirthUntil > engine.time) {
+      const forwardEnd = Number.isFinite(Number(unit._deathForwardUntil))
+        ? Number(unit._deathForwardUntil)
+        : Number(unit._deathUntil);
+      const startedAt = Number(unit._deathAnimStartedAt) || 0;
+      if (engine.time <= forwardEnd) {
+        const progress = Math.max(0, Math.min(1, (engine.time - startedAt) / Math.max(0.001, forwardEnd - startedAt)));
+        fi = Math.min(effFrames - 1, Math.floor(progress * effFrames));
+      } else {
+        const reverseProgress = Math.max(0, Math.min(1,
+          (engine.time - forwardEnd) / Math.max(0.001, unit._rebirthUntil - forwardEnd)));
+        fi = Math.max(0, Math.min(effFrames - 1, Math.floor((1 - reverseProgress) * (effFrames - 1))));
+      }
+    }
     // 2026-10-10（玩家反馈「以前好久版本前蘑菇仙人下面的小蘑菇还会不灵不灵地动」）：
     // 这里原来有一句 `if (shouldHoldMushroomIdleFrame(unit, engine, state)) fi = 0;` ——
     // 蘑菇仙人(58)在「场上没有可攻击目标」时会被**冻在 idle 第 0 帧**，于是它脚边那窝小蘑菇
@@ -1042,16 +1056,16 @@ export class UnitAnimPlayer {
     const anchorOffsetX = resolveFrameAnchorOffset(unit.res, state, fr, flipX);
     const shiftedDx = dx + anchorOffsetX * scale;
 
-    ctx.save();
-    ctx.globalAlpha *= alpha;
+    const transformOrFade = flipX || alpha !== 1;
+    if (transformOrFade) ctx.save();
+    if (alpha !== 1) ctx.globalAlpha *= alpha;
     if (flipX) {
-      ctx.translate(shiftedDx + dw, dy);
-      ctx.scale(-1, 1);
+      ctx.transform(-1, 0, 0, 1, shiftedDx + dw, dy);
       drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, srcW, srcH, 0, 0, dw, dh, drawStatusSpriteFrame);
     } else {
       drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, srcW, srcH, shiftedDx, dy, dw, dh, drawStatusSpriteFrame);
     }
-    ctx.restore();
+    if (transformOrFade) ctx.restore();
     return true;
   }
 }

@@ -50,6 +50,8 @@ export class BattleUnit {
     this.effectSelf = card.effectSelf;
     this.effectScope = card.effectScope;
     this.atkTimer = getAttackCooldown(this.atkSpeed);
+    // 蘑菇仙人：攻击间隔整体延长 10%（首次出手与后续攻击保持一致）。
+    if (this.cardId === 58) this.atkTimer *= 1.1;
     if (this.cardId === COLD_BREW_CARD_ID) this.atkTimer = COLD_BREW_ATTACK_INTERVAL;
     if (this.atkStyle === 9) this.atkTimer = 0;
     this.moveEvery = getMoveEvery(this.moveSpeed);

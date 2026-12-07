@@ -465,7 +465,8 @@ export class BattleEngine {
       lane,
       col,
       source.team,
-      { exact: true, deployEffect: true, preload: false, log: false },
+      { exact: true, deployEffect: true, preload: false, log: false,
+        pvpOwnerUserId: source.pvpOwnerUserId, pvpBossMinion: Boolean(source.pvpBossMinion) },
     )).filter(Boolean);
     if (summons.length) {
       this.pushDeployEffect(centerLane, centerCol, summons[0].craftQuality);
@@ -910,6 +911,13 @@ export class BattleEngine {
     }
 
     this.time += dt;
+    for (const slime of this.rebirthingSlimes ?? []) {
+      if (this.time < slime._rebirthUntil) continue;
+      slime.alive = true;
+      slime.hp = slime.maxHp;
+      slime._deathUntil = slime._deathAnimStartedAt = slime._deathForwardUntil = slime._rebirthUntil = undefined;
+      this.rebirthingSlimes.delete(slime);
+    }
     if (this.trainingMode) {
       this.sunlight = TRAINING_RESOURCE;
       this.food = TRAINING_RESOURCE;
@@ -1715,41 +1723,12 @@ export class BattleEngine {
     if (!targets.length) return false;
 
     const attackDuration = unitAnimPlayer.resolveAttackDuration(unit);
-    const bubbleDelay = unitAnimPlayer.resolveAnimationFrameDelay(
-      unit,
-      'attacking',
-      20,
-      attackDuration * 0.25,
-    );
-    const damageDelay = unitAnimPlayer.resolveAnimationFrameDelay(
-      unit,
-      'attacking',
-      34,
-      attackDuration * 0.425,
-    );
-    const damage = roundBattleAmount(
-      Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
-    );
-
-    unit.atkTimer = Math.max(
-      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
-      attackDuration,
-    );
+    // MC58 reaches its upright staff pose at frame 52 of 80 (24 fps).
+    const damageDelay = unitAnimPlayer.resolveAnimationFrameDelay(unit, 'attacking', 52, 52 / 24);
+    const damage = roundBattleAmount(Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)));
+    unit.atkTimer = 1.1 * Math.max(getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit), attackDuration);
     unitAnimPlayer.triggerAttack(unit, this, attackDuration);
     audio.playAttack(unit.cardId, unit);
-
-    this.skillFx.push({
-      kind: 'mushroom_bubble',
-      skillId: 58,
-      lane: unit.lane,
-      col: unit.col,
-      fullScreen: true,
-      startAt: this.time + bubbleDelay,
-      t: 0,
-      duration: Math.max(0.2, attackDuration - bubbleDelay),
-      life: Math.max(0.2, attackDuration - bubbleDelay),
-    });
-    this.skillEffects = this.skillFx;
     this.pendingDamageEvents.push({
       at: this.time + damageDelay,
       sourceUid: unit.uid,
@@ -2218,6 +2197,7 @@ export class BattleEngine {
   }
 
   onUnitDeath(unit) {
+    if (unit._rebirthUntil != null) return;
     // 2026-10-09：4-4 的火龙/蘑菇仙人"死后 9 波才补下一只"需要记下死亡波次
     this.noteScheduledUnitDeath(unit);
 
@@ -2240,9 +2220,14 @@ export class BattleEngine {
     // 重生史莱姆：死亡后满血原地复活，只能复活1次
     if (unit.cardId === 109 && !unit._revivedOnce) {
       unit._revivedOnce = true;
-      unit.alive = true;
-      unit.hp = unit.maxHp;
-      unit._deathUntil = undefined;
+      unit.alive = false;
+      unit._deathFrozen = false;
+      unit._deathAnimStartedAt = this.time;
+      // 先完整播放死亡动画；随后用 0.22s 快速倒放死亡帧，然后复活并清掉死亡态。
+      const deathDuration = Math.max(0.35, Number(unit._deathUntil) - this.time || 19 / 12);
+      unit._deathForwardUntil = this.time + deathDuration;
+      unit._deathUntil = unit._rebirthUntil = unit._deathForwardUntil + 0.22;
+      (this.rebirthingSlimes ??= new Set()).add(unit);
       this.pushLog(`[${unit.name}]满血复活！`);
       return;
     }
@@ -2264,13 +2249,6 @@ export class BattleEngine {
     // 软泥忍者怪：死亡后分身出2只小软泥（减速/冻结等状态不阻止分身）
     if (unit.cardId === 28) {
       for (let i = 0; i < 2; i++) this.spawnSummon(29, unit.lane, unit.col, unit.team, {
-        pvpBossMinion: Boolean(unit.pvpBossMinion),
-        pvpOwnerUserId: unit.pvpOwnerUserId ?? null,
-      });
-    }
-    // 幻·飞行忍者：正常死亡召唤分身；被自爆炸死(飞行水蜜桃/热血火龙果)不产生分身
-    if (unit.cardId === 45 && !unit._suicideKilled) {
-      this.spawnSummon(60, unit.lane, unit.col, unit.team, {
         pvpBossMinion: Boolean(unit.pvpBossMinion),
         pvpOwnerUserId: unit.pvpOwnerUserId ?? null,
       });
@@ -2599,10 +2577,13 @@ export class BattleEngine {
   resolveProjectileImpact(proj, primary) {
     const engine = this;
     if (!proj || !this.isProjectileCollisionTarget(proj, primary)) return;
-    const p = proj.attackPattern || null;
+    // 某些旧弹道/反弹路径可能没有携带 attackPattern；按 sourceRes 回退，避免溅射卡变成单体。
+    const p = proj.attackPattern
+      || (!proj.reflected && proj.sourceRes != null ? getAttackPattern(proj.sourceRes) : null)
+      || null;
 
     function splashVictimsLocal(proj, primary) {
-      const pat = proj.attackPattern;
+      const pat = proj.attackPattern || p;
       const dir = proj.owner === 'player' ? 1 : -1;
       const ctr = Math.round(primary.col);
       const selfC = Math.round(proj.attackerCol ?? proj.startCol ?? 0);
@@ -2657,6 +2638,8 @@ export class BattleEngine {
       if (!vic.alive) continue;
       const isPrimaryVictim = primary ? vic.uid === primary.uid : true;
       const victimDamage = isPrimaryVictim ? proj.damage : roundBattleAmount(proj.damage * splashFactor);
+      // 溅射目标也补命中特效，否则玩家只会看到主目标掉血，误以为溅射没生效。
+      if (!isPrimaryVictim) this.spawnImpactFx(vic.lane, vic.col, victimDamage, proj.sourceRes);
       this.applyCardHit(attacker, vic, victimDamage, {
         ranged: true,
         ignoreCombatLayers: true,

@@ -54,13 +54,21 @@ export function installBattleMushroomProjectileFinal() {
 
   const previousTryMushroomAttack = BattleEngine.prototype.tryMushroomAttack;
   BattleEngine.prototype.tryMushroomAttack = function tryMushroomAttackWithToxicProjectiles(unit) {
-    // 蘑菇仙人攻击直接作用于敌方全体（原实现），不生成小毒子弹
-    return previousTryMushroomAttack.call(this, unit);
+    const targets = (this.units ?? []).filter((target) => isValidMushroomTarget(this, unit, target));
+    const result = previousTryMushroomAttack.call(this, unit);
+    if (!result || Number(unit?.res) !== MUSHROOM_RES || !targets.length) return result;
+
+    // 法杖竖直之后毒泡泡；伤害本身仍在法杖到位帧结算。
+    const attackDuration = unitAnimPlayer.resolveAttackDuration(unit);
+    const staffDelay = unitAnimPlayer.resolveAnimationFrameDelay(unit, 'attacking', 52, 52 / 24);
+    const projectileDelay = Math.min(Math.max(0.01, attackDuration - 0.02), staffDelay + 0.02);
+    for (const target of targets) pushVisualToxicProjectile(this, unit, target, projectileDelay);
+    return result;
   };
   const previousUpdateProjectiles = BattleEngine.prototype.updateProjectiles;
   BattleEngine.prototype.updateProjectiles = function updateProjectilesWithVisualImpact(dt) {
-    // 2026-10-10（玩家反馈「蘑菇仙人的毒泡泡还是掉帧」）：
-    // 原来是 this.projectiles.filter(...) —— updateProjectiles 每帧都跑，于是每帧都新建一个数组
+    // 2026-10-10  掉帧原因
+    // 原 this.projectiles.filter(...) —— updateProjectiles 每帧都计入开销，于是每帧都新建一个数组
     // 和一个闭包（毒泡泡越多数值越大）。改成复用同一个数组的 for 循环：行为完全一致、零分配。
     const flights = VISUAL_FLIGHT_SCRATCH;
     flights.length = 0;
