@@ -2588,7 +2588,14 @@ export class BattleEngine {
       const ctr = Math.round(primary.col);
       const selfC = Math.round(proj.attackerCol ?? proj.startCol ?? 0);
       const selfL = proj.attackerLane ?? proj.lane;
-      const es = engine.units.filter((u) => engine.isProjectileCollisionTarget(proj, u));
+      const es = engine.units.filter((u) => {
+        if (!u?.alive || u.team === proj.owner || u.isLowTarget?.() || u.isTunnelProtected?.()) return false;
+        // 抛物线弹道不能主动锁定中立障碍，但它的溅射仍然应该命中范围内的中立单位。
+        if (proj.trajectory === 'parabola' && u.pvpNeutral === true) {
+          return projectileCanHitTargetLayer(proj, u);
+        }
+        return engine.isProjectileCollisionTarget(proj, u);
+      });
       const check = (u) => {
         if (pat?.splashGroundOnly && u.uid !== primary.uid && u.isFlying?.()) return false;
         const c = Math.round(u.col);

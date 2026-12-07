@@ -211,7 +211,12 @@ function splashVictims(proj, primary, engine) {
   const ctr = Math.round(primary.col);
   const selfC = Math.round(proj.attackerCol);
   const selfL = proj.attackerLane;
-  const es = engine.units.filter(u => isProjectileTarget(proj, u, engine));
+  const es = engine.units.filter(u => {
+    if (!u?.alive || u.team === proj.owner || u.isLowTarget?.() || u.isTunnelProtected?.()) return false;
+    // 溅射可以命中中立障碍；主动弹道仍然由 isProjectileTarget 决定。
+    if (proj.trajectory === 'parabola' && u.pvpNeutral === true) return projectileCanHitTargetLayer(proj, u);
+    return isProjectileTarget(proj, u, engine);
+  });
   const check = (u) => {
     const c = Math.round(u.col);
     const dl = Math.abs(u.lane - primary.lane);
