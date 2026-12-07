@@ -8,7 +8,7 @@ export const CRAFT_QUALITY = {
 
 /**
  * 品质倍率 P。编号与 CRAFT_QUALITY 一致：2=普通 / 3=精良 / 4=优秀 / 5=完美。
- * 2026-10-15 定案（先试试）：1.00 / 1.08 / 1.20 / 1.40，并删掉旧的 1（兼容档）与 6（预留档）。
+ * 2026-10-15 定案：1.00 / 1.08 / 1.20 / 1.30；完美品质不再使用 1.40。
  * 注意：这张表同时被 CardStatFormula（战斗属性）与 AdventureCampaign（冒险敌方血量）使用 ——
  * 所以调它会让敌我一起变，不是单方面增强玩家。
  */
@@ -16,7 +16,7 @@ export const CRAFT_QUALITY_MULT = Object.freeze({
   2: 1.0,   // 普通
   3: 1.08,  // 精良
   4: 1.2,   // 优秀
-  5: 1.4,   // 完美
+  5: 1.3,   // 完美（由 1.40 下调）
 });
 
 export function normalizeCraftQuality(craftQuality) {
