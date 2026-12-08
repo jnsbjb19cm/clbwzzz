@@ -388,6 +388,8 @@ export class BattleSkillSystem {
           if (!isHostileSkillTarget(u, eng, skillId) || isDebuffImmune(u, eng)) continue;
           u.frozenUntil = t + effect.freezeSec;
           u.slowedUntil = t + effect.freezeSec + effect.slowSec;
+          u.slowAtkFactor = 0.5;
+          u.slowMoveFactor = 0.45;
         }
         break;
       case 'invuln_all_allies':
@@ -395,7 +397,8 @@ export class BattleSkillSystem {
           if (!u.alive || u.team !== 'player') continue;
           u.invulnUntil = Math.max(u.invulnUntil || 0, t + effect.duration);
           if (effect.debuffImmune) {
-            u.debuffImmuneUntil = Math.max(u.debuffImmuneUntil || 0, t + effect.duration);
+            const immuneDuration = Math.max(0, Number(effect.debuffImmuneDuration ?? effect.duration) || 0);
+            u.debuffImmuneUntil = Math.max(u.debuffImmuneUntil || 0, t + immuneDuration);
             u.frozenUntil = u.slowedUntil = u.stunnedUntil = 0;
             u.damageTakenBonus = u.damageTakenBonusUntil = 0;
             u.resetBlindUntil = u.resetSandUntil = u.resetTorrentUntil = 0;

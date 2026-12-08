@@ -22,7 +22,7 @@ export function attackColdBrew(engine, unit, dt) {
     if(slowed&&!protectedFromFreeze) {
       target.frozenUntil=Math.max(target.frozenUntil||0,engine.time+1);
       target.coldBrewImmuneUntil=engine.time+2;
-    } else target.slowedUntil=Math.max(target.slowedUntil||0,engine.time+1.5);
+    } else { target.slowedUntil=Math.max(target.slowedUntil||0,engine.time+1.5); target.slowAtkFactor=0.5; target.slowMoveFactor=0.45; }
   }
   if(fired) { unit.atkTimer=COLD_BREW_ATTACK_INTERVAL; unitAnimPlayer.triggerAttack(unit,engine); }
   return fired>0;

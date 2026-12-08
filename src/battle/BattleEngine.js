@@ -1471,6 +1471,8 @@ export class BattleEngine {
       v.frozenUntil = Math.max(v.frozenUntil ?? 0, this.time + 1.5);
       unit._iceShieldFrozenTargets.add(v.uid);
       v.slowedUntil = Math.max(v.slowedUntil ?? 0, this.time + 4);
+      v.slowAtkFactor = 0.5;
+      v.slowMoveFactor = 0.45;
       this.pushLog(`[${unit.name}]冰冻 ${v.name}`);
     }
     return true;
@@ -1565,7 +1567,10 @@ export class BattleEngine {
     // 跳跃中不攻击：让跳跃动画完整播放，落地后再正常攻击
     if (unit._jumpUntil && this.time < unit._jumpUntil) return false;
     // 减速：攻速减半(冷却计时器递减减半)
-    const slowMult = (unit.slowedUntil && this.time < unit.slowedUntil) || (unit.resetTorrentUntil || 0) > this.time ? 0.5 : 1;
+    const slowAtkFactor = Number.isFinite(Number(unit.slowAtkFactor)) ? Number(unit.slowAtkFactor) : 0.5;
+    const slowMult = (unit.slowedUntil && this.time < unit.slowedUntil)
+      ? slowAtkFactor
+      : ((unit.resetTorrentUntil || 0) > this.time ? 0.5 : 1);
     unit.atkTimer -= TICK_INTERVAL * slowMult;
     if (unit.atkTimer > 0 || this.time < (unit._attackAnimUntil || 0)) return false;
 
@@ -1997,7 +2002,9 @@ export class BattleEngine {
       }
 
       let slowFactor = 1;
-      if (unit.slowedUntil && this.time < unit.slowedUntil) slowFactor = 0.45;
+      if (unit.slowedUntil && this.time < unit.slowedUntil) {
+        slowFactor = Number.isFinite(Number(unit.slowMoveFactor)) ? Number(unit.slowMoveFactor) : 0.45;
+      }
       if ((unit.resetTorrentUntil || 0) > this.time) slowFactor = Math.min(slowFactor, .5);
       if ((unit.resetSandUntil || 0) > this.time) slowFactor = Math.min(slowFactor, .8);
       if ((unit.resetSongUntil || 0) > this.time) slowFactor *= 1.1;
@@ -2416,6 +2423,8 @@ export class BattleEngine {
     // 2026-09-13：这颗伤害是**什么弹道**打过来的（'straight' / 'parabola' / null=近战）。
     // 要求：反弹效果只对"直线子弹"生效。
     sourceTrajectory = null,
+    // 溅射目标：用于极·寒冰椰子的差异化减速，普通主目标仍使用完整减速。
+    splash = false,
   } = {}) {
     if (!attacker || !vic || !vic.alive) return 0;
     if (!ignoreCombatLayers && !this.canUnitHitTargetLayer(attacker, vic)) return 0;
@@ -2447,10 +2456,22 @@ export class BattleEngine {
       const heal = Math.max(0, dealt * traits.healOnHitRatio);
       if (heal > 0) healedAttacker = attacker.heal(heal) > 0 || healedAttacker;
     }
-    // 恢复史莱姆：每攻击一次恢复自身总生命值的20%(8秒冷却)
-    if (traits.healMaxHpOnHit && (!attacker._healMaxHpCdUntil || t >= attacker._healMaxHpCdUntil)) {
-      healedAttacker = attacker.heal(attacker.maxHp * traits.healMaxHpOnHit) > 0 || healedAttacker;
-      attacker._healMaxHpCdUntil = t + (traits.healCooldownSec ?? 0);
+    // 恢复史莱姆：每攻击3次后，下一次攻击恢复自身最大生命值的15%。
+    // 计数只在命中结算时推进；第4次命中触发回血并清零，再重新累计3次。
+    if (traits.healMaxHpOnHit) {
+      const everyHits = Math.max(0, Number(traits.healEveryHits) || 0);
+      if (everyHits > 0) {
+        const hitStreak = (Number(attacker._healMaxHpHits) || 0) + 1;
+        if (hitStreak > everyHits) {
+          healedAttacker = attacker.heal(attacker.maxHp * traits.healMaxHpOnHit) > 0 || healedAttacker;
+          attacker._healMaxHpHits = 0;
+        } else {
+          attacker._healMaxHpHits = hitStreak;
+        }
+      } else if (!attacker._healMaxHpCdUntil || t >= attacker._healMaxHpCdUntil) {
+        healedAttacker = attacker.heal(attacker.maxHp * traits.healMaxHpOnHit) > 0 || healedAttacker;
+        attacker._healMaxHpCdUntil = t + (traits.healCooldownSec ?? 0);
+      }
     }
     if (healedAttacker) audio.playHeal(attacker);
     // 大肚神偷：偷取1点资源(对英雄无效——打基地不经过此路径)
@@ -2494,6 +2515,10 @@ export class BattleEngine {
       vic.frozenUntil = Math.max(vic.frozenUntil || 0, t + (traits.freezeSec || 1.5));
     }
     if (traits.slowSec && !this.isDebuffImmune(vic)) {
+      const splashAtk = splash ? Number(traits.splashSlowAtkFactor) : NaN;
+      const splashMove = splash ? Number(traits.splashSlowMoveFactor) : NaN;
+      vic.slowAtkFactor = Number.isFinite(splashAtk) ? splashAtk : 0.5;
+      vic.slowMoveFactor = Number.isFinite(splashMove) ? splashMove : 0.45;
       vic.slowedUntil = Math.max(vic.slowedUntil || 0, t + traits.slowSec);
     }
     if (traits.burnDps && traits.burnSec && !this.isDebuffImmune(vic)) {
@@ -2655,6 +2680,7 @@ export class BattleEngine {
         sourceRes: proj.sourceRes ?? null,
         // 只有直线子弹才允许被反弹（见 applyCardHit 里的说明）
         sourceTrajectory: proj.trajectory ?? null,
+        splash: !isPrimaryVictim,
       });
     }
   }
@@ -2711,7 +2737,7 @@ export class BattleEngine {
 
     for (const vic of victims) {
       if (!this.isValidEnemyTarget(attacker, vic)) continue;
-      this.applyCardHit(attacker, vic, damage, { ranged: false });
+      this.applyCardHit(attacker, vic, damage, { ranged: false, splash: vic.uid !== primary.uid });
     }
   }
 

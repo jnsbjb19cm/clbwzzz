@@ -329,9 +329,12 @@ export function getMoveEvery(moveSpeed) {
 
 /** 每帧平滑移动：列/秒，对齐原 moveEvery × TICK_INTERVAL 节奏 */
 export function getMoveColPerSec(moveSpeed) {
-  if (!moveSpeed || moveSpeed <= 0) return 0;
+  const value = Number(moveSpeed) || 0;
+  if (value <= 0) return 0;
+  // 第四轮平衡：允许卡面直接使用 0.40 / 0.43 / 0.45 这类精确格/秒值。
+  if (value < 1) return value;
   const map = { 1: 0.32, 2: 0.43, 3: 0.5, 4: 0.65, 5: 0.85 };
-  return map[Math.min(5, Math.max(1, moveSpeed))] ?? 0.43;
+  return map[Math.min(5, Math.max(1, value))] ?? 0.43;
 }
 
 /**
