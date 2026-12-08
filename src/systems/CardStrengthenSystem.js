@@ -7,7 +7,7 @@ const POWDER_IDS = [10001, 10002, 10003, 10004, 10005];
 // craftRules.json has no strengthenSuccess array, so reading that missing
 // property made getSuccessRate() iterate undefined as soon as a card was put
 // into the strengthen slot.
-const BASE_STRENGTH_RATES = [100, 45, 40, 35, 30, 25, 20, 18, 16, 14, 12, 10, 9, 8, 7];
+const BASE_STRENGTH_RATES = [100, 60, 50, 45, 35, 30, 25, 20, 18, 16, 14, 12];
 
 /**
  * 各原始等级的强化星级硬上限（2026-10-15 《强化削弱.md》第一轮方案）：

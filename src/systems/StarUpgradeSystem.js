@@ -10,7 +10,7 @@ function starCapFor(system, cardId) {
   return MAX_STARS_BY_LEVEL[level] ?? MAX_CARD_STAR;
 }
 
-const BASE_RATES = [100, 45, 40, 35, 30, 25, 20, 18, 16, 14, 12, 10, 9, 8, 7];
+const BASE_RATES = [100, 60, 50, 45, 35, 30, 25, 20, 18, 16, 14, 12];
 
 function loadState() {
   try {

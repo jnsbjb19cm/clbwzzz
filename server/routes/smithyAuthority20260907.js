@@ -29,7 +29,7 @@ function maxStarForCard(card) {
   return MAX_STARS_BY_LEVEL[level] ?? MAX_STAR;
 }
 const MAX_CARD_SLOTS = 500;
-const BASE_STAR_RATES = [100, 45, 40, 35, 30, 25, 20, 18, 16, 14, 12, 10, 9, 8, 7];
+const BASE_STAR_RATES = [100, 60, 50, 45, 35, 30, 25, 20, 18, 16, 14, 12];
 const CARD_BY_ID = new Map(cardJson.map((raw) => [Number(raw.card_id), raw]));
 const PIECE_BY_CARD = new Map(pieceReward.map((raw) => [Number(raw.card_id), raw]));
 const LEVEL_CONFIG = new Map(craftMaterials.levels.map((raw) => [Number(raw.level), raw]));
