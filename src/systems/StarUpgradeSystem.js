@@ -1,10 +1,10 @@
 const STORAGE_KEY = 'clbwz_star_upgrade_v2';
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const REVERSE_CARD_ID = 50041;
-export const MAX_CARD_STAR = 15;   // 兜底值（真正上限按卡牌原始等级：1级4 / 2级7 / 3级10 / 4级13 / 5级15）
+export const MAX_CARD_STAR = 12;   // 第四轮 T1：所有品质统一 12 星
 
 /** 2026-10-15《修正.md》第 1 条：同卡升星也要按等级上限（原来是统一 15）。 */
-const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 4, 2: 7, 3: 10, 4: 13, 5: 15, 6: 15 });
+const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 12, 2: 12, 3: 12, 4: 12, 5: 12, 6: 12 });
 function starCapFor(system, cardId) {
   const level = Number(system?.db?.getById?.(cardId)?.quality) || 5;
   return MAX_STARS_BY_LEVEL[level] ?? MAX_CARD_STAR;

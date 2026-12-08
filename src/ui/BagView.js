@@ -970,7 +970,7 @@ export class BagView {
     const cardQColors = {1:'#aaa',2:'#6BFF00',3:'#00BFFF',4:'#C040FF',5:'#FF8C00',6:'#FF0040'};
     const craftQColors = {1:'#888',2:'#aaa',3:'#6BFF00',4:'#00BFFF',5:'#C040FF'};
     const tierColor = {1:'#959565',2:'#238A1A',3:'#106198',4:'#7B368E',5:'#BE6C3C',6:'#CC0033'};
-    const maxStars = {1:5,2:7,3:9,4:11,5:13,6:15};
+    const maxStars = {1:12,2:12,3:12,4:12,5:12,6:12};
     const isStarItem = itemId === 81;
     const descMap = {80:'随机改变品质(普通/精良/优秀/完美各有概率)',81:'随机升1-2星或降1星(满星不可选)',88:'重置为0星并返还强化粉',90:'为卡牌重新命名'};
 
@@ -1071,7 +1071,7 @@ export class BagView {
     };
   }
   _applyCardEffect(itemId,slotIndex,slot,card,extra){
-    const maxStars={1:5,2:7,3:9,4:11,5:13,6:15};let m='';
+    const maxStars={1:12,2:12,3:12,4:12,5:12,6:12};let m='';
     const tq=card.quality||1;
     switch(itemId){
       case 82:{

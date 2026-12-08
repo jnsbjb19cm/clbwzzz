@@ -11,13 +11,13 @@ const BASE_STRENGTH_RATES = [100, 45, 40, 35, 30, 25, 20, 18, 16, 14, 12, 10, 9,
 
 /**
  * 各原始等级的强化星级硬上限（2026-10-15 《强化削弱.md》第一轮方案）：
- *   1级 4星 · 2级 7星 · 3级 10星 · 4级 13星 · 5级 15星（6级/红卡按 5 级档处理）
- * 注意：**只拦新的升星**，已经超过上限的老卡保留现状、不会被清退。
+ *   第四轮 T1：所有品质统一 12 星上限。
+ * 注意：**只拦新的升星**，已经超过上限的老卡保留记录，战斗属性按 12 星封顶。
  */
-const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 4, 2: 7, 3: 10, 4: 13, 5: 15, 6: 15 });
+const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 12, 2: 12, 3: 12, 4: 12, 5: 12, 6: 12 });
 export function maxStarsForCard(card) {
   const level = Math.max(1, Math.min(6, Number(card?.quality ?? card?.card_quality) || 1));
-  return MAX_STARS_BY_LEVEL[level] ?? 15;
+  return MAX_STARS_BY_LEVEL[level] ?? 12;
 }
 
 export class CardStrengthenSystem {

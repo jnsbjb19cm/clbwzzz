@@ -92,30 +92,40 @@ export function isCraftableCard(card) {
   return card?.isCollectible?.() && card.quality <= CRAFTABLE_MAX_QUALITY;
 }
 
-export function getInstanceStatMultiplier(craftQuality = 2, strengthLv = 0) {
-  const quality = normalizeCraftQuality(craftQuality);
-  const P = CRAFT_QUALITY_MULT[normalizeCraftQuality(quality)];
-  // 攻击成长（第一轮）：+1~5 每星 10%、+6~10 每星 6%、+11~15 每星 4%
-  return P + getStarGrowthBonus(strengthLv, 0.1, 0.06, 0.04);
+export const MAX_BALANCE_STARS = 12;
+
+function clampBalanceStars(stars) {
+  return Math.max(0, Math.min(MAX_BALANCE_STARS, Number(stars) || 0));
 }
 
-/** 前5星收益不变；第6星起小幅收紧成长，不改星级、品质和强化成本。 */
-/**
- * 三段式星级成长（2026-10-15 《强化削弱.md》第一轮方案）：
- *   +1~+5 用 rate1、+6~+10 用 rate2、+11~+15 用 rate3，全部按**原始属性**加算，不复利。
- */
-function getStarGrowthBonus(stars, rate1, rate2, rate3) {
-  const q = Math.max(0, Number(stars) || 0);
-  return rate1 * Math.min(5, q)
-    + rate2 * Math.min(5, Math.max(0, q - 5))
-    + rate3 * Math.max(0, q - 10);
+/** 第四轮 T1：1~4 / 5~8 / 9~11 / 12 分段；12 星为额外突破。 */
+function getT1Growth(stars, rates, growthCoeff = 1) {
+  const s = clampBalanceStars(stars);
+  const n1 = Math.min(s, 4);
+  const n2 = Math.min(Math.max(s - 4, 0), 4);
+  const n3 = Math.min(Math.max(s - 8, 0), 3);
+  const n12 = s >= 12 ? 1 : 0;
+  return rates[0] * n1
+    + growthCoeff * (rates[1] * n2 + rates[2] * n3 + rates[3] * n12);
+}
+
+export function getCardGrowthCoefficient(card, kind = 'attack') {
+  const raw = kind === 'attack'
+    ? (card?.attackGrowthCoeff ?? card?.atkGrowthCoeff ?? card?.balanceAttackCoeff ?? 1)
+    : (card?.hpGrowthCoeff ?? card?.healthGrowthCoeff ?? card?.balanceHpCoeff ?? 1);
+  const value = Number(raw);
+  return Math.max(0.8, Math.min(1.2, Number.isFinite(value) ? value : 1));
+}
+
+export function getInstanceStatMultiplier(craftQuality = 2, strengthLv = 0, growthCoeff = 1) {
+  const quality = normalizeCraftQuality(craftQuality);
+  const P = CRAFT_QUALITY_MULT[quality];
+  return P + getT1Growth(strengthLv, [0.10, 0.045, 0.015, 0.025], growthCoeff);
 }
 
 /**
  * 防御生命成长只按卡牌职责/明确 ID 判定；不能根据 0 攻/血厚猜测。
  * #2 核桃卫兵、#11 松果战士、#21 巨盾核桃卫兵、#88 魔法冰盾、#90 火图腾。
- * 不包含攻击型的 #34 怪物吸尘器、光环/召唤建筑、技能体、中立场景障碍。
- * 本集合仅控制生命成长，不改变攻击方式与卡面功能图标。
  */
 export const DEFENSE_GROWTH_CARD_IDS = new Set([2, 11, 21, 88, 90]);
 export function isDefenseGrowthCard(card) {
@@ -123,40 +133,31 @@ export function isDefenseGrowthCard(card) {
   return Number.isInteger(id) && DEFENSE_GROWTH_CARD_IDS.has(id);
 }
 
-export function getInstanceHpMultiplier(craftQuality, stars, defense = false, defenseBonus = 0) {
+export function getInstanceHpMultiplier(craftQuality, stars, defense = false, defenseBonus = 0, growthCoeff = 1) {
   const P = CRAFT_QUALITY_MULT[normalizeCraftQuality(craftQuality)];
-  // 生命成长：普通 7/5/2%，指定防御单位 8/6/6%；旧 defenseBonus 不再进入倍率。
-  return defense
-    ? P + getStarGrowthBonus(stars, 0.08, 0.06, 0.06)
-    : P + getStarGrowthBonus(stars, 0.07, 0.05, 0.02);
+  const rates = defense ? [0.08, 0.04, 0.015, 0.035] : [0.07, 0.03, 0.01, 0.035];
+  return P + getT1Growth(stars, rates, growthCoeff);
 }
 
-export function getStarAtkBonus(stars) {
-  // 2026-10-15《修正.md》第 4 条：与 CardStatFormula 的固定奖励对齐（10星+2、12星+3、13星+4、14星起+5）
-  const value = Math.max(0, Number(stars) || 0);
-  if (value >= 14) return 5;
-  if (value >= 13) return 4;
-  if (value >= 12) return 3;
-  if (value >= 10) return 2;
-  if (value >= 6) return 1;
+/** 第四轮 T1 取消全部固定攻击奖励。 */
+export function getStarAtkBonus(_stars) {
   return 0;
 }
 
-/** 基础冷却大于6才缩减；2、4、8星各触发一次，但总上限为2。 */
+/** 2星、4星各减少1秒部署CD，最低6秒。 */
 export function getStarCdReduce(baseCd, stars) {
   const cooldown = Math.max(0, Number(baseCd) || 0);
   if (cooldown <= 6) return 0;
-  const value = Math.max(0, Number(stars) || 0);
+  const value = clampBalanceStars(stars);
   let reduction = 0;
   if (value >= 2) reduction += 1;
   if (value >= 4) reduction += 1;
-  if (value >= 8) reduction += 1;
   return Math.min(2, reduction);
 }
 
 /** 防御加成V仅有2星和4星两个里程碑。 */
 export function getStarDefBonus(stars) {
-  const value = Math.max(0, Number(stars) || 0);
+  const value = clampBalanceStars(stars);
   let bonus = 0;
   if (value >= 2) bonus += 1;
   if (value >= 4) bonus += 1;
@@ -166,28 +167,29 @@ export function getStarDefBonus(stars) {
 export const DEFENSE_CARD_IDS = new Set([2, 11, 21, 34, 88, 90]);
 
 /**
- * 核心公式（不含洗练）：
- * GA = 10%×min(Q,5) + 6%×min(max(Q−5,0),5) + 4%×max(Q−10,0)
- * atk = card_atk × (P + GA) + R ；R 是不参与任何倍率的固定攻击奖励。
- * hp  = card_hp × (P + GH)；目前没有固定生命奖励，旧防御 V 不再叠加。
- * GH：普通 7%/5%/2%；指定防御卡 8%/6%/6%。
- * cd = max(6, card_cooldown − M)
+ * 第四轮 T1 核心公式（不含洗练）：
+ *   n1=min(s,4), n2=min(max(s-4,0),4), n3=min(max(s-8,0),3), n12=s>=12
+ *   atk = card_atk × [P + 0.10n1 + Ka(0.045n2 + 0.015n3 + 0.025n12)]
+ *   hp  = card_hp × [P + 0.07n1 + Kh(0.03n2 + 0.01n3 + 0.035n12)]  普通
+ *   hp  = card_hp × [P + 0.08n1 + Kh(0.04n2 + 0.015n3 + 0.035n12)] 防御
+ *   固定攻击 R=0；CD 2/4星各-1，最低6秒。
  */
 export function calcCardStats(card, craftQuality, stars) {
-  const Q = Math.max(0, Number(stars) || 0);
+  const Q = clampBalanceStars(stars);
   const quality = normalizeCraftQuality(craftQuality);
-  const P = CRAFT_QUALITY_MULT[normalizeCraftQuality(quality)];
+  const P = CRAFT_QUALITY_MULT[quality];
   const baseAtk = Math.max(0, Number(card?.atk ?? card?.card_atk) || 0);
-  const R = baseAtk > 0 ? getStarAtkBonus(Q) : 0;
-  const baseCd = Math.max(0, Number(card?.cooldown ?? card?.card_cd) || 0);
-  const M = getStarCdReduce(baseCd, Q);
-  const mult = getInstanceStatMultiplier(quality, Q);
-  // 2026-10-15《修正.md》第 4 条：防御判定与 CardStatFormula 统一（0 攻 + 血厚才是肉盾），不再用 atk_style
-  const isDef = isDefenseGrowthCard(card);
-  const hpMult = getInstanceHpMultiplier(quality, Q, isDef, 0);
   const baseHp = Math.max(0, Number(card?.hp ?? card?.card_hp) || 0);
+  const baseCd = Math.max(0, Number(card?.cooldown ?? card?.card_cd) || 0);
+  const attackCoeff = getCardGrowthCoefficient(card, 'attack');
+  const hpCoeff = getCardGrowthCoefficient(card, 'hp');
+  const M = getStarCdReduce(baseCd, Q);
+  const mult = getInstanceStatMultiplier(quality, Q, attackCoeff);
+  const defense = isDefenseGrowthCard(card);
+  const hpMult = getInstanceHpMultiplier(quality, Q, defense, 0, hpCoeff);
+  const R = 0;
   return {
-    atk: Math.round((baseAtk * mult + R) * 100) / 100,
+    atk: Math.round(baseAtk * mult * 100) / 100,
     hp: Math.round(baseHp * hpMult * 100) / 100,
     cd: Math.max(6, baseCd - M),
     atkBase: baseAtk,
@@ -197,9 +199,11 @@ export function calcCardStats(card, craftQuality, stars) {
     stars: Q,
     atkBonus: R,
     cdReduce: M,
-    defV: 0,   // 2026-10-15：不再有额外防御加成项（防御成长已并入 HP 倍率）
+    defV: 0,
     hpMult,
     mult,
+    attackGrowthCoeff: attackCoeff,
+    hpGrowthCoeff: hpCoeff,
   };
 }
 

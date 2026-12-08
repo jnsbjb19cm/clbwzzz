@@ -22,8 +22,8 @@ smithyAuthorityRouter20260907.use(requireAuth);
 
 const EXPERIENCE_CARD_IDS = new Set([122, 123, 124]);
 const REVERSE_CARD_ID = 50041;
-const MAX_STAR = 15;   // 兜底；真正上限按卡牌原始等级（2026-10-15《修正.md》第 2 条）
-const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 4, 2: 7, 3: 10, 4: 13, 5: 15, 6: 15 });
+const MAX_STAR = 12;   // 第四轮 T1：所有品质统一 12 星
+const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 12, 2: 12, 3: 12, 4: 12, 5: 12, 6: 12 });
 function maxStarForCard(card) {
   const level = Math.max(1, Math.min(6, int(card?.card_quality ?? card?.quality) || 5));
   return MAX_STARS_BY_LEVEL[level] ?? MAX_STAR;
