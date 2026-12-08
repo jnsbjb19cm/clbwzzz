@@ -1,5 +1,5 @@
 import { CardInventoryStore } from './CardInventoryStore.js';
-import { sanitizeCustomCardName, normalizeCraftQuality } from './constants.js';
+import { sanitizeCustomCardName, normalizeCraftQuality, MAX_BALANCE_STARS } from './constants.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.cardInventoryRemotePatch20260906');
 const AUTH_PATCH_FLAG = Symbol.for('clbwz.cardInventoryRemoteAuthPatch20260906');
@@ -32,7 +32,7 @@ function normalizeRemoteSlot(raw) {
   if (!raw) return null;
   const cardId = Number(raw.cardId);
   if (!Number.isInteger(cardId) || cardId <= 0) return null;
-  const star = Math.max(0, Math.floor(Number(raw.star ?? raw.strengthLv) || 0));
+  const star = Math.max(0, Math.min(MAX_BALANCE_STARS, Math.floor(Number(raw.star ?? raw.strengthLv) || 0)));
   const craftQuality = normalizeCraftQuality(raw.craftQuality);
   const customName = sanitizeCustomCardName(raw.customName);
   return {

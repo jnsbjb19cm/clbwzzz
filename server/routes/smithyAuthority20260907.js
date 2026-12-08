@@ -24,6 +24,9 @@ const EXPERIENCE_CARD_IDS = new Set([122, 123, 124]);
 const REVERSE_CARD_ID = 50041;
 const MAX_STAR = 12;   // 第四轮 T1：所有品质统一 12 星
 const MAX_STARS_BY_LEVEL = Object.freeze({ 1: 12, 2: 12, 3: 12, 4: 12, 5: 12, 6: 12 });
+function clampStar(value) {
+  return Math.max(0, Math.min(MAX_STAR, int(value)));
+}
 function maxStarForCard(card) {
   const level = Math.max(1, Math.min(6, int(card?.card_quality ?? card?.quality) || 5));
   return MAX_STARS_BY_LEVEL[level] ?? MAX_STAR;
@@ -190,8 +193,8 @@ async function readCardSlot(conn, userId, slotIndex) {
   return {
     slotIndex: int(row.slotIndex),
     cardId: int(row.cardId),
-    star: Math.max(0, int(row.star)),
-    strengthLv: Math.max(0, int(row.star)),
+    star: clampStar(row.star),
+    strengthLv: clampStar(row.star),
     craftQuality: Math.max(1, Math.min(5, int(row.craftQuality, 1))),
     exp: Math.max(0, int(extra.exp)),
     customName: extra.customName || null,

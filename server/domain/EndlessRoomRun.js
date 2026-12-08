@@ -33,8 +33,9 @@ export function normalizeEndlessRoomRun(input, db, ownedCards = []) {
       if (input.deck.includes(card.uid)) throw new Error('上阵卡牌的背包位置已变化，请返回营地重新选择');
       return basic;
     }
+    const ownedStar = Math.max(0, Math.min(12, Number(owned.strengthLv ?? owned.star) || 0));
     return { ...owned, ...basic, craftQuality: owned.craftQuality ?? 2,
-      star: owned.star ?? owned.strengthLv ?? 0, strengthLv: owned.strengthLv ?? owned.star ?? 0,
+      star: ownedStar, strengthLv: ownedStar,
       _ownedKey: card._ownedKey };
   });
   if (input.deck.some(uid => !seen.has(uid))) bad();

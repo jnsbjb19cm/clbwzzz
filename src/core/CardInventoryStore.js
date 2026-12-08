@@ -1,5 +1,5 @@
 import { STARTER_DECK } from '../battle/BattleConfig.js';
-import { isCraftableCard, sanitizeCustomCardName, normalizeCraftQuality } from './constants.js';
+import { isCraftableCard, sanitizeCustomCardName, normalizeCraftQuality, MAX_BALANCE_STARS } from './constants.js';
 
 const DEFAULT_SLOT_COUNT = 200;
 export const CARD_INVENTORY_STORAGE_KEY = 'clbwz_card_inventory_v1';
@@ -38,7 +38,7 @@ function normalizeSlot(slot) {
   const cardId = Number(slot.cardId);
   if (!Number.isInteger(cardId) || cardId <= 0) return null;
   const cq = slot.craftQuality;
-  const star = Math.max(0, Number(slot.star ?? slot.strengthLv) || 0);
+  const star = Math.max(0, Math.min(MAX_BALANCE_STARS, Number(slot.star ?? slot.strengthLv) || 0));
   const customName = sanitizeCustomCardName(slot.customName);
   return {
     ...slot,
@@ -60,9 +60,10 @@ export class CardInventoryStore {
   constructor(cardDb) {
     this.cardDb = cardDb;
     this.state = this.load();
-    if (this.state.__purgedUnreleased) {
+    if (this.state.__purgedUnreleased || this.state.__starsCapped) {
       delete this.state.__purgedUnreleased;
-      this.save();   // 清理结果立即持久化
+      delete this.state.__starsCapped;
+      this.save();   // 清理结果/超12星降级立即持久化
     }
   }
 
@@ -72,7 +73,13 @@ export class CardInventoryStore {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.slots)) {
-          parsed.slots = parsed.slots.map(normalizeSlot);
+          let starsCapped = false;
+          parsed.slots = parsed.slots.map((slot) => {
+            const rawStar = Number(slot?.star ?? slot?.strengthLv) || 0;
+            if (rawStar > MAX_BALANCE_STARS) starsCapped = true;
+            return normalizeSlot(slot);
+          });
+          if (starsCapped) parsed.__starsCapped = true;
           // 2026-10-12 一次性清理：把"服务端不认的卡"（未开放卡，如 126 怪物冷萃机）剔除。
           // ⚠ 必须把格子置为 null，**不能删除**：战团保存的是槽位索引，删除会让后面整体前移、战团错位。
           let purged = 0;
@@ -198,7 +205,7 @@ export class CardInventoryStore {
     if (!card?.isInventoryCard?.()) return { ok: false, error: '无效卡牌' };
     const empty = this.state.slots.findIndex((s) => !s);
     if (empty < 0) return { ok: false, error: '卡牌背包已满' };
-    const normalizedStar = Math.max(0, Number(star ?? opts.strengthLv) || 0);
+    const normalizedStar = Math.max(0, Math.min(MAX_BALANCE_STARS, Number(star ?? opts.strengthLv) || 0));
     this.state.slots[empty] = normalizeSlot({
       cardId: id,
       star: normalizedStar,

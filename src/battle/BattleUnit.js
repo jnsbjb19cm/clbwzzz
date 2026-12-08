@@ -9,7 +9,7 @@ import {
   calculateCardStats,
   normalizeBattleCraftQuality,
 } from './CardStatFormula.js';
-import { sanitizeCustomCardName } from '../core/constants.js';
+import { sanitizeCustomCardName, MAX_BALANCE_STARS } from '../core/constants.js';
 import { COLD_BREW_CARD_ID, COLD_BREW_ATTACK_INTERVAL } from './ColdBrewMachine.js';
 import { getAttackPattern, isSuicideCard } from '../core/CardTraitRegistry.js';
 import { isBurrowUnitCard } from './BurrowRulesStore20261010.js';
@@ -28,7 +28,7 @@ export class BattleUnit {
     this.col = col;
     this.team = team;
     this.craftQuality = normalizeBattleCraftQuality(instance?.craftQuality);
-    this.star = Math.max(0, Number(instance?.star ?? instance?.strengthLv) || 0);
+    this.star = Math.max(0, Math.min(MAX_BALANCE_STARS, Number(instance?.star ?? instance?.strengthLv) || 0));
     this.strengthLv = this.star;
 
     const stats = calculateCardStats(card, this.craftQuality, this.star);

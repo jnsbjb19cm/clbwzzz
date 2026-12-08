@@ -56,7 +56,7 @@ function round2(value) {
 function normalizeInstance(payload = {}) {
   const craftQuality = Math.max(1, Math.min(5, Math.round(Number(payload.craftQuality) || 1)));
   // 与普通 PVE / 权威 PVP 同步：保留真实 8+ 星，只规范为非负整数。
-  const strengthLv = Math.max(0, Math.round(Number(payload.strengthLv ?? payload.star) || 0));
+  const strengthLv = Math.max(0, Math.min(12, Math.round(Number(payload.strengthLv ?? payload.star) || 0)));
   return {
     craftQuality,
     strengthLv,
@@ -1099,6 +1099,7 @@ export class CoopBossBattle {
           every: round2(dot.every),
           until: round2(dot.until),
         })),
+      ...(unit._rebirthUntil != null ? { rebirthUntil: round2(unit._rebirthUntil) } : {}),
       deathStartedAt: unit._deathAnimStartedAt == null ? null : round2(unit._deathAnimStartedAt),
       deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
       ownerUserId: unit.pvpOwnerUserId ?? null,

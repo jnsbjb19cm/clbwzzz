@@ -11,7 +11,7 @@
 .classic-card-tooltip[hidden] { display: none !important; }
 .classic-card-tooltip > div { margin: 0 !important; padding: 0 !important; font: inherit !important; }
 .classic-card-tooltip .classic-tip-name { color: var(--tip-name-color, #757575) !important; margin-bottom: 2px !important; }
-.classic-card-tooltip .classic-tip-stars { display: grid; grid-template-columns: repeat(5, 24px); color: #020300 !important; line-height: 1.15 !important; }
+.classic-card-tooltip .classic-tip-stars { display: grid; grid-template-columns: repeat(6, 24px); color: #020300 !important; line-height: 1.15 !important; }
 .classic-tip-stars .earned { color: #ecc536; }
 .classic-card-tooltip .classic-tip-stats { color: #c59813 !important; }
 .classic-card-tooltip .classic-tip-trait { color: #00b9bd !important; margin: 5px 0 !important; }

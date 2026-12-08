@@ -31,7 +31,7 @@ function parseState(raw) {
 }
 
 async function readCardRow(conn, userId, slotIndex) {
-  return conn.get(`
+  const row = await conn.get(`
     SELECT pc.slot_index AS slotIndex, pc.card_id AS cardId, pc.star,
            pc.craft_quality AS craftQuality, ps.state_json AS stateJson
     FROM player_cards pc
@@ -39,6 +39,8 @@ async function readCardRow(conn, userId, slotIndex) {
       ON ps.user_id=pc.user_id AND ps.slot_index=pc.slot_index
     WHERE pc.user_id=? AND pc.slot_index=?
   `, [userId, slotIndex]);
+  if (!row) return null;
+  return { ...row, star: Math.max(0, Math.min(12, Number(row.star) || 0)) };
 }
 
 async function writeState(conn, userId, slotIndex, state) {

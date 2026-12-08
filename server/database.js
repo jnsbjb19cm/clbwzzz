@@ -702,6 +702,14 @@ function migrateSqlite() {
     console.warn('[migrate] 清理技能卡失败（可忽略）', error?.message ?? error);
   }
 
+  // 第四轮 T1：所有卡牌星级立即封顶 12，不能保留 >12 的旧属性优势。
+  try {
+    sqlite.exec('UPDATE player_cards SET star=12 WHERE star>12');
+    sqlite.exec('UPDATE deck_cards SET strength_lv=12 WHERE strength_lv>12');
+  } catch (error) {
+    console.warn('[migrate] T1星级封顶失败（可忽略，读取时仍会 clamp）', error?.message ?? error);
+  }
+
   // 2026-10-11：deck_cards 缺少 craft_quality / strength_lv（实例身份）→ 老库补列
   const deckCols = tableColumns('deck_cards');
   if (!deckCols.has('craft_quality')) {
@@ -709,6 +717,12 @@ function migrateSqlite() {
   }
   if (!deckCols.has('strength_lv')) {
     sqlite.exec('ALTER TABLE deck_cards ADD COLUMN strength_lv INTEGER NOT NULL DEFAULT 0');
+  }
+  try {
+    sqlite.exec('UPDATE player_cards SET star=12 WHERE star>12');
+    sqlite.exec('UPDATE deck_cards SET strength_lv=12 WHERE strength_lv>12');
+  } catch (error) {
+    console.warn('[migrate] T1星级封顶失败（可忽略，读取时仍会 clamp）', error?.message ?? error);
   }
 
   // 旧 player_profiles 缺少 selected_deck_group（4 个组的选择）
@@ -904,6 +918,9 @@ async function migrateMysql() {
   if (!(await hasColumn('deck_cards', 'strength_lv'))) {
     await pool.query('ALTER TABLE deck_cards ADD COLUMN strength_lv INT NOT NULL DEFAULT 0');
   }
+  // 第四轮 T1：所有卡牌星级立即封顶 12。
+  await pool.query('UPDATE player_cards SET star=12 WHERE star>12');
+  await pool.query('UPDATE deck_cards SET strength_lv=12 WHERE strength_lv>12');
 
   if (!(await hasColumn('player_profiles', 'selected_deck_group'))) {
     await pool.query("ALTER TABLE player_profiles ADD COLUMN selected_deck_group VARCHAR(16) NOT NULL DEFAULT 'default'");

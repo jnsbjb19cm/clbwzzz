@@ -145,7 +145,7 @@ playerRouter.put('/decks/:deckNo', async (req, res) => {
   const entries = rawCards.map((raw) => ({
     cardId: Number(raw?.cardId ?? raw),
     craftQuality: normalizeCraftQuality(raw?.craftQuality ?? raw?.craft_quality),
-    strengthLv: Math.max(0, Number(raw?.strengthLv ?? raw?.strength_lv ?? raw?.star ?? 0) || 0),
+    strengthLv: Math.max(0, Math.min(12, Number(raw?.strengthLv ?? raw?.strength_lv ?? raw?.star ?? 0) || 0)),
   })).filter((entry) => Number.isInteger(entry.cardId) && entry.cardId > 0);
   const cards = entries.map((entry) => entry.cardId);
   if (cards.length > 10) {
@@ -295,7 +295,7 @@ playerRouter.post('/migration/local-snapshot', async (req, res) => {
             req.user.id,
             slotIndex,
             cardId,
-            clampInt(card.star ?? card.strengthLv, 0, 99),
+            clampInt(card.star ?? card.strengthLv, 0, 12),
             normalizeCraftQuality(card.craftQuality),
           ],
         );
@@ -314,7 +314,7 @@ playerRouter.post('/migration/local-snapshot', async (req, res) => {
         ? entry.cards.map((c) => ({
           cardId: Number(c?.cardId ?? c),
           craftQuality: normalizeCraftQuality(c?.craftQuality ?? c?.craft_quality),
-          strengthLv: Math.max(0, Number(c?.strengthLv ?? c?.strength_lv ?? c?.star ?? 0) || 0),
+          strengthLv: Math.max(0, Math.min(12, Number(c?.strengthLv ?? c?.strength_lv ?? c?.star ?? 0) || 0)),
         })).filter((e) => Number.isInteger(e.cardId) && e.cardId > 0)
         : [];
       const deckCards = deckEntries.map((e) => e.cardId);

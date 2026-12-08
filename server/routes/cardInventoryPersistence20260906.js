@@ -1,9 +1,13 @@
 import { db, getPlayerSnapshot, withTransaction, whenDatabaseReady } from '../database.js';
-import { normalizeCraftQuality } from '../../src/core/constants.js';
+import { normalizeCraftQuality, MAX_BALANCE_STARS } from '../../src/core/constants.js';
 
 const MIN_SLOTS = 200;
 const MAX_SLOTS = 500;
 const MAX_CARDS = 500;
+
+function clampCardStar(value) {
+  return Math.max(0, Math.min(MAX_BALANCE_STARS, Math.floor(Number(value) || 0)));
+}
 
 // 2026-10-07：这里原来是裸的模块顶层 await db.run(建表) —— 数据库连不上时
 // 模块加载失败会让整个进程在 listen 之前退出（反向代理全站 502）。
@@ -59,7 +63,7 @@ function normalizeCard(raw, slotCount) {
   return {
     slotIndex,
     cardId,
-    star: Math.max(0, Math.min(14, Math.floor(Number(raw?.star) || 0))),
+    star: clampCardStar(raw?.star),
     craftQuality: normalizeCraftQuality(raw?.craftQuality),
     exp: Math.max(0, Math.min(2147483647, Math.floor(Number(raw?.exp) || 0))),
     customName: String(raw?.customName || '').trim().slice(0, 24) || null,
@@ -100,7 +104,7 @@ async function readInstanceRows(userId, conn = db) {
   return rows.map((row) => ({
     slotIndex: Number(row.slotIndex),
     cardId: Number(row.cardId),
-    star: Math.max(0, Math.floor(Number(row.star) || 0)),
+    star: clampCardStar(row.star),
     craftQuality: normalizeCraftQuality(row.craftQuality),
     extra: safeJsonParse(row.stateJson),
   }));
@@ -119,6 +123,7 @@ export async function readCardInventory(userId) {
     const extra = stateBySlot.get(Number(card.slotIndex)) ?? {};
     return {
       ...card,
+      star: clampCardStar(card.star),
       exp: Math.max(0, Math.floor(Number(extra.exp) || 0)),
       customName: String(extra.customName || '').trim().slice(0, 24) || null,
       awakened: Boolean(extra.awakened),

@@ -1,4 +1,4 @@
-import { normalizeCraftQuality } from './constants.js';
+import { normalizeCraftQuality, MAX_BALANCE_STARS } from './constants.js';
 
 // Compare an instance, not merely its card type. Identical copies are equivalent.
 export function cardInstanceIdentity(card) {
@@ -6,7 +6,7 @@ export function cardInstanceIdentity(card) {
   const ordered = value => Object.fromEntries(Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b)));
   return JSON.stringify({
     cardId: Number(card.cardId),
-    star: Number(card.star ?? card.strengthLv) || 0,
+    star: Math.max(0, Math.min(MAX_BALANCE_STARS, Number(card.star ?? card.strengthLv) || 0)),
     craftQuality: normalizeCraftQuality(card.craftQuality),
     exp: Number(card.exp) || 0,
     customName: card.customName || null,
