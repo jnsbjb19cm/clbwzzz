@@ -319,7 +319,10 @@ function installBossScale() {
     ctx.save();
     // Only move the rendered model toward its own base, before scale so the
     // small offset is not multiplied by the BOSS's 4x display size.
-    const bossRearOffset = Math.abs(Number(this.battleVisualGrid?.stepX) || 64) * .33 * (unit.team === 'enemy' ? 1 : -1);
+    // 多特/沃里尔/安娜等画家型 BOSS 的显示体缩小后，把视觉锚点再向敌方基地贴近。
+    // 树妖萝莉塔(118)使用独立基地立绘，位置后续单独调整，不套用这个强制偏移。
+    const basePull = Number(unit.cardId) === 118 ? .33 : .62;
+    const bossRearOffset = Math.abs(Number(this.battleVisualGrid?.stepX) || 64) * basePull * (unit.team === 'enemy' ? 1 : -1);
     ctx.translate(bossRearOffset, 0);
     ctx.translate(layout.cx, layout.footY);
     ctx.scale(extra, extra);
