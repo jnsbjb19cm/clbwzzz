@@ -188,9 +188,29 @@ function allowedBySpecialLimit(battle, cardId) {
 }
 
 function cellOccupied(battle, lane, col) {
-  return battle.engine.units.some((unit) => unit?.alive
+  return [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])].some((unit) => unit?.alive !== false
     && Math.round(Number(unit.lane)) === lane
     && Math.round(Number(unit.col)) === col);
+}
+
+/**
+ * 脚本出怪也必须服从战格占用规则。
+ * 指定格被占用时向敌方基地方向找空列；找不到就拒绝本次生成，绝不把两张卡叠进同一格。
+ */
+function freeColumnFor(battle, lane, preferred, cardId = 0) {
+  const card = battle.db.getById(Number(cardId));
+  const movable = Number(card?.moveSpeed) > 0;
+  // 与 BattleEngine.placeEnemyUnit 保持一致：可移动单位不能从最前排 7/8 列出生。
+  const minCol = movable ? 9 : 7;
+  const maxCol = 11;
+  const safePreferred = Math.max(minCol, Math.min(maxCol, Math.round(Number(preferred) || 10)));
+  const candidates = [safePreferred];
+  for (let col = safePreferred + 1; col <= maxCol; col += 1) candidates.push(col);
+  for (let col = safePreferred - 1; col >= minCol; col -= 1) candidates.push(col);
+  for (const col of candidates) {
+    if (!cellOccupied(battle, lane, col)) return col;
+  }
+  return null;
 }
 
 function columnFromN(n) {
@@ -234,7 +254,12 @@ function spawnOne(battle, spec, cardId, lane, col, wave = 0) {
   if (battle.activeBossMinions().length >= playerMinionCap(playerCount(battle))) return null;
   if (!allowedBySpecialLimit(battle, cardId)) return null;
   const safeLane = Math.max(0, Math.min(4, Math.round(Number(lane) || 0)));
-  const safeCol = Math.max(7, Math.min(11, Math.round(Number(col) || 7)));
+  const requestedCol = Math.max(7, Math.min(11, Math.round(Number(col) || 7)));
+  const safeCol = freeColumnFor(battle, safeLane, requestedCol, cardId);
+  if (safeCol == null) {
+    battle.engine.pushLog?.(`[${battle.bossInfo?.name || 'BOSS'}]战格已满，跳过 ${battle.db.getById(cardId)?.name || cardId}`);
+    return null;
+  }
   const unit = spawnScriptedBossUnit(battle, cardId, safeLane, safeCol, wave, { forceSpecial: true });
   return scaleScriptedUnit(unit, battle);
 }
