@@ -4,7 +4,6 @@ import {
   isEffectivelyFlying,
   unitAnimPlayer,
   unitAnimationTime,
-  shouldFreezeBossIdleFrame,
 } from '../battle/UnitAnimPlayer.js';
 import { unitAnimationSpeed } from '../battle/BattleConfig.js';
 import { installProjectileImpactAlignmentFinal } from '../battle/ProjectileImpactAlignmentFinal.js';
@@ -138,11 +137,9 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     player.clocks.set(clockKey, clock);
   }
 
-  const frameIndex = shouldFreezeBossIdleFrame(unit, state)
-    ? 0
-    : ((anim.loop || state === 'underMoving')
-      ? Math.floor(clock / frameDuration) % frameCount
-      : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration))));
+  const frameIndex = (anim.loop || state === 'underMoving')
+    ? Math.floor(clock / frameDuration) % frameCount
+    : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration)));
   const frame = anim.frames[frameIndex];
   if (!frame) return false;
   const source = player.resolveFrameSource?.(pack, state, frameIndex, unit.res);
@@ -183,8 +180,27 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     return { dx: nextDx, dy: nextDy };
   };
 
+  const bossFootLock = Number(unit.res) === 75
+    && (unit.isBoss === true || unit.pvpBoss === true || unit.bossCommanderOnly === true)
+    && footY != null
+    && Number.isFinite(Number(frame.footX))
+    && Number.isFinite(Number(frame.footY));
+  const placeWithFoot = (nextScale) => {
+    if (!bossFootLock) return placeAtScale(nextScale);
+    const sourceFootX = Number(frame.footX);
+    const sourceFootY = Number(frame.footY);
+    const desiredX = boxX + boxW / 2;
+    const desiredY = footY + offsetY;
+    const nextDw = frameW * nextScale;
+    return {
+      dx: flipX
+        ? desiredX - nextDw + sourceFootX * nextScale
+        : desiredX - sourceFootX * nextScale,
+      dy: desiredY - sourceFootY * nextScale,
+    };
+  };
   const viewport = canvasLogicalViewport(ctx);
-  let { dx, dy } = placeAtScale(scale);
+  let { dx, dy } = placeWithFoot(scale);
   let dw = frameW * scale;
   let dh = frameH * scale;
   const visibleFrameBounds = frame.bounds ?? {
@@ -201,7 +217,7 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   const visibleSourceH = visibleFrameBounds.bottom - visibleFrameBounds.top + 1;
   const anchorOffsetX = Number(frame.anchorOffsetX) || 0;
   let visualScreenOffsetX = (flipX ? -anchorOffsetX : anchorOffsetX) * scale;
-  const lockUnitBox = isAttackAnimationState(state);
+  const lockUnitBox = isAttackAnimationState(state) || bossFootLock;
 
   // 如果完整帧本身比 viewport 更大，先等比缩小；一般卡牌不会触发，主要防极端大动作。
   const fit = Math.min(
@@ -212,7 +228,7 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   if (fit < 0.999999) {
     scale *= fit;
     visualScreenOffsetX = (flipX ? -anchorOffsetX : anchorOffsetX) * scale;
-    ({ dx, dy } = placeAtScale(scale));
+    ({ dx, dy } = placeWithFoot(scale));
     dw = frameW * scale;
     dh = frameH * scale;
   }
