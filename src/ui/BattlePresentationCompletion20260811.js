@@ -308,7 +308,7 @@ function installBossScale() {
   let butterflyRetryAt = 0;
   const previousDrawUnitSprite = BattleRenderer.prototype.drawUnitSprite;
   BattleRenderer.prototype.drawUnitSprite = function drawBossScaleCompletion(ctx, engine, unit, layout, options = {}) {
-    const boss = Boolean(unit?.isBoss || unit?.pvpBoss);
+    const boss = Boolean(unit?.isBoss || unit?.pvpBoss || unit?.bossCommanderOnly);
     const configured = boss ? Math.max(1, finite(unit?.__bossDisplayScale, finite(unit?.bossScale, BOSS_BASELINE_SCALE))) : BOSS_BASELINE_SCALE;
     // bossScale 是相对普通单位的最终倍率，不再除以旧版 1.55 基准。
     const extra = boss ? configured : 1;
@@ -317,13 +317,6 @@ function installBossScale() {
     }
 
     ctx.save();
-    // Only move the rendered model toward its own base, before scale so the
-    // small offset is not multiplied by the BOSS's 4x display size.
-    // 多特/沃里尔/安娜等画家型 BOSS 的显示体缩小后，把视觉锚点再向敌方基地贴近。
-    // 树妖萝莉塔(118)使用独立基地立绘，位置后续单独调整，不套用这个强制偏移。
-    const basePull = Number(unit.cardId) === 118 ? .33 : 1.15;
-    const bossRearOffset = Math.abs(Number(this.battleVisualGrid?.stepX) || 64) * basePull * (unit.team === 'enemy' ? 1 : -1);
-    ctx.translate(bossRearOffset, 0);
     ctx.translate(layout.cx, layout.footY);
     ctx.scale(extra, extra);
     ctx.translate(-layout.cx, -layout.footY);
@@ -350,12 +343,12 @@ function installBossScale() {
           });
           const now = engine.time || 0;
           // 以画布像素尺寸直接绘制，避免被普通 BOSS 格子的 4 倍缩放放大。
-          const artH = ctx.canvas.height * .62;
+          const artH = ctx.canvas.height * .52;
           const artW = artH * forestArt.naturalWidth / forestArt.naturalHeight;
           // 正常敌方基地列对应的画布横向位置。
-          const baseCanvasX = ctx.canvas.width * .90;
+          const baseCanvasX = ctx.canvas.width * (unit.team === 'enemy' ? .89 : .11);
 
-          const baseCanvasY = ctx.canvas.height * .985;
+          const baseCanvasY = ctx.canvas.height * .80;
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.translate(baseCanvasX, baseCanvasY);
@@ -387,7 +380,8 @@ function installBossScale() {
         uid: unit.uid,
         cardId: unit.cardId,
         configured,
-        bossRearOffset,
+        anchorX: layout.cx,
+        anchorY: layout.footY,
         extra,
         lane: unit.lane,
         col: unit.col,
