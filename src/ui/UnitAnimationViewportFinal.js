@@ -5,6 +5,7 @@ import {
   unitAnimPlayer,
   unitAnimationTime,
 } from '../battle/UnitAnimPlayer.js';
+import { unitAnimationSpeed } from '../battle/BattleConfig.js';
 import { installProjectileImpactAlignmentFinal } from '../battle/ProjectileImpactAlignmentFinal.js';
 import {
   drawOffsetYForUnit,
@@ -117,6 +118,7 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     // 2026-09-11：冰冻 = 精灵图暂停。这条「全帧绘制」路径也必须冻结时钟，
     // 否则移动/攻击等 overflow 状态仍然会继续走帧。
     if (unit.frozenUntil && engine.time < unit.frozenUntil) delta = 0;
+    else delta *= unitAnimationSpeed(unit, engine.time, state);
 
     if (state === 'death' && unit._deathAnimStartedAt != null && unit._deathUntil) {
       const visibleDuration = Math.max(0.001, unit._deathUntil - unit._deathAnimStartedAt);
@@ -264,11 +266,11 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     && screenDest.right <= viewport.canvasW + 0.5
     && screenDest.bottom <= viewport.canvasH + 0.5;
 
-  ctx.save();
-  ctx.globalAlpha *= alpha;
+  const transformOrFade = flipX || alpha !== 1;
+  if (transformOrFade) ctx.save();
+  if (alpha !== 1) ctx.globalAlpha *= alpha;
   if (flipX) {
-    ctx.translate(dx + dw, dy);
-    ctx.scale(-1, 1);
+    ctx.transform(-1, 0, 0, 1, dx + dw, dy);
     drawFrameRegion(ctx,
       source.sheet, source.frame, srcX, srcY, sourceW, sourceH,
       sourceDestX, sourceDestY, sourceW * scale, sourceH * scale, drawStatusSpriteFrame,
@@ -279,7 +281,7 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
       dx + sourceDestX, dy + sourceDestY, sourceW * scale, sourceH * scale, drawStatusSpriteFrame,
     );
   }
-  ctx.restore();
+  if (transformOrFade) ctx.restore();
 
   player.__viewportAttackAudit = {
     res: Number(unit.res),

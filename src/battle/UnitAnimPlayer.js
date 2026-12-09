@@ -3,6 +3,7 @@ const metaCache = new Map();
 import { loadSharedImage, loadSharedAssetJson } from '../core/SharedImageAssets20261013.js';
 import { drawStatusSpriteFrame } from './StatusSpriteFrameCache20261013.js';
 import { presentationFrame } from './UnitFramePresentation.js';
+import { unitAnimationSpeed } from './BattleConfig.js';
 import { CORN_VIDEO_ANIMATION } from './CornVideoAnimation.js';
 import { FROST_VIDEO_ANIMATION } from './FrostVideoAnimation.js';
 /** loadAnimPack 完成后立即可用，避免 preload 判定过严导致 ready 为空 */
@@ -696,10 +697,12 @@ export class UnitAnimPlayer {
     // 防抖：同一攻击动画已在播放时不重置（防止高频触发导致动画反复从头"跳一半"）
     if (unit._attackAnimUntil && engine.time < unit._attackAnimUntil) return;
     const attackDuration = this.resolveAttackDuration(unit, duration);
+    const animationSpeed = unitAnimationSpeed(unit, engine.time, 'attacking');
+    const visualAttackDuration = attackDuration / Math.max(0.1, animationSpeed);
     const openingOffset = Number(unit.res) === 70 && unit._cornOpeningShotPending === true
       ? CORN_VIDEO_ANIMATION.releaseFrame / CORN_VIDEO_ANIMATION.fps : 0;
     unit._attackAnimStartedAt = engine.time - openingOffset;
-    unit._attackAnimUntil = engine.time + Math.max(0, attackDuration - openingOffset);
+    unit._attackAnimUntil = engine.time + Math.max(0, visualAttackDuration - openingOffset);
     unit._attackInstanceTokenTime = unit._attackAnimUntil;
     if (unit.isMovable?.()) {
       unit._attackLockCol = unit.col;
@@ -906,6 +909,7 @@ export class UnitAnimPlayer {
       // 2026-09-11：冰冻时精灵图也停住（停在当前帧）。lastDrawTimes 仍然更新，
       // 这样解冻后的第一帧不会因为把整段冰冻时间累进 frameDelta 而跳帧。
       if (unit.frozenUntil && engine.time < unit.frozenUntil) frameDelta = 0;
+      else frameDelta *= unitAnimationSpeed(unit, engine.time, state);
       if (requested === 'death' && unit._deathAnimStartedAt != null && unit._deathUntil) {
         const visibleDuration = Math.max(0.001, unit._deathUntil - unit._deathAnimStartedAt);
         const sourceDuration = animationDuration(anim, DEATH_ANIM_DURATION, 'death');

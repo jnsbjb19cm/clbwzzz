@@ -382,6 +382,24 @@ export function unitSlowRate(unit, time) {
   return unit.resetTorrentUntil > time ? Math.min(regular, 0.5) : regular;
 }
 
+/**
+ * 减速同时作用于战斗计时器和精灵动画：
+ * - 攻击动画使用慢攻速系数
+ * - moving / underMoving / jump 使用慢移速系数
+ * - default 待机动画也使用较慢的那个系数，避免角色被减速却仍在正常速度呼吸/摆动
+ * 冰冻/眩晕/死亡不在这里处理，冰冻仍由现有 frameDelta=0 路径完全暂停。
+ */
+export function unitAnimationSpeed(unit, time, state = 'default') {
+  if (!unit || !(Number(unit.slowedUntil) > Number(time))) return 1;
+  const atk = Math.max(0.1, Math.min(1, Number(unit.slowAtkFactor ?? 0.5)));
+  const move = Math.max(0.1, Math.min(1, Number(unit.slowMoveFactor ?? 0.45)));
+  const key = String(state || 'default');
+  if (key === 'death' || key === 'frozen' || key === 'stun') return 1;
+  if (key === 'attacking' || key.startsWith('attacking_') || key.startsWith('attack_') || key === 'secondAttackStatus') return atk;
+  if (key === 'moving' || key === 'underMoving' || key === 'toGround' || key === 'jump' || key === 'flying') return move;
+  return Math.min(atk, move);
+}
+
 export function getAttackCooldown(atkSpeed) {
   // 攻速等级 → 攻击间隔(秒)，基准至少 2s；0=不攻击，1~6 递增攻速
   const map = {
