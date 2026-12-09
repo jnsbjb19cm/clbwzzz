@@ -355,6 +355,7 @@ function beginPhaseGroup(battle) {
   state.phaseIndex = 0;
   state.phaseNextAt = battle.engine.time + 1.2;
   state.phasePauseUntil = Number.POSITIVE_INFINITY;
+  state.pendingStepSkills = [];
   battle.bossSpecialTimer = 0;
   battle.pushLog?.(`[${battle.bossInfo.name}]进入${group.threshold}%血量技能阶段`);
   return true;
@@ -389,6 +390,16 @@ function tickPhase(battle) {
   return false;
 }
 
+function tickStepSkills(battle) {
+  const state = busyState(battle);
+  if (!state?.pendingStepSkills?.length) return false;
+  if (battle.engine.time + 1e-6 < state.nextStepSkillAt) return true;
+  const next = state.pendingStepSkills.shift();
+  if (next) castScriptedSkill(battle, next.skillId);
+  state.nextStepSkillAt = battle.engine.time + 1.3;
+  return Boolean(state.pendingStepSkills.length);
+}
+
 function tickTimedEvents(battle) {
   const state = busyState(battle);
   if (!state?.timedEvents?.length) return;
@@ -415,9 +426,12 @@ function nextScriptDelay(battle, currentStep, script) {
 function executeScriptStep(battle, script, currentStep) {
   const wave = Number(battle.bossMinionWave || 0) + 1;
   for (const spec of currentStep.spawns || []) spawnSpec(battle, spec, wave);
-  for (const skillId of currentStep.skills || []) castScriptedSkill(battle, skillId);
-  battle.bossMinionWave = wave;
   const state = busyState(battle);
+  if (currentStep.skills?.length) {
+    state.pendingStepSkills.push(...currentStep.skills.map((skillId) => ({ skillId: Number(skillId) })));
+    state.nextStepSkillAt = battle.engine.time;
+  }
+  battle.bossMinionWave = wave;
   state.index += 1;
   if (state.index >= script.steps.length) state.index = Math.max(0, Number(script.loopFrom) || 0);
   state.timer = nextScriptDelay(battle, currentStep, script);
@@ -435,6 +449,8 @@ function createdState(battle, script) {
     phaseNextAt: 0,
     phasePauseUntil: 0,
     lastPhaseSkill: null,
+    pendingStepSkills: [],
+    nextStepSkillAt: 0,
   };
 }
 
@@ -487,6 +503,7 @@ export function installBossEncounterScriptsFinal() {
     if (!script) return originalTickBossMinions.call(this, dt);
     if (!this.bossUnit?.alive) return;
     if (tickPhase(this)) return;
+    if (tickStepSkills(this)) return;
     tickTimedEvents(this);
     const state = busyState(this);
     if (!state) return;
