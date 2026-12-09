@@ -259,8 +259,9 @@ function spawnSpec(battle, spec, wave) {
     const amount = Math.min(laneList.length, limit);
     for (let i = 0; i < amount; i += 1) {
       const lane = Number(laneList[i]) || 0;
-      const col = resolveColumn(battle, id, lane, spec);
-      spawnOne(battle, spec, id, lane, col, wave);
+      const laneId = Array.isArray(spec.id) ? chooseId(spec) : id;
+      const col = resolveColumn(battle, laneId, lane, spec);
+      spawnOne(battle, spec, laneId, lane, col, wave);
     }
     return;
   }
@@ -495,11 +496,20 @@ export function installBossEncounterScriptsFinal() {
     executeScriptStep(this, script, currentStep);
   };
 
+  const originalBossSkillInterval = CoopBossBattle.prototype.getBossSkillInterval;
+  CoopBossBattle.prototype.getBossSkillInterval = function getBossSkillIntervalWithScript() {
+    if (scriptOf(this)) return Number.POSITIVE_INFINITY;
+    return originalBossSkillInterval.call(this);
+  };
+
   const originalCastBossSpecial = CoopBossBattle.prototype.castBossSpecial;
   CoopBossBattle.prototype.castBossSpecial = function castBossSpecialWithPhaseLock(skillId = null) {
     const state = busyState(this);
     if (skillId == null && state && (state.phaseActive || this.engine.time < state.phasePauseUntil)) return;
-    return originalCastBossSpecial.call(this, skillId);
+    const result = originalCastBossSpecial.call(this, skillId);
+    // 脚本 BOSS 已经显式列出阶段技能，禁止旧版 539→538 / 503→537 等自动追加连招。
+    if (scriptOf(this)) this.bossChain = null;
+    return result;
   };
 
   const originalDeploy = CoopBossBattle.prototype.deploy;

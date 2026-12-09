@@ -906,13 +906,14 @@ export class CoopBossBattle {
     }
     const players = this.engine.units.filter(unit => unit.alive && unit.team === 'player');
     if (skillId === 503) {
+      const freezeSec = this.difficulty === '普通' ? 3 : effect.freezeSec;
+      const slowSec = this.difficulty === '普通' ? 4 : effect.slowSec;
       for (const unit of players) {
         if (this.engine.isDebuffImmune(unit)) continue;
-        unit.frozenUntil = Math.max(Number(unit.frozenUntil) || 0, this.engine.time + effect.freezeSec);
-        unit.slowedUntil = Math.max(
-          Number(unit.slowedUntil) || 0,
-          this.engine.time + effect.freezeSec + effect.slowSec,
-        );
+        unit.frozenUntil = Math.max(Number(unit.frozenUntil) || 0, this.engine.time + freezeSec);
+        unit.slowedUntil = Math.max(Number(unit.slowedUntil) || 0, this.engine.time + freezeSec + slowSec);
+        unit.slowAtkFactor = 0.5;
+        unit.slowMoveFactor = 0.45;
       }
       return;
     }
