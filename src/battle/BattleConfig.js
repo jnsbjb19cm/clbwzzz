@@ -333,7 +333,7 @@ export function getMoveColPerSec(moveSpeed) {
   if (value <= 0) return 0;
   // 第四轮平衡：允许卡面直接使用 0.40 / 0.43 / 0.45 这类精确格/秒值。
   if (value < 1) return value;
-  const map = { 1: 0.32, 2: 0.43, 3: 0.5, 4: 0.65, 5: 0.85 };
+  const map = { 1: 0.30, 2: 0.43, 3: 0.5, 4: 0.65, 5: 0.85 };
   return map[Math.min(5, Math.max(1, value))] ?? 0.43;
 }
 
@@ -375,6 +375,11 @@ export function getCardMoveSpeedOptions(card) {
     { key: 'beforeFirstAttack', label: '首次攻击前', bucket: rule.beforeFirstAttack, colPerSec: getMoveColPerSec(rule.beforeFirstAttack) },
     { key: 'afterFirstAttack', label: '首次攻击后', bucket: rule.afterFirstAttack, colPerSec: getMoveColPerSec(rule.afterFirstAttack) },
   ];
+}
+
+export function unitSlowRate(unit, time) {
+  const regular = unit.slowedUntil > time ? Math.max(0, Math.min(1, unit.slowAtkFactor ?? 0.5)) : 1;
+  return unit.resetTorrentUntil > time ? Math.min(regular, 0.5) : regular;
 }
 
 export function getAttackCooldown(atkSpeed) {

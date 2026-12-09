@@ -83,7 +83,7 @@ const BOSS_ROSTERS = Object.freeze({
  */
 const DIFFICULTY_SUMMON_PROFILE = Object.freeze({
   简单: { interval: 10, batch: () => 3, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
-  普通: { interval: 8, batch: (wave) => (wave % 2 === 0 ? 5 : 3), craftBase: 2, craftMax: 4, starBase: 1, starMax: 4, cap: 36 },
+  普通: { interval: 8, batch: (wave) => (wave % 2 === 0 ? 5 : 3), craftBase: 4, craftMax: 5, starBase: 1, starMax: 4, cap: 36 },
   困难: { interval: 6, batch: () => 5, craftBase: 3, craftMax: 5, starBase: 2, starMax: 6, cap: 46 },
 });
 

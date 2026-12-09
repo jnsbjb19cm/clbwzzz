@@ -57,6 +57,7 @@ import { installAuthorityRuleConvergence20260830 } from './battle/AuthorityRuleC
 import { installPvpBotAi20260905 } from './battle/PvpBotAi20260905.js';
 import { installAuthorityPerformance20260905 } from './battle/AuthorityPerformance20260905.js';
 import { installRoomBossRound2Fix } from './rooms/RoomBossRound2Fix.js';
+import { installBossPhaseSkillsFinal } from './battle/BossPhaseSkillsFinal.js';
 import { installRoomDeckSelection20260907 } from './rooms/RoomDeckSelection20260907.js';
 import { startRoomLifetimeService } from './rooms/RoomLifetimeService.js';
 import { startRandomMatchBotService } from './rooms/RandomMatchBotService.js';
@@ -80,6 +81,7 @@ installBattleMeleeContactFinal();
 installBattleMushroomProjectileFinal();
 installCoopBossOwnerResourceFinal();
 installRoomBossRound2Fix();
+installBossPhaseSkillsFinal();
 installRoomDeckSelection20260907();
 installBattleRuleConvergence20260830();
 installAuthorityRuleConvergence20260830();
