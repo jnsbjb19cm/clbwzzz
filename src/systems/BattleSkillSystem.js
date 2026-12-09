@@ -22,7 +22,8 @@ function isHostileSkillTarget(unit, engine = null, skillId = null, targetTeam = 
   );
   if (!hostile) return false;
   const commanderBoss = Boolean(unit?.isBoss || unit?.pvpBoss || unit?.bossCommanderOnly);
-  if (engine?.coopBoss && commanderBoss && Number(skillId) !== BOSS_TARGETING_SKILL_ID) return false;
+  // BOSS 是基地占位，不作为普通技能可选单位；BOSS 血条由基地伤害通道负责。
+  if (engine?.coopBoss && commanderBoss) return false;
   return true;
 }
 
