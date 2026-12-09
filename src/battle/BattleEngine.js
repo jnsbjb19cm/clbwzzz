@@ -295,6 +295,7 @@ export class BattleEngine {
   isProjectileCollisionTarget(projectile, target) {
     if (!projectile || !target || !target.alive) return false;
     if (target.team === projectile.owner || target.isLowTarget?.()) return false;
+    if (target.bossCommanderOnly === true || target.isBoss === true || target.pvpBoss === true) return false;
     if (target.isTunnelProtected?.()) return false;
     if (skipsNeutralPrimary(projectile.trajectory, projectile.sourceRes, target)) return false;
     return projectileCanHitTargetLayer(projectile, target);
@@ -324,6 +325,8 @@ export class BattleEngine {
 
   isValidEnemyTarget(attacker, enemy) {
     if (enemy.team === attacker.team || !enemy.alive) return false;
+    // BOSS 是基地占位/指挥官，不是可被卡牌锁定的普通单位。
+    if (enemy.bossCommanderOnly === true || enemy.isBoss === true || enemy.pvpBoss === true) return false;
     if (enemy.isLowTarget()) return false;
     // 钻地阶段与地面/空中战场双向隔离：只能锁定同样仍在地下的敌方地道卡。
     const attackerBuried = Boolean(attacker.isTunnelProtected?.());
@@ -391,6 +394,8 @@ export class BattleEngine {
   /** 地刺/陷阱不挡路；普通敌方单位挡路 */
   blocksMovement(blocker, mover) {
     if (!blocker.alive || blocker.team === mover.team || blocker.isLowTarget()) return false;
+    // BOSS 是基地占位，不参与普通卡牌的阻挡/占格。
+    if (blocker.bossCommanderOnly === true || blocker.isBoss === true || blocker.pvpBoss === true) return false;
     // 2026-09-12：自爆单位(40/61/65)要**走到接触**才炸 —— 不能被"前面有敌人挡路"卡在一格外。
     // 报告：热血火龙果碰到敌方单位就杵在那里不自爆；飞行水蜜桃相遇也不炸。
     if (isSuicideCard(mover)) return false;

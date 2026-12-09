@@ -188,9 +188,12 @@ function allowedBySpecialLimit(battle, cardId) {
 }
 
 function cellOccupied(battle, lane, col) {
-  return [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])].some((unit) => unit?.alive !== false
-    && Math.round(Number(unit.lane)) === lane
-    && Math.round(Number(unit.col)) === col);
+  return [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])].some((unit) => {
+    if (unit?.alive === false) return false;
+    // 指挥官 BOSS 是基地占位，不占用普通战格，也不能阻挡小怪生成。
+    if (unit.bossCommanderOnly === true || unit.isBoss === true || unit.pvpBoss === true) return false;
+    return Math.round(Number(unit.lane)) === lane && Math.round(Number(unit.col)) === col;
+  });
 }
 
 /**
@@ -209,6 +212,27 @@ function freeColumnFor(battle, lane, preferred, cardId = 0) {
   for (let col = safePreferred - 1; col >= minCol; col -= 1) candidates.push(col);
   for (const col of candidates) {
     if (!cellOccupied(battle, lane, col)) return col;
+  }
+  return null;
+}
+
+function sharedColumnFor(battle, laneList, preferred, cardId = 0) {
+  const card = battle.db.getById(Number(cardId));
+  const movable = Number(card?.moveSpeed) > 0;
+  const minCol = movable ? 9 : 7;
+  const maxCol = 11;
+  const safePreferred = Math.max(minCol, Math.min(maxCol, Math.round(Number(preferred) || 10)));
+  const candidates = [];
+  if (GUARD_IDS.has(Number(cardId))) {
+    for (const col of [7, 8]) if (col >= minCol && col <= maxCol) candidates.push(col);
+    for (let col = 9; col <= 11; col += 1) candidates.push(col);
+  } else {
+    candidates.push(safePreferred);
+    for (let col = safePreferred + 1; col <= maxCol; col += 1) candidates.push(col);
+    for (let col = safePreferred - 1; col >= minCol; col -= 1) candidates.push(col);
+  }
+  for (const col of candidates) {
+    if (laneList.every((lane) => !cellOccupied(battle, lane, col))) return col;
   }
   return null;
 }
@@ -290,14 +314,18 @@ function spawnSpec(battle, spec, wave) {
     : 5;
 
   if (layout === 'column' || layout === 'lanes') {
-    const laneList = Array.isArray(spec.laneList) ? spec.laneList : [0, 1, 2, 3, 4];
-    const amount = Math.min(laneList.length, limit);
-    for (let i = 0; i < amount; i += 1) {
-      const lane = Number(laneList[i]) || 0;
-      const laneId = Array.isArray(spec.id) ? chooseId(spec) : id;
-      const col = resolveColumn(battle, laneId, lane, spec);
-      spawnOne(battle, spec, laneId, lane, col, wave);
+    const laneList = (Array.isArray(spec.laneList) ? spec.laneList : [0, 1, 2, 3, 4])
+      .map((lane) => Number(lane) || 0)
+      .slice(0, limit);
+    if (!laneList.length) return;
+    const laneId = Array.isArray(spec.id) ? chooseId(spec) : id;
+    const preferred = GUARD_IDS.has(laneId) ? 7 : (spec.colN != null ? columnFromN(spec.colN) : defaultColumnFor(laneId, battle, laneList[0]));
+    const sharedCol = sharedColumnFor(battle, laneList, preferred, laneId);
+    if (sharedCol == null) {
+      battle.engine.pushLog?.(`[${battle.bossInfo?.name || 'BOSS'}]整列战格不足，跳过 ${battle.db.getById(laneId)?.name || laneId}`);
+      return;
     }
+    for (const lane of laneList) spawnOne(battle, spec, laneId, lane, sharedCol, wave);
     return;
   }
 
