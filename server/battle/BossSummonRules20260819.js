@@ -167,6 +167,7 @@ function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } 
 
 function bossMinionLane(battle, cardId, preferredLane) {
   if (Number(cardId) === 70) {
+    if (battle._bossEncounterState) return preferredLane;
     return battle.bossInfo?.id === 'boss_dot' ? 4 : preferredLane;
   }
   if (Number(cardId) !== 73) return preferredLane;
