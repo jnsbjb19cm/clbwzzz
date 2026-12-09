@@ -700,6 +700,7 @@ export class UnitAnimPlayer {
       ? CORN_VIDEO_ANIMATION.releaseFrame / CORN_VIDEO_ANIMATION.fps : 0;
     unit._attackAnimStartedAt = engine.time - openingOffset;
     unit._attackAnimUntil = engine.time + Math.max(0, attackDuration - openingOffset);
+    unit._attackInstanceTokenTime = unit._attackAnimUntil;
     if (unit.isMovable?.()) {
       unit._attackLockCol = unit.col;
       unit._attackLockUntil = unit._attackAnimUntil;
@@ -934,11 +935,7 @@ export class UnitAnimPlayer {
     const frameDur = 1 / effectiveFrameRate(anim, state);
     const effFrames = getEffectiveAnimFrames(anim);
     // 蘑菇仙人待机：脚边小蘑菇必须持续轻微闪烁/摆动。
-    if (Number(unit.res) === 58 && state === 'default' && effFrames > 0) {
-      const idlePeriod = effFrames / Math.max(1, effectiveFrameRate(anim, state));
-      clock = unitAnimationTime(engine) % idlePeriod;
-      this.clocks.set(clockKey, clock);
-    }
+
 
     // 2026-10-13 修复"攻击动画回弹"：攻击类动画**不循环**。
     // 原因：帧号用 clock/frameDur 取模，只要攻击窗口(_attackAnimUntil)略长于动画本身，

@@ -1119,7 +1119,7 @@ export class CoopBossBattle {
       customName: unit.customName || null,
       alive: unit.alive !== false,
       debuffImmuneUntil: round2(unit.debuffImmuneUntil || 0),
-      ...(unit.slowedUntil > 0 ? { slowAtkFactor: unit.slowAtkFactor ?? 0.5 } : {}),
+      ...(unit.slowedUntil > 0 ? { slowAtkFactor: unit.slowAtkFactor ?? 0.5, slowMoveFactor: unit.slowMoveFactor ?? 0.45 } : {}),
       ...(unit.resetTorrentUntil > 0 ? { resetTorrentUntil: round2(unit.resetTorrentUntil) } : {}),
       slowedUntil: round2(unit.slowedUntil),
       frozenUntil: round2(unit.frozenUntil),

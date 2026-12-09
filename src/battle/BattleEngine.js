@@ -26,6 +26,7 @@ import {
   canPlayerPlaceCol,
   canUnitHitBase,
   getAttackCooldown,
+  unitSlowRate,
   getMoveColPerSec,
   getProjectileHitFrac,
   getUnitMoveBucket,
@@ -48,7 +49,7 @@ import {
   getUnitAttackLayerMask,
   projectileCanHitTargetLayer,
 } from './CombatLayerRules.js';
-import { Projectile, resolveProjectileHit } from './Projectile.js';
+import { skipsNeutralPrimary, Projectile, resolveProjectileHit } from './Projectile.js';
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
 import { WaveManager } from './WaveManager.js';
 import { attackColdBrew, COLD_BREW_CARD_ID } from './ColdBrewMachine.js';
@@ -295,7 +296,7 @@ export class BattleEngine {
     if (!projectile || !target || !target.alive) return false;
     if (target.team === projectile.owner || target.isLowTarget?.()) return false;
     if (target.isTunnelProtected?.()) return false;
-    if (projectile.trajectory === 'parabola' && target.pvpNeutral === true) return false;
+    if (skipsNeutralPrimary(projectile.trajectory, projectile.sourceRes, target)) return false;
     return projectileCanHitTargetLayer(projectile, target);
   }
 
@@ -329,7 +330,7 @@ export class BattleEngine {
     const enemyBuried = Boolean(enemy.isTunnelProtected?.());
     if (attackerBuried !== enemyBuried) return false;
     if (!this.canUnitHitTargetLayer(attacker, enemy)) return false;
-    if (attacker.isParabola?.() && enemy.pvpNeutral === true) return false;
+    if (skipsNeutralPrimary(attacker.isParabola?.() ? 'parabola' : 'straight', attacker.cardId, enemy)) return false;
     return true;
   }
 
@@ -1482,7 +1483,7 @@ export class BattleEngine {
   trySpikeTrap(spike) {
     if (!spike.alive || spike.atk <= 0) return false;
 
-    spike.atkTimer -= TICK_INTERVAL;
+    spike.atkTimer -= TICK_INTERVAL * unitSlowRate(spike, this.time);
     if (spike.atkTimer > 0) return false;
 
     const victims = this.units.filter(
@@ -1567,11 +1568,7 @@ export class BattleEngine {
     // 跳跃中不攻击：让跳跃动画完整播放，落地后再正常攻击
     if (unit._jumpUntil && this.time < unit._jumpUntil) return false;
     // 减速：攻速减半(冷却计时器递减减半)
-    const slowAtkFactor = Number.isFinite(Number(unit.slowAtkFactor)) ? Number(unit.slowAtkFactor) : 0.5;
-    const slowMult = (unit.slowedUntil && this.time < unit.slowedUntil)
-      ? slowAtkFactor
-      : ((unit.resetTorrentUntil || 0) > this.time ? 0.5 : 1);
-    unit.atkTimer -= TICK_INTERVAL * slowMult;
+    unit.atkTimer -= TICK_INTERVAL * unitSlowRate(unit, this.time);
     if (unit.atkTimer > 0 || this.time < (unit._attackAnimUntil || 0)) return false;
 
     if (unit.cardId === 58) return this.tryMushroomAttack(unit);
@@ -2352,7 +2349,7 @@ export class BattleEngine {
 
   /** 技能释放特效(由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制) */
   pushSkillEffect(kind, target, radius, skillId, duration, loop = false) {
-    const fullScreen = !target || target.lane == null || target.col == null;
+    const fullScreen = Number(skillId) === 504 || Number(skillId) === 559 || !target || target.lane == null || target.col == null;
     // 性能：同屏技能特效上限（超限丢弃最旧，避免全屏动画叠加掉帧）
     // 火墙的五个分段不能被其他技能挤掉；仅裁剪短暂施法动画。
     let excess = this.skillFx.filter(fx => fx.kind !== 'fire_wall').length - (kind === 'fire_wall' ? 10 : 9);
@@ -2616,7 +2613,7 @@ export class BattleEngine {
       const es = engine.units.filter((u) => {
         if (!u?.alive || u.team === proj.owner || u.isLowTarget?.() || u.isTunnelProtected?.()) return false;
         // 抛物线弹道不能主动锁定中立障碍，但它的溅射仍然应该命中范围内的中立单位。
-        if (proj.trajectory === 'parabola' && u.pvpNeutral === true) {
+        if (skipsNeutralPrimary(proj.trajectory, proj.sourceRes, u)) {
           return projectileCanHitTargetLayer(proj, u);
         }
         return engine.isProjectileCollisionTarget(proj, u);

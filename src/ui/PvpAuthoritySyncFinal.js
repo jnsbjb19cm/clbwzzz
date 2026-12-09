@@ -163,6 +163,9 @@ export function updateUnitFromSnapshot(view, unit, data, immediate) {
   const snapshot = view.__pvpLatestSnapshot;
   const timeOffset = Number(engine.time) - Number(snapshot?.t ?? engine.time);
   unit.debuffImmuneUntil = data.debuffImmuneUntil > 0 ? data.debuffImmuneUntil + timeOffset : 0;
+  unit.slowAtkFactor = data.slowAtkFactor ?? 0.5;
+  unit.slowMoveFactor = data.slowMoveFactor ?? 0.45;
+  unit.resetTorrentUntil = data.resetTorrentUntil > 0 ? data.resetTorrentUntil + timeOffset : 0;
   unit.slowedUntil = Math.max(Number(unit.slowedUntil || 0), Math.max(0, finite(data.slowedUntil) + timeOffset));
   unit.frozenUntil = Math.max(Number(unit.frozenUntil || 0), Math.max(0, finite(data.frozenUntil) + timeOffset));
   unit.stunnedUntil = Math.max(Number(unit.stunnedUntil || 0), Math.max(0, finite(data.stunnedUntil) + timeOffset));
@@ -176,6 +179,7 @@ export function updateUnitFromSnapshot(view, unit, data, immediate) {
     unit.slowedUntil = unit.frozenUntil = unit.stunnedUntil = 0;
   }
   unit.alive = alive;
+  unit._rebirthUntil = data.rebirthUntil ?? undefined;
   if (!alive) {
     unit._deathAnimStartedAt = finite(data.deathStartedAt, engine.time);
     // 2026-09-12：服务端没有素材（不知道怎么播死亡动画），统一给 2 秒占位；
@@ -344,6 +348,7 @@ function applySnapshot(view, snapshot, options) {
 
 function applyWorldSnapshot(view, snapshot, { force = false } = {}) {
   if (!view.engine || !snapshot) return;
+  if (snapshot.roomId != null && view.pvp?.roomId != null && Number(snapshot.roomId) !== Number(view.pvp.roomId)) return;
   const seq = Number(snapshot.seq) || 0;
   if (!force && seq && seq <= (view.__pvpAuthoritySeq || 0)) return;
   view.__pvpAuthoritySeq = Math.max(view.__pvpAuthoritySeq || 0, seq);
@@ -375,9 +380,9 @@ function applyWorldSnapshot(view, snapshot, { force = false } = {}) {
   }
   engine.time = nextSnapshotTime;
 
-  const existingUnits = new Map((engine.units ?? []).map((unit) => [Number(unit.__authorityUid ?? unit.uid), unit]));
+  const existingUnits = new Map();
+  for (const unit of engine.units ?? []) existingUnits.set(Number(unit.__authorityUid ?? unit.uid), unit);
   const units = [];
-  const incomingUnitIds = new Set();
   for (const data of snapshot.units ?? []) {
     // 保留服务端为本局选定的障碍类型；客户端不能重新随机或改写共用快照。
     const card = view.db?.getById?.(data.cardId);
@@ -408,10 +413,9 @@ function applyWorldSnapshot(view, snapshot, { force = false } = {}) {
     }
     updateUnitFromSnapshot(view, unit, data, firstSnapshot || force);
     units.push(unit);
-    incomingUnitIds.add(Number(data.uid));
+    existingUnits.delete(Number(data.uid));
   }
-  for (const [uid, unit] of existingUnits) {
-    if (incomingUnitIds.has(uid)) continue;
+  for (const unit of existingUnits.values()) {
     if (unit.alive !== false) {
       unit.alive = false;
       unit.hp = 0;
@@ -623,6 +627,7 @@ async function joinAuthority(view) {
   try {
     const event = view.pvp?.spectator ? 'pvp:authority:spectate' : 'pvp:authority:join';
     const response = await view.pvpSocket.emitAck(event, { roomId: view.pvp?.roomId });
+    if (!view.__pvpAuthorityActive) return;
     if (response?.team) view.pvp.team = response.team;
     if (response?.snapshot) applySnapshot(view, response.snapshot, { force: true });
   } catch (error) {
@@ -634,6 +639,10 @@ function installAuthorityForView(view) {
   if (!view.pvp || view.__pvpAuthorityInstalled) return;
   view.__pvpAuthorityInstalled = true;
   view.__pvpAuthorityActive = true;
+  view.__authorityBattleReport = null;
+  view.__pvpAuthoritySeq = 0;
+  view.__pvpHasAuthoritySnapshot = false;
+  view.__pvpLatestSnapshot = null;
   view.pvpUnsub?.();
   view.pvpUnsub = null;
 
@@ -646,6 +655,7 @@ function installAuthorityForView(view) {
   if (view.pvpSocket?.on) {
     view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => applySnapshot(view, snapshot));
     view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
+      if (!view.__pvpAuthorityActive || (snapshot.roomId != null && view.pvp?.roomId != null && Number(snapshot.roomId) !== Number(view.pvp.roomId))) return;
       applySnapshot(view, snapshot, { force: true });
       scheduleAuthorityResultOverlay(view);
     });
