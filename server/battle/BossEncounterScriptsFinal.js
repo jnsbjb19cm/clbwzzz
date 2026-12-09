@@ -34,7 +34,7 @@ const SCRIPTS = Object.freeze({
       step([single(43, 2)]),
       step([column(2)]),
       step([column(27)]),
-      step([single(20, 1), single(20, 3), randomCells([20, 70], 4)]),
+      step([row(20, 1, 4), row(20, 3, 4), { layout: 'randomChoice', options: [row(70, 0, 4), randomCells(20, 4)] }]),
       step([single(12, 1, { colN: 2 }), single(16, 3, { colN: 4 })]),
       step([single(16, 1)]),
       step([column(12)]),
@@ -288,6 +288,12 @@ function spawnSpec(battle, spec, wave) {
       const col = resolveColumn(battle, laneId, lane, spec);
       spawnOne(battle, spec, laneId, lane, col, wave);
     }
+    return;
+  }
+
+  if (layout === 'randomChoice') {
+    const options = Array.isArray(spec.options) ? spec.options : [];
+    if (options.length) spawnSpec(battle, options[Math.floor(Math.random() * options.length)], wave);
     return;
   }
 
