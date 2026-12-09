@@ -21,14 +21,6 @@ export function unitAnimationTime(engine) {
   return Number.isFinite(engine?.animationTime) ? engine.animationTime : Number(engine?.time) || 0;
 }
 
-/** 多特本体待机固定一个身体帧；呼吸由渲染层的 feet-anchored 微缩放提供，避免整只立绘漂移。 */
-export function shouldHoldDottIdleFrame(unit, state) {
-  const id = Number(unit?.cardId ?? unit?.id ?? unit?.res);
-  const key = String(state || '');
-  const boss = unit?.bossCommanderOnly === true || unit?.isBoss === true || unit?.pvpBoss === true;
-  return id === 75 && boss && key.startsWith('default');
-}
-
 function playbackRateForState(state) {
   if (state === 'attacking' || state === 'jump' || state === 'secondAttackStatus') {
     return ACTION_PLAYBACK_RATE;
@@ -859,7 +851,6 @@ export class UnitAnimPlayer {
 
     const frameDur = 1 / effectiveFrameRate(anim, state);
     const fi = Math.floor(timeSec / frameDur) % anim.frames.length;
-    if (shouldHoldDottIdleFrame(unit, state)) fi = 0;
     const fr = anim.frames[fi];
     const source = frameSource(pack, state, fi, key);
     if (!source?.frame) return false;

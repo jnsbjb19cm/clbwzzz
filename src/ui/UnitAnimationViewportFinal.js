@@ -4,7 +4,6 @@ import {
   isEffectivelyFlying,
   unitAnimPlayer,
   unitAnimationTime,
-  shouldHoldDottIdleFrame,
 } from '../battle/UnitAnimPlayer.js';
 import { unitAnimationSpeed } from '../battle/BattleConfig.js';
 import { installProjectileImpactAlignmentFinal } from '../battle/ProjectileImpactAlignmentFinal.js';
@@ -138,11 +137,9 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     player.clocks.set(clockKey, clock);
   }
 
-  const frameIndex = shouldHoldDottIdleFrame(unit, state)
-    ? 0
-    : ((anim.loop || state === 'underMoving')
-      ? Math.floor(clock / frameDuration) % frameCount
-      : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration))));
+  const frameIndex = (anim.loop || state === 'underMoving')
+    ? Math.floor(clock / frameDuration) % frameCount
+    : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration)));
   const frame = anim.frames[frameIndex];
   if (!frame) return false;
   const source = player.resolveFrameSource?.(pack, state, frameIndex, unit.res);
@@ -162,10 +159,6 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   const boost = Number(pack.meta.scaleBoost) || 1.12;
   const margin = flying ? 0.94 : 0.98;
   let scale = Math.min(boxW / scaleW, boxH / scaleH) * margin * boost;
-  // 多特脚固定，但保留轻微呼吸；缩放围绕脚点，因此不会产生整只 BOSS 的漂移。
-  if (shouldHoldDottIdleFrame(unit, state)) {
-    scale *= 1 + 0.006 * Math.sin(unitAnimationTime(engine) * 2.4);
-  }
 
   const footAnchored = footY != null || FOOT_ANCHOR_RES.has(resNum(unit));
   const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying, attacking: isAttackAnimationState(state) });
