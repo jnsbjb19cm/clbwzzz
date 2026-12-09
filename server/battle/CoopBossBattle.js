@@ -825,11 +825,25 @@ export class CoopBossBattle {
     const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
     let target = null;
 
-    if ((skillId === 523 || skillId === 534 || skillId === 535) && players.length) {
-      const laneCounts = new Map();
-      for (const unit of players) laneCounts.set(unit.lane, (laneCounts.get(unit.lane) || 0) + 1);
-      const lane = [...laneCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-      target = { lane, col: 2 };
+    if ((skillId === 523 || skillId === 534 || skillId === 535 || skillId === 536) && players.length) {
+      if (skillId === 535 || skillId === 536) {
+        const lanePower = new Map();
+        for (const unit of players) {
+          lanePower.set(unit.lane, (lanePower.get(unit.lane) || 0) + Math.max(0, Number(unit.atk) || 0));
+        }
+        const ranked = [...lanePower].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+        const previous = Number(boss._lastIceWheelLane);
+        const preferred = skillId === 536 && ranked.length > 1
+          ? (ranked.find(([lane]) => lane !== previous) || ranked[0])
+          : ranked[0];
+        target = { lane: preferred?.[0] ?? 2, col: 2 };
+        boss._lastIceWheelLane = target.lane;
+      } else {
+        const laneCounts = new Map();
+        for (const unit of players) laneCounts.set(unit.lane, (laneCounts.get(unit.lane) || 0) + 1);
+        const lane = [...laneCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+        target = { lane, col: 2 };
+      }
     }
 
     // 沃里尔的雷鸣之箭：从全屏改为单格，选取玩家最多的线路中血量最高的单位所在格。
@@ -903,8 +917,9 @@ export class CoopBossBattle {
       return;
     }
     if (skillId === 537) {
+      const firebirdDamage = this.difficulty === '普通' ? 35 : effect.damage;
       for (const unit of players) {
-        this.engine.skills.hitUnit(unit, effect.damage * this.difficultyMult);
+        this.engine.skills.hitUnit(unit, firebirdDamage * this.difficultyMult);
         if (!unit.alive || this.engine.isDebuffImmune(unit)) continue;
         unit.dots ??= [];
         unit.dots.push({
@@ -958,9 +973,24 @@ export class CoopBossBattle {
       }
       return;
     }
-    if (skillId === 523 || skillId === 534 || skillId === 535) {
+    if (skillId === 533 || skillId === 534 || skillId === 535 || skillId === 536) {
+      const damage = skillId === 536 ? 45 : effect.damage;
       for (const unit of players.filter((entry) => entry.lane === target?.lane)) {
-        this.engine.skills.hitUnit(unit, effect.damage * this.difficultyMult);
+        this.engine.skills.hitUnit(unit, damage * this.difficultyMult);
+      }
+      return;
+    }
+    if (skillId === 540) {
+      for (const unit of this.activeBossMinions()) {
+        unit.tempAsMsUntil = Math.max(Number(unit.tempAsMsUntil) || 0, this.engine.time + (effect.duration ?? 10));
+        unit.asMsSpeedUp = Number(effect.asMsSpeedUp) || 1.1;
+        unit.asMsAtkMult = Number(effect.asMsAtkMult) || 0.9;
+      }
+      return;
+    }
+    if (skillId === 558) {
+      for (const unit of players) {
+        this.engine.skills.hitUnit(unit, (Number(effect.damage) || 10) * this.difficultyMult);
       }
       return;
     }
@@ -1088,6 +1118,8 @@ export class CoopBossBattle {
       customName: unit.customName || null,
       alive: unit.alive !== false,
       debuffImmuneUntil: round2(unit.debuffImmuneUntil || 0),
+      ...(unit.slowedUntil > 0 ? { slowAtkFactor: unit.slowAtkFactor ?? 0.5 } : {}),
+      ...(unit.resetTorrentUntil > 0 ? { resetTorrentUntil: round2(unit.resetTorrentUntil) } : {}),
       slowedUntil: round2(unit.slowedUntil),
       frozenUntil: round2(unit.frozenUntil),
       stunnedUntil: round2(unit.stunnedUntil),
@@ -1112,7 +1144,7 @@ export class CoopBossBattle {
         Number(unit.stunnedUntil) || 0,
         Number(unit.frozenUntil) || 0,
       )),
-      attackToken: Math.round(Number(unit._attackAnimUntil || 0) * 1000),
+      attackToken: Math.round(Number(unit._attackInstanceTokenTime ?? unit._attackAnimUntil ?? 0) * 1000),
       jumpToken: Math.round(Number(unit._jumpUntil || 0) * 1000),
       forcedToken: Math.round(Number(unit._forcedAnimUntil || 0) * 1000),
       burrowTargetCol: unit._burrowTargetCol ?? null,
