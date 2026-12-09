@@ -21,6 +21,17 @@ export function unitAnimationTime(engine) {
   return Number.isFinite(engine?.animationTime) ? engine.animationTime : Number(engine?.time) || 0;
 }
 
+/**
+ * 多特是脚固定的基地指挥官：待机/掉血待机帧必须固定在首帧，
+ * 只允许技能施法动作变化，不能因为 idle 帧序列让整只 BOSS 左右挪脚。
+ */
+export function shouldFreezeBossIdleFrame(unit, state) {
+  const id = Number(unit?.cardId ?? unit?.id);
+  const key = String(state || '');
+  const boss = unit?.bossCommanderOnly === true || unit?.isBoss === true || unit?.pvpBoss === true;
+  return id === 75 && boss && key.startsWith('default');
+}
+
 function playbackRateForState(state) {
   if (state === 'attacking' || state === 'jump' || state === 'secondAttackStatus') {
     return ACTION_PLAYBACK_RATE;
@@ -850,6 +861,7 @@ export class UnitAnimPlayer {
 
     const frameDur = 1 / effectiveFrameRate(anim, state);
     const fi = Math.floor(timeSec / frameDur) % anim.frames.length;
+    if (shouldFreezeBossIdleFrame(unit, state)) fi = 0;
     const fr = anim.frames[fi];
     const source = frameSource(pack, state, fi, key);
     if (!source?.frame) return false;

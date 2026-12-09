@@ -4,6 +4,7 @@ import {
   isEffectivelyFlying,
   unitAnimPlayer,
   unitAnimationTime,
+  shouldFreezeBossIdleFrame,
 } from '../battle/UnitAnimPlayer.js';
 import { unitAnimationSpeed } from '../battle/BattleConfig.js';
 import { installProjectileImpactAlignmentFinal } from '../battle/ProjectileImpactAlignmentFinal.js';
@@ -137,9 +138,11 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     player.clocks.set(clockKey, clock);
   }
 
-  const frameIndex = (anim.loop || state === 'underMoving')
-    ? Math.floor(clock / frameDuration) % frameCount
-    : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration)));
+  const frameIndex = shouldFreezeBossIdleFrame(unit, state)
+    ? 0
+    : ((anim.loop || state === 'underMoving')
+      ? Math.floor(clock / frameDuration) % frameCount
+      : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration))));
   const frame = anim.frames[frameIndex];
   if (!frame) return false;
   const source = player.resolveFrameSource?.(pack, state, frameIndex, unit.res);
