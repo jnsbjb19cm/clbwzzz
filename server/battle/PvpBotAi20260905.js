@@ -5,6 +5,69 @@ import { DEFAULT_SKILL_LOADOUT, getSkillEffect, getSkillMpCost } from '../../src
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpBotAi20260905');
 const BOT_DECK_IDS = Object.freeze([1, 2, 3, 4, 5, 6, 8, 9, 11, 15, 17, 19, 20, 21, 22, 25, 26, 30, 31, 32, 33, 35, 36, 37, 38]);
+
+// 人机不是随机从全卡池抽卡，而是按 8 张战队卡组和一套对应的天赋/技能 Build 出手。
+// 卡组覆盖前排、对空、控制、治疗和推进，避免整局只刷同一种卡或出现无法使用的卡。
+const BOT_ARCHETYPES = Object.freeze([
+  {
+    key: 'fortress',
+    label: '堡垒反击',
+    deckIds: [2, 21, 4, 9, 17, 22, 30, 31],
+    roleTargets: { guard: 2, ranged: 2, support: 1, moving: 3 },
+    skillIds: [559, 518, 547],
+    talentNodeIds: ['sacred_revival', 'guardian_shield', 'iron_body', 'passive_strong', 'passive_tough'],
+  },
+  {
+    key: 'rush',
+    label: '速攻压制',
+    deckIds: [3, 5, 6, 8, 19, 22, 30, 31],
+    roleTargets: { guard: 1, ranged: 1, support: 1, moving: 5 },
+    skillIds: [537, 541, 517],
+    talentNodeIds: ['firebird', 'war_cry', 'meteor_rain', 'passive_will', 'passive_slay'],
+  },
+  {
+    key: 'siege',
+    label: '重装攻城',
+    deckIds: [2, 21, 9, 20, 25, 27, 35, 22],
+    roleTargets: { guard: 2, ranged: 3, support: 1, moving: 2 },
+    skillIds: [517, 518, 547],
+    talentNodeIds: ['meteor_rain', 'guardian_shield', 'iron_body', 'passive_strong', 'passive_gamble'],
+  },
+  {
+    key: 'control',
+    label: '控场消耗',
+    deckIds: [8, 15, 17, 20, 22, 31, 54, 88],
+    roleTargets: { guard: 1, ranged: 3, support: 1, moving: 3 },
+    skillIds: [539, 550, 518],
+    talentNodeIds: ['fatal_curse', 'illusion', 'guardian_shield', 'passive_focus', 'passive_wisdom'],
+  },
+  {
+    key: 'balanced',
+    label: '均衡推进',
+    deckIds: [2, 8, 9, 17, 21, 22, 30, 36],
+    roleTargets: { guard: 2, ranged: 2, support: 2, moving: 2 },
+    skillIds: [559, 537, 518],
+    talentNodeIds: ['sacred_revival', 'firebird', 'guardian_shield', 'passive_will', 'passive_strong'],
+  },
+]);
+
+function botArchetypeFor(battle, userId) {
+  const seed = Math.abs(Number(userId) || 0) + Math.abs(Number(battle?.roomId) || 0);
+  return BOT_ARCHETYPES[seed % BOT_ARCHETYPES.length];
+}
+
+function botRoleOf(card) {
+  if (!card) return 'support';
+  if (isMovable(card)) return 'moving';
+  if (Number(card.atkStyle) === 1) return 'guard';
+  if (Number(card.viewType) === 4 || Number(card.atk) <= 0) return 'support';
+  return 'ranged';
+}
+
+function isHealerCard(card) {
+  return Number(card?.viewType) === 4;
+}
+
 const BOT_DEPLOY_TIME_SCALE_20260906 = 2;
 
 function scaledDeployDelay(seconds) {
@@ -53,6 +116,9 @@ function stateFor(battle, userId) {
       laneHistory: [],
       laneDeployCount: [0, 0, 0, 0, 0],
       smartDeployPermit: false,
+      archetype: botArchetypeFor(battle, userId),
+      deckIds: [...botArchetypeFor(battle, userId).deckIds],
+      roleTargets: {...botArchetypeFor(battle, userId).roleTargets},
     });
   }
   return battle.__smartBotState.get(id);
@@ -109,40 +175,46 @@ function deploymentReadyAt(battle, userId, state) {
 
 function configureBotSkills(battle, member, state) {
   if (state.skillsConfigured) return;
+  const archetype = state.archetype ?? botArchetypeFor(battle, member.userId);
   const unlocked = new Set(['core']);
   let budget = getTalentPointBudget(member.level);
-  const branches = ['north', 'east', 'south', 'west'];
-  const branch = branches[Math.abs(Number(member.userId)) % branches.length];
-  const builds = {
-    north: [559, 517, 518], east: [537, 517, 541],
-    south: [558, 560, 506], west: [539, 518, 547],
-  };
   const priorityNodes = new Set();
-  const addPath = node => {
+  const addPath = (node) => {
     if (!node || priorityNodes.has(node.id)) return;
-    for (const id of node.prerequisites) addPath(TALENT_NODES.find(n => n.id === id));
+    for (const id of node.prerequisites ?? []) addPath(TALENT_NODES.find((n) => n.id === id));
     priorityNodes.add(node.id);
   };
-  for (const id of builds[branch]) addPath(TALENT_NODES.find(node => node.skillId === id));
+  // 先按卡组对应的主动技能/被动路径点天赋，再用剩余点数补通用战斗被动。
+  for (const nodeId of archetype.talentNodeIds ?? []) addPath(TALENT_NODES.find((node) => node.id === nodeId));
   const priority = [...priorityNodes];
   while (budget > 0) {
-    const eligible = TALENT_NODES.filter(node => !unlocked.has(node.id)
-      && Number(node.cost || 0) <= budget && node.prerequisites.every(id => unlocked.has(id)))
-      .sort((a, b) => (priority.includes(a.id) ? priority.indexOf(a.id) : 999) - (priority.includes(b.id) ? priority.indexOf(b.id) : 999)
-        || Number(b.branch === branch) - Number(a.branch === branch)
-        || Number(Boolean(b.skillId)) - Number(Boolean(a.skillId)));
+    const eligible = TALENT_NODES.filter((node) => !unlocked.has(node.id)
+      && Number(node.cost || 0) <= budget
+      && (node.prerequisites ?? []).every((id) => unlocked.has(id)))
+      .sort((a, b) => (priority.includes(a.id) ? priority.indexOf(a.id) : 999)
+        - (priority.includes(b.id) ? priority.indexOf(b.id) : 999)
+        || Number(Boolean(a.skillId)) - Number(Boolean(b.skillId))
+        || Number(a.cost || 0) - Number(b.cost || 0));
     if (!eligible.length) break;
     const node = eligible[0];
     unlocked.add(node.id);
     budget -= Number(node.cost || 0);
   }
-  const learned = TALENT_NODES.filter(node => node.skillId && unlocked.has(node.id)).map(node => node.skillId);
+  const learned = TALENT_NODES.filter((node) => node.skillId && unlocked.has(node.id))
+    .map((node) => node.skillId);
   const allowed = new Set([...learned, ...DEFAULT_SKILL_LOADOUT.filter(Boolean)]);
-  const preferred = Array.isArray(member.skillLoadout) ? member.skillLoadout
-    : [504, ...builds[branch], 503, ...learned, 505];
-  const loadout = [...new Set(preferred)].filter(id => allowed.has(id) && battle.db.getById(id) && getSkillEffect(id)).slice(0, 6);
+  // 电脑不会硬塞未解锁技能；优先带本套路的主动技能，再补默认保命/控制技能。
+  const skillPriority = [504, ...(archetype.skillIds ?? []), 503, ...learned, 505];
+  const preferred = Array.isArray(member.skillLoadout) && member.skillLoadout.length
+    ? member.skillLoadout
+    : skillPriority;
+  const loadout = [...new Set(preferred)]
+    .filter((id) => allowed.has(Number(id)) && battle.db.getById(id) && getSkillEffect(id))
+    .slice(0, 6);
   battle.setSkillLoadout(member.userId, [...loadout, ...Array(6 - loadout.length).fill(null)]);
   battle.setPlayerTalentBonus?.(member.userId, calculateTalentBonus(unlocked));
+  state.talentNodes = [...unlocked];
+  state.activeSkillIds = [...loadout];
   state.skillsConfigured = true;
 }
 
@@ -154,12 +226,17 @@ function chooseDeployment(battle, userId, state) {
   const personalFixed = personalUnits.length - personalMoving;
   const serverCooldowns = battle.publicDeployCooldowns?.(userId) || {};
   const resource = battle.resourcesOf(userId);
-  const legal = BOT_DECK_IDS.map(id => battle.db.getById(id))
+  // 每个 Bot 使用一套 8 卡卡组；卡组内部按角色配额出牌，不抽取全卡池。
+  const legal = (state.deckIds ?? BOT_DECK_IDS).map(id => battle.db.getById(id))
     .filter(isDirectDeployCard)
-    .filter(card => card.id !== 35 && card.id !== 38 && cardQuality(card) <= 4)
     .filter(card => now >= Number(state.cardReadyAt.get(Number(card.id)) || 0))
     .filter(card => !(serverCooldowns[card.id] > 0) && affordable(battle, userId, card));
   const choices = [];
+  const roleCounts = { guard: 0, ranged: 0, support: 0, moving: 0 };
+  for (const unit of personalUnits) {
+    const card = battle.db.getById(Number(unit.cardId));
+    roleCounts[botRoleOf(card)] += 1;
+  }
   // 前排、支援、推进轮流补位；轮次只影响优先级，资源/CD 不足时仍可选其他合法卡。
   const formation = ['guard', 'support', 'moving', 'moving', 'support'];
   const preferredRole = personalMoving === 0 && personalFixed >= 2 ? 'moving'
@@ -177,21 +254,34 @@ function chooseDeployment(battle, userId, state) {
       const traits = getCardTraits(card.id) || {};
       const movable = isMovable(card);
       const guard = Number(card.atkStyle) === 1;
-      const healer = Number(card.viewType) === 4;
+      const healer = isHealerCard(card);
       const antiAir = Boolean(traits.antiAir) || Number(card.viewType) === 6;
       const cost = battle.deployCost(card);
       const urgent = stats.enemyNearBase > 0;
-      if (guard && !urgent && defenders) continue;
-      if (healer && wounded < 2 && (stats.own.length < 2 || stats.own.some(u => u.viewType === 4))) continue;
+      const role = botRoleOf(card);
+      const sameCardCount = personalUnits.filter(u => Number(u.cardId) === Number(card.id)).length;
+      // 同一张卡最多保留 2 个；治疗/防御卡按角色配额，不因为某一路暂时空闲就无限叠。
+      if (sameCardCount >= 2) continue;
+      if (guard && !urgent && roleCounts.guard >= (state.roleTargets?.guard ?? 1)) continue;
+      if (healer && supports >= 1 && !urgent) continue;
+      if (healer && wounded < 1 && !urgent) continue;
       if (!urgent && personalUnits.length >= 2 && ((cost.sun > 0 && resource.sun - cost.sun < 2) || (cost.food > 0 && resource.food - cost.food < 2))) continue;
       let score = stats.enemyNearBase * 8 + stats.enemy.length * 2 - stats.own.length * 1.2;
       // 保证人机也会按正常比例放怪物卡：当前怪物卡占比低于约 1/3 时提高选择权重。
       if (isMonsterCard(card) && state.monsterDeployCount < Math.max(1, Math.floor((state.deployCount + 1) / 3))) {
         score += 28;
       }
-      const role = movable ? 'moving' : guard ? 'guard' : 'support';
-      if (role === preferredRole) score += 32;
-      if (lane === homeLane) score += 5;
+      const roleTarget = Number(state.roleTargets?.[role] ?? 1);
+      const roleCount = Number(roleCounts[role] || 0);
+      if (role === preferredRole) score += 24;
+      if (roleCount < roleTarget) score += (roleTarget - roleCount) * 15;
+      else score -= (roleCount - roleTarget + 1) * 12;
+      if (sameCardCount) score -= 9;
+      // 新卡优先铺到还没人守的路；同一路过多单位不再加钱。
+      score -= Math.max(0, Number(state.laneDeployCount[lane] || 0)) * 2.2;
+      if (!stats.own.length) score += 5;
+      if (!stats.own.length && stats.enemy.length) score += 3;
+      if (lane === homeLane) score += 3;
       score += Math.min(25, stats.enemy.reduce((sum, unit) => sum + strategicThreat(unit), 0) / 2);
       if (guard && !defenders) score += supports ? 18 : 8;
       if (!movable && !guard && !supports) score += defenders ? 22 : 6;
@@ -211,7 +301,6 @@ function chooseDeployment(battle, userId, state) {
       if (healer) score += wounded >= 2 ? wounded * 5 : -6;
       if (traits.doubleVsDefender && stats.enemy.some(u => u.atkStyle === 1)) score += 8;
       if (card.id === 25 && stats.enemy.length >= 3) score += 7;
-      if (stats.own.some(u => Number(u.cardId) === Number(card.id))) score -= 4;
       score += Math.min(4, Number(card.atk || 0) / 8) - (cost.sun + cost.food) * 0.06;
       score += Math.random() * 1.5;
       for (const [index, col] of candidateCols(team, movable, guard, stats).entries()) {
@@ -243,7 +332,10 @@ function trySmartSkill(battle, member, state) {
   const maxHp = team === 'blue' ? battle.engine.heroMaxHp : battle.engine.enemyHeroMaxHp;
   const skills = battle.skillStateOf(userId);
   if (skills.pending.length || now < (state.skillReadyAt || 0) || now < (battle.__botTeamSkillReadyAt?.get(team) || 0)) return;
-  const reserve = Math.max(35, [503, 504].filter(id => skills.loadout.includes(id)).reduce((sum, id) => sum + getSkillMpCost(battle.db.getById(id), skills.mpDiscounts, skills), 0));
+  // 只预留最高的一发保命技能，不能把 503/504 的 MP 相加后永远不敢放技能。
+  const reserve = Math.max(35, ...[503, 504]
+    .filter(id => skills.loadout.includes(id))
+    .map(id => getSkillMpCost(battle.db.getById(id), skills.mpDiscounts, skills)));
   battle.__botEffectUntil ??= new Map();
   const emergency = danger > 0 && hp < maxHp * 0.25;
   if (state.deployCount === 0 && !emergency) return;
@@ -268,24 +360,24 @@ function trySmartSkill(battle, member, state) {
     if (skills.mp < mpCost) continue;
     if ((!emergency && skills.mp - mpCost < reserve) || now < (battle.__botEffectUntil.get(team + ':' + effect.kind) || 0)) continue;
     let score = 0, target = null, focusUid = null;
-    if (effect.kind === 'heal_hero' && ((hp < maxHp * 0.55 && maxHp - hp >= effect.amount) || emergency)) score = 20 + danger;
-    if (effect.kind === 'freeze_all_enemies' && (danger >= 3 || (enemies.length >= 6 && own.length >= 3) || (own.length >= 2 && enemies.some(u => strategicThreat(u) >= 50 && focusAvailable(u)))) && enemies.some(u => !(u.frozenUntil > now))) score = 12 + danger;
+    if (effect.kind === 'heal_hero' && ((hp < maxHp * 0.72 && maxHp - hp >= effect.amount * 0.55) || emergency)) score = 20 + danger;
+    if (effect.kind === 'freeze_all_enemies' && (danger >= 2 || (enemies.length >= 5 && own.length >= 2) || (own.length >= 1 && enemies.some(u => strategicThreat(u) >= 50 && focusAvailable(u)))) && enemies.some(u => !(u.frozenUntil > now))) score = 12 + danger;
     if (['buff_max_hp', 'buff_atk_allies', 'buff_as_ms'].includes(effect.kind)
-      && own.filter(u => u.atk > 0 && enemies.some(e => e.lane === u.lane && Math.abs(e.col - u.col) < 3)).length >= 3) score = 8;
+      && own.filter(u => u.atk > 0 && enemies.some(e => e.lane === u.lane && Math.abs(e.col - u.col) < 3)).length >= 2) score = 8;
     if (effect.kind === 'base_invulnerable' && emergency) score = 28;
-    if (effect.kind === 'invuln_all_allies' && own.filter(u => u.hp < u.maxHp * 0.4).length >= 3 && danger) score = 16;
+    if (effect.kind === 'invuln_all_allies' && own.filter(u => u.hp < u.maxHp * 0.5).length >= 2 && danger) score = 16;
     if (effect.kind === 'enemy_hero_damage' && (team === 'blue' ? battle.engine.enemyHeroHp : battle.engine.heroHp) <= effect.damage) score = 30;
-    if (['damage_all_enemies', 'firebird', 'fatal_curse', 'thunderstorm'].includes(effect.kind) && enemies.length >= 4) {
+    if (['damage_all_enemies', 'firebird', 'fatal_curse', 'thunderstorm'].includes(effect.kind) && enemies.length >= 3) {
       const damage = Number(effect.damage || 0) + Number(effect.burnDps || effect.dps || 0) * Math.min(5, Number(effect.burnSec || effect.duration || 0));
       const value = enemies.reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
-      if (value >= mpCost * 6 || (effect.kind === 'thunderstorm' && danger >= 3)) score = 15 + enemies.length + Math.min(10, value / 100);
+      if (value >= mpCost * 4 || (effect.kind === 'thunderstorm' && danger >= 2)) score = 15 + enemies.length + Math.min(10, value / 100);
     }
     if (['damage_all_enemies', 'firebird'].includes(effect.kind)) {
       const threat = enemies.find(u => strategicThreat(u) > 0 && focusAvailable(u) && u.hp <= Number(effect.damage) && own.length >= 2);
       if (threat) { score = 35 + strategicThreat(threat); focusUid = threat.uid; }
     }
-    if (effect.kind === 'phase_out_enemies' && danger >= 3 && own.length >= 2) score = 16 + danger;
-    if (['heal_all_allies', 'sacred_revival'].includes(effect.kind) && own.filter(u => u.hp < u.maxHp * 0.6).length >= 2) score = 10;
+    if (effect.kind === 'phase_out_enemies' && danger >= 2 && own.length >= 1) score = 16 + danger;
+    if (['heal_all_allies', 'sacred_revival'].includes(effect.kind) && own.filter(u => u.hp < u.maxHp * 0.7).length >= 2) score = 10;
     if (effect.needsTarget && enemies.length) {
       const ranked = enemies.filter(focusAvailable).map(u => ({ u, threat: strategicThreat(u), hits: enemies.filter(v => effect.kind === 'row_damage'
         ? v.lane === u.lane : effect.kind === 'fire_wall' ? Math.abs(v.col - u.col) < 0.55 : Math.abs(v.lane - u.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
@@ -301,7 +393,7 @@ function trySmartSkill(battle, member, state) {
         .reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
       const priorityKill = best.threat > 0 && damage >= best.u.hp && own.length >= 1;
       const priorityStrike = priorityKill || (best.threat >= 50 && own.length >= 2 && damage >= best.u.hp * 0.35);
-      if (priorityStrike || (best.hits >= 2 && returnValue >= Math.max(80, mpCost * 6)) || (emergency && best.u.hp <= damage)) {
+      if (priorityStrike || (best.hits >= 2 && returnValue >= Math.max(60, mpCost * 4)) || (emergency && best.u.hp <= damage)) {
         score = priorityStrike ? 35 + best.threat : 6 + best.hits;
         if (damage >= best.u.hp) focusUid = best.u.uid;
         target = { lane: Math.max(0, Math.min(4, Math.floor(best.u.lane))), col: Math.max(0, Math.min(11, Math.floor(best.u.col))) };
@@ -316,10 +408,10 @@ function trySmartSkill(battle, member, state) {
     const cast = battle.castSkill(userId, choice);
     if (choice.focusUid != null) battle.__botFocusUntil.set(team + ':' + choice.focusUid, Math.max(now + 2, Number(cast?.applyAt || now) + 0.5));
     state.lastSkillId = choice.skillId;
-    // 人机技能最多每 60 秒释放一次，避免玩家面对人机时被连续技能压制。
-    state.skillReadyAt = now + 60;
+    // 正常由每个技能自己的冷却约束；这里只避免同一队多个人机同 tick 连刷。
+    state.skillReadyAt = now + 3.5;
     battle.__botTeamSkillReadyAt ??= new Map();
-    battle.__botTeamSkillReadyAt.set(team, now + 60);
+    battle.__botTeamSkillReadyAt.set(team, now + 5);
     const effect = getSkillEffect(choice.skillId);
     battle.__botEffectUntil.set(team + ':' + effect.kind, now + Math.max(5, effect.duration || effect.freezeSec || 0));
   } catch { /* 正常技能接口负责装备、MP、冷却及落点校验。 */ }
