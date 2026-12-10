@@ -12,10 +12,14 @@ export function battleHandPreview(view, index) {
   if (!entry) return null;
   const { card, instance } = entry;
   const quality = normalizeBattleCraftQuality(instance?.craftQuality);
+  const base = calculateCardStats(card, quality, 0);
   const stats = calculateCardStats(card, quality, instance?.star ?? instance?.strengthLv ?? 0);
-  // 和背包/图鉴显示完全一致：只展示卡牌自身最终数值，不把战斗天赋混进卡面数值。
-  const atk = ceilCardStat(stats.atk);
-  const hp = Math.max(1, ceilCardStat(stats.hp));
+  // 战斗内的卡面攻击/生命要把实际生效的战斗天赋算进去。
+  let atk = ceilCardStat(stats.atk);
+  let hp = Math.max(1, ceilCardStat(stats.hp));
+  const bonus = engine.talentBonus ?? {};
+  if (bonus.atkPct > 0) atk = ceilCardStat(atk * (1 + bonus.atkPct / 100));
+  if (bonus.hpPct > 0) hp = ceilCardStat(hp + ceilCardStat(hp * bonus.hpPct / 100));
   let status = '可放置', ready = false;
   const cost = engine.getDeployCost(card);
   if (view.pvp?.spectator) status = '观战中，不能放置';
@@ -34,18 +38,20 @@ export function battleHandPreview(view, index) {
     } finally { engine.lastDeployError = previousError; }
     if (!ready) status = Number(card.id) === 38 ? '没有可放置的敌方目标' : '当前没有可放置的位置';
   }
-  return {card, quality, atk, hp, cooldown:stats.cd, status, ready};
+  return {card, quality, base, atk, hp, cooldown:stats.cd, status, ready};
 }
 
 function markup(preview, index) {
-  const {card, quality, atk, hp, cooldown, status, ready} = preview;
+  const {card, quality, base, atk, hp, cooldown, status, ready} = preview;
+  const delta = value => value ? text(value > 0 ? `(+${number(value)})` : number(value), 'hand-tip-bonus') : '';
+  const attribute = (label, original, actual) => `<div class="hand-tip-stat">${text(`${label}:${number(original)}`)}${delta(ceilCardStat(actual - original))}</div>`;
   const traitLines = Array.from(`特技:${card.trait || card.desc || '暂无'}`).reduce((lines, ch, i) => {
     if (i % 22 === 0) lines.push(''); lines[lines.length - 1] += ch; return lines;
   }, []);
   return `<div>${text(`快捷键:${(index + 1) % 10}`)}</div>
     <div style="color:${escape(resolveCraftQuality(quality).color)}">${text(`${formatCraftCardName(quality, card.name)}[${card.quality}级卡]`)}</div>
-    <div class="hand-tip-stat">${text(`攻击:${number(atk)}`)}</div>
-    <div class="hand-tip-stat">${text(`生命:${hp}`)}</div>
+    ${attribute('攻击', ceilCardStat(base.atk), atk)}
+    ${attribute('生命', Math.max(1, ceilCardStat(base.hp)), hp)}
     <div class="hand-tip-stat">${text(`冷却时间:${number(cooldown)}秒`)}</div>
     <div class="hand-tip-trait">${traitLines.map(line => text(line)).join('<br>')}</div>
     <div class="hand-tip-status ${ready ? 'ready' : 'blocked'}">${text(status)}</div>`;
