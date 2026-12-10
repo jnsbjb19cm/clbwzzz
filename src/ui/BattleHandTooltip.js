@@ -43,8 +43,13 @@ export function battleHandPreview(view, index) {
 
 function markup(preview, index) {
   const {card, quality, base, atk, hp, cooldown, status, ready} = preview;
-  const delta = value => value ? text(value > 0 ? `(+${number(value)})` : number(value), 'hand-tip-bonus') : '';
-  const attribute = (label, original, actual) => `<div class="hand-tip-stat">${text(`${label}:${number(original)}`)}${delta(ceilCardStat(actual - original))}</div>`;
+  const delta = value => {
+    const v = Number(value);
+    if (!Number.isFinite(v) || Math.abs(v) < 1e-9) return '';
+    const amount = number(Math.abs(v));
+    return text(v > 0 ? `(+${amount})` : `(-${amount})`, 'hand-tip-bonus');
+  };
+  const attribute = (label, original, actual) => `<div class="hand-tip-stat">${text(`${label}:${number(original)}`)}${delta(actual - original)}</div>`;
   const traitLines = Array.from(`特技:${card.trait || card.desc || '暂无'}`).reduce((lines, ch, i) => {
     if (i % 22 === 0) lines.push(''); lines[lines.length - 1] += ch; return lines;
   }, []);
@@ -52,7 +57,7 @@ function markup(preview, index) {
     <div style="color:${escape(resolveCraftQuality(quality).color)}">${text(`${formatCraftCardName(quality, card.name)}[${card.quality}级卡]`)}</div>
     ${attribute('攻击', ceilCardStat(base.atk), atk)}
     ${attribute('生命', Math.max(1, ceilCardStat(base.hp)), hp)}
-    <div class="hand-tip-stat">${text(`冷却时间:${number(cooldown)}秒`)}</div>
+    <div class="hand-tip-stat">${text(`冷却时间:${number(base.cd)}秒`)}${delta(cooldown - base.cd)}</div>
     <div class="hand-tip-trait">${traitLines.map(line => text(line)).join('<br>')}</div>
     <div class="hand-tip-status ${ready ? 'ready' : 'blocked'}">${text(status)}</div>`;
 }
