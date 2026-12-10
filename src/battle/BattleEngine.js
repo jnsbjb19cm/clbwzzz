@@ -1010,6 +1010,9 @@ export class BattleEngine {
     this.updateFloats(dt);
     this.updateDeployEffects(dt);
     this.updateFx(dt);
+    // 兜底：少数伤害路径只把 alive 置 false，未走 onUnitDeath。
+    // 软泥忍者怪必须在这里补结算一次死亡分身；onUnitDeath 自身用 _deathResolved 去重。
+    this.resolveSlimeNinjaSplits();
     this.units = this.units.filter(
       (u) => u.alive || (u._deathUntil && this.time < u._deathUntil),
     );
@@ -1020,8 +1023,17 @@ export class BattleEngine {
     this.checkEnd();
   }
 
+  resolveSlimeNinjaSplits() {
+    for (const unit of [...this.units]) {
+      if (!unit.alive && unit.cardId === 28 && !unit._deathResolved && !unit._charmRemoved) {
+        this.onUnitDeath(unit);
+      }
+    }
+  }
+
   processBattleTick() {
     this.battleTick++;
+    this.resolveSlimeNinjaSplits();
     this.updateMaxHpAuras();
     const snapshot = [...this.units];
 
@@ -1113,6 +1125,7 @@ export class BattleEngine {
       unit.renderY = unit.lane;
     }
 
+    this.resolveSlimeNinjaSplits();
     this.units = this.units.filter(
       (u) => u.alive || (u._deathUntil && this.time < u._deathUntil),
     );
@@ -2255,12 +2268,18 @@ export class BattleEngine {
     unit._deathResolved = true;
     this.rollDeathDrop(unit);
 
-    // 软泥忍者怪：死亡后分身出2只小软泥（减速/冻结等状态不阻止分身）
-    if (unit.cardId === 28) {
-      for (let i = 0; i < 2; i++) this.spawnSummon(29, unit.lane, unit.col, unit.team, {
-        pvpBossMinion: Boolean(unit.pvpBossMinion),
-        pvpOwnerUserId: unit.pvpOwnerUserId ?? null,
-      });
+    // 软泥忍者怪：非冰冻死亡固定分身出2只小软泥；冰冻死亡不分裂。
+    // 用独立标记保证死亡入口漏调 onUnitDeath 时也只补分裂一次。
+    if (unit.cardId === 28 && !unit._slimeSplitResolved) {
+      unit._slimeSplitResolved = true;
+      const frozenAtDeath = Boolean(unit._deathFrozen)
+        || Boolean(unit.frozenUntil && this.time < unit.frozenUntil);
+      if (!frozenAtDeath) {
+        for (let i = 0; i < 2; i++) this.spawnSummon(29, unit.lane, unit.col, unit.team, {
+          pvpBossMinion: Boolean(unit.pvpBossMinion),
+          pvpOwnerUserId: unit.pvpOwnerUserId ?? null,
+        });
+      }
     }
     // 真·西瓜太郎：死亡后爆炸，对周围3x3格范围内敌方单位造成伤害。
     // 2026-10-07（要求）：爆炸伤害 = 1.5 倍单次攻击（原来 1 倍，和普通一拳一样没打击感）。
