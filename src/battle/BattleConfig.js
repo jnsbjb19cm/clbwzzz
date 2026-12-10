@@ -284,11 +284,12 @@ export function roundBattleAmount(n) {
 export function formatBattleAmount(n) {
   // 2026-10-15 定案：不取整；整数不带小数，有小数则**保留 1 位（四舍五入）**。
   // 例：10 -> "10"、10.08 -> "10.1"、5.5 -> "5.5"、12.96 -> "13"、0.4 -> "0.4"。
-  const v = roundBattleAmount(n);
+  const v = Number(n);
   if (!Number.isFinite(v)) return '0';
   if (Number.isInteger(v)) return String(v);
-  // 追加要求：**不四舍五入，直接进位（向上取整到 1 位小数）** —— 否则精良/普通这种小差距会被磨平。
-  const one = Math.ceil(v * 10) / 10;
+  // 追加要求：**不四舍五入，直接进位（向上取整到 1 位小数）**。
+  // 这里直接从原值进位，不能先 round 到两位，否则 10.3001 会被错误显示成 10.3。
+  const one = Math.ceil((v - 1e-9) * 10) / 10;
   return Number.isInteger(one) ? String(one) : one.toFixed(1);
 }
 

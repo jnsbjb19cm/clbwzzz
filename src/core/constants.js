@@ -174,6 +174,13 @@ export const DEFENSE_CARD_IDS = new Set([2, 11, 21, 34, 88, 90]);
  *   hp  = card_hp × [P + 0.08n1 + Kh(0.04n2 + 0.015n3 + 0.035n12)] 防御
  *   固定攻击 R=0；CD 2/4星各-1，最低6秒。
  */
+function ceilCardStatValue(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const snapped = Math.round(n * 10 * 1e6) / 1e6;
+  return Math.ceil(snapped - 1e-9) / 10;
+}
+
 export function calcCardStats(card, craftQuality, stars) {
   const Q = clampBalanceStars(stars);
   const quality = normalizeCraftQuality(craftQuality);
@@ -189,9 +196,9 @@ export function calcCardStats(card, craftQuality, stars) {
   const hpMult = getInstanceHpMultiplier(quality, Q, defense, 0, hpCoeff);
   const R = 0;
   return {
-    atk: Math.round(baseAtk * mult * 100) / 100,
-    hp: Math.round(baseHp * hpMult * 100) / 100,
-    cd: Math.max(6, baseCd - M),
+    atk: ceilCardStatValue(baseAtk * mult),
+    hp: ceilCardStatValue(baseHp * hpMult),
+    cd: Math.max(6, ceilCardStatValue(baseCd - M)),
     atkBase: baseAtk,
     hpBase: baseHp,
     cdBase: baseCd,

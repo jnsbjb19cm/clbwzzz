@@ -53,7 +53,7 @@ import { skipsNeutralPrimary, Projectile, resolveProjectileHit } from './Project
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
 import { WaveManager } from './WaveManager.js';
 import { attackColdBrew, COLD_BREW_CARD_ID } from './ColdBrewMachine.js';
-import { calculateCardStats } from './CardStatFormula.js';
+import { calculateCardStats, ceilCardStat } from './CardStatFormula.js';
 import { adventurePlacementCells, adventureQuality, ADVENTURE_ENEMY_HP_SCALE, adventureBaseHp } from '../data/AdventureCampaign.js';
 import { adventureReinforceAliveCap, adventureFieldSchedule } from '../data/AdventureStageDesign.js';
 import { getCardTraits, getAttackPattern, isSuicideCard } from '../core/CardTraitRegistry.js';
@@ -2874,13 +2874,13 @@ export class BattleEngine {
     if (!unit || unit.team !== 'player' || !this.talentBonus) return;
     const { atkPct, hpPct } = this.talentBonus;
     if (atkPct > 0) {
-      unit.atk = roundBattleAmount(unit.atk * (1 + atkPct / 100));
+      unit.atk = ceilCardStat(unit.atk * (1 + atkPct / 100));
       unit.baseAtk = unit.atk;
     }
     if (hpPct > 0) {
-      const add = roundBattleAmount(unit.maxHp * hpPct / 100);
-      unit.maxHp = roundBattleAmount(unit.maxHp + add);
-      unit.hp = roundBattleAmount(unit.hp + add);
+      const add = ceilCardStat(unit.maxHp * hpPct / 100);
+      unit.maxHp = ceilCardStat(unit.maxHp + add);
+      unit.hp = ceilCardStat(unit.hp + add);
     }
   }
 

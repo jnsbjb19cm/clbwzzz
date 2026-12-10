@@ -20,6 +20,18 @@ export function getBattleQualityMultiplier(value) {
   return CRAFT_QUALITY_MULTIPLIER[normalizeBattleCraftQuality(value)];
 }
 
+/**
+ * 卡牌面板与战斗实例共用：所有卡牌数值只保留 1 位小数，并且小数直接向上进位。
+ * 例：10.01 → 10.1；10.10 → 10.1；10.11 → 10.2。
+ */
+export function ceilCardStat(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const scaled = n * 10;
+  const snapped = Math.round(scaled * 1e6) / 1e6;
+  return Math.ceil(snapped - 1e-9) / 10;
+}
+
 export function getStarAttackBonus(_stars) {
   // 第四轮 T1：取消全部固定攻击奖励，改由成长曲线与品质倍率承担。
   return 0;
@@ -80,12 +92,12 @@ export function calculateCardStats(card, craftQuality = 2, stars = 0, attributeR
   // 原始攻击为0的辅助/治疗卡，即使品质、星级、属性洗练都很高，也必须保持0攻击。
   // 固定攻击奖励 R 在品质、强化及洗练全部倍率之后相加，永不被放大。
   const attack = baseAtk > 0
-    ? Math.round((baseAtk * mult * atkRollMult + R) * 100) / 100
+    ? ceilCardStat(baseAtk * mult * atkRollMult + R)
     : 0;
   // 当前没有固定生命里程碑奖励；生命仅放大基础血量，旧 V 不再进入倍率。
   // 将来若增加固定生命奖励，应在此表达式末尾另行相加（洗练之后）。
-  const hp = Math.round(baseHp * hpMult * hpRollMult * 100) / 100;
-  const cooldown = Math.max(6, Math.round(Math.max(0, baseCooldown - M) * cdRollMult * 100) / 100);
+  const hp = ceilCardStat(baseHp * hpMult * hpRollMult);
+  const cooldown = Math.max(6, ceilCardStat(Math.max(0, baseCooldown - M) * cdRollMult));
 
   return Object.freeze({
     atk: attack,
