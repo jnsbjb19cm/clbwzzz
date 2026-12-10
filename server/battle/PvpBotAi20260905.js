@@ -14,40 +14,40 @@ const BOT_ARCHETYPES = Object.freeze([
     label: '堡垒反击',
     deckIds: [2, 21, 4, 9, 17, 22, 30, 31],
     roleTargets: { guard: 2, ranged: 2, support: 1, moving: 3 },
-    skillIds: [559, 518, 547],
-    talentNodeIds: ['sacred_revival', 'guardian_shield', 'iron_body', 'passive_strong', 'passive_tough'],
+    skillIds: [506, 559, 518, 517],
+    talentNodeIds: ['lightning_hammer', 'sacred_revival', 'guardian_shield', 'meteor_rain', 'passive_strong', 'passive_tough'],
   },
   {
     key: 'rush',
     label: '速攻压制',
-    deckIds: [3, 5, 6, 8, 19, 22, 30, 31],
+    deckIds: [3, 5, 6, 8, 9, 22, 30, 31],
     roleTargets: { guard: 1, ranged: 1, support: 1, moving: 5 },
-    skillIds: [537, 541, 517],
-    talentNodeIds: ['firebird', 'war_cry', 'meteor_rain', 'passive_will', 'passive_slay'],
+    skillIds: [526, 537, 541],
+    talentNodeIds: ['thunder_arrow', 'firebird', 'war_cry', 'passive_will', 'passive_slay'],
   },
   {
     key: 'siege',
     label: '重装攻城',
     deckIds: [2, 21, 9, 20, 25, 27, 35, 22],
     roleTargets: { guard: 2, ranged: 3, support: 1, moving: 2 },
-    skillIds: [517, 518, 547],
-    talentNodeIds: ['meteor_rain', 'guardian_shield', 'iron_body', 'passive_strong', 'passive_gamble'],
+    skillIds: [506, 517, 518],
+    talentNodeIds: ['lightning_hammer', 'meteor_rain', 'guardian_shield', 'passive_strong', 'passive_gamble'],
   },
   {
     key: 'control',
     label: '控场消耗',
     deckIds: [8, 15, 17, 20, 22, 31, 54, 88],
     roleTargets: { guard: 1, ranged: 3, support: 1, moving: 3 },
-    skillIds: [539, 550, 518],
-    talentNodeIds: ['fatal_curse', 'illusion', 'guardian_shield', 'passive_focus', 'passive_wisdom'],
+    skillIds: [529, 539, 550],
+    talentNodeIds: ['rock_break', 'fatal_curse', 'illusion', 'passive_focus', 'passive_wisdom'],
   },
   {
     key: 'balanced',
     label: '均衡推进',
     deckIds: [2, 8, 9, 17, 21, 22, 30, 36],
     roleTargets: { guard: 2, ranged: 2, support: 2, moving: 2 },
-    skillIds: [559, 537, 518],
-    talentNodeIds: ['sacred_revival', 'firebird', 'guardian_shield', 'passive_will', 'passive_strong'],
+    skillIds: [506, 559, 537],
+    talentNodeIds: ['lightning_hammer', 'sacred_revival', 'firebird', 'passive_will', 'passive_strong'],
   },
 ]);
 
@@ -68,7 +68,9 @@ function isHealerCard(card) {
   return Number(card?.viewType) === 4;
 }
 
-const BOT_DEPLOY_TIME_SCALE_20260906 = 2;
+const BOT_DEPLOY_TIME_SCALE_20260906 = 1.5;
+// 人机必须至少有一个低费攻击技能，避免低等级/天赋不足时只会防守。
+const BOT_BASIC_ATTACK_SKILL_IDS = Object.freeze([506]);
 
 function scaledDeployDelay(seconds) {
   return Math.max(0, Number(seconds) || 0) * BOT_DEPLOY_TIME_SCALE_20260906;
@@ -202,9 +204,9 @@ function configureBotSkills(battle, member, state) {
   }
   const learned = TALENT_NODES.filter((node) => node.skillId && unlocked.has(node.id))
     .map((node) => node.skillId);
-  const allowed = new Set([...learned, ...DEFAULT_SKILL_LOADOUT.filter(Boolean)]);
+  const allowed = new Set([...learned, ...DEFAULT_SKILL_LOADOUT.filter(Boolean), ...BOT_BASIC_ATTACK_SKILL_IDS]);
   // 电脑不会硬塞未解锁技能；优先带本套路的主动技能，再补默认保命/控制技能。
-  const skillPriority = [504, ...(archetype.skillIds ?? []), 503, ...learned, 505];
+  const skillPriority = [504, ...(archetype.skillIds ?? []), ...BOT_BASIC_ATTACK_SKILL_IDS, 503, ...learned, 505];
   const preferred = Array.isArray(member.skillLoadout) && member.skillLoadout.length
     ? member.skillLoadout
     : skillPriority;
@@ -238,7 +240,7 @@ function chooseDeployment(battle, userId, state) {
     roleCounts[botRoleOf(card)] += 1;
   }
   // 前排、支援、推进轮流补位；轮次只影响优先级，资源/CD 不足时仍可选其他合法卡。
-  const formation = ['guard', 'support', 'moving', 'moving', 'support'];
+  const formation = ['guard', 'ranged', 'moving', 'ranged', 'support'];
   const preferredRole = personalMoving === 0 && personalFixed >= 2 ? 'moving'
     : personalFixed === 0 && personalMoving >= 2 ? 'support'
       : formation[state.deployCount % formation.length];
@@ -303,8 +305,9 @@ function chooseDeployment(battle, userId, state) {
       if (card.id === 25 && stats.enemy.length >= 3) score += 7;
       score += Math.min(4, Number(card.atk || 0) / 8) - (cost.sun + cost.food) * 0.06;
       score += Math.random() * 1.5;
-      for (const [index, col] of candidateCols(team, movable, guard, stats).entries()) {
-        if (!movable && (battle.engine.getUnitsAt?.(lane, col) || []).some(u => u.alive && !u.pvpNeutral && !u.isMovable?.())) continue;
+      for (const [index, col] of candidateCols(team, movable, guard, stats, role).entries()) {
+        // 所有类型都优先选空格，避免把远程/静态卡塞到已有单位格上造成无效放卡。
+        if ((battle.engine.getUnitsAt?.(lane, col) || []).some(u => u.alive && !u.pvpNeutral)) continue;
         choices.push({ card, lane, col, score: score - index });
       }
     }
@@ -339,6 +342,8 @@ function trySmartSkill(battle, member, state) {
   battle.__botEffectUntil ??= new Map();
   const emergency = danger > 0 && hp < maxHp * 0.25;
   if (state.deployCount === 0 && !emergency) return;
+  // 开局先出牌和建立阵型，前 20 秒没有基地急救时不空放技能。
+  if (now < (Number(state.startedAt) || 0) + 20 && !emergency) return;
   battle.__botFocusUntil ??= new Map();
   const alliedCasts = [...battle.skillStates.values()].flatMap(skill => skill.pending ?? []).filter(cast => cast.team === team);
   const alreadyCovered = unit => alliedCasts.some(cast => {
@@ -367,17 +372,25 @@ function trySmartSkill(battle, member, state) {
     if (effect.kind === 'base_invulnerable' && emergency) score = 28;
     if (effect.kind === 'invuln_all_allies' && own.filter(u => u.hp < u.maxHp * 0.5).length >= 2 && danger) score = 16;
     if (effect.kind === 'enemy_hero_damage' && (team === 'blue' ? battle.engine.enemyHeroHp : battle.engine.heroHp) <= effect.damage) score = 30;
-    if (['damage_all_enemies', 'firebird', 'fatal_curse', 'thunderstorm'].includes(effect.kind) && enemies.length >= 3) {
+    if (['damage_all_enemies', 'firebird', 'fatal_curse', 'thunderstorm'].includes(effect.kind) && enemies.length >= 2) {
       const damage = Number(effect.damage || 0) + Number(effect.burnDps || effect.dps || 0) * Math.min(5, Number(effect.burnSec || effect.duration || 0));
       const value = enemies.reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
-      if (value >= mpCost * 4 || (effect.kind === 'thunderstorm' && danger >= 2)) score = 15 + enemies.length + Math.min(10, value / 100);
+      // 两个以上敌人即可考虑清场；有基地压力时不继续捏着全屏攻击。
+      const lowHpTargets = enemies.filter(u => u.hp <= damage).length;
+      if (value >= mpCost * 2 || lowHpTargets > 0 || danger >= 1 || (effect.kind === 'thunderstorm' && danger >= 1)) {
+        score = 15 + enemies.length + lowHpTargets * 4 + Math.min(10, value / 100) + danger * 2;
+      }
     }
     if (['damage_all_enemies', 'firebird'].includes(effect.kind)) {
       const threat = enemies.find(u => strategicThreat(u) > 0 && focusAvailable(u) && u.hp <= Number(effect.damage) && own.length >= 2);
       if (threat) { score = 35 + strategicThreat(threat); focusUid = threat.uid; }
     }
     if (effect.kind === 'phase_out_enemies' && danger >= 2 && own.length >= 1) score = 16 + danger;
-    if (['heal_all_allies', 'sacred_revival'].includes(effect.kind) && own.filter(u => u.hp < u.maxHp * 0.7).length >= 2) score = 10;
+    if (['heal_all_allies', 'sacred_revival'].includes(effect.kind)) {
+      const woundedAllies = own.filter(u => u.hp < u.maxHp * 0.7).length;
+      // 没有危险时不要为了治两个擦伤就交掉全屏治疗，给后续解场技能留 MP。
+      if (woundedAllies >= 3 || (danger >= 1 && woundedAllies >= 2)) score = 10 + woundedAllies;
+    }
     if (effect.needsTarget && enemies.length) {
       const ranked = enemies.filter(focusAvailable).map(u => ({ u, threat: strategicThreat(u), hits: enemies.filter(v => effect.kind === 'row_damage'
         ? v.lane === u.lane : effect.kind === 'fire_wall' ? Math.abs(v.col - u.col) < 0.55 : Math.abs(v.lane - u.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
@@ -391,10 +404,18 @@ function trySmartSkill(battle, member, state) {
           : Math.abs(u.lane - best.u.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
             && Math.abs(u.col - best.u.col) <= (effect.radiusCol ?? effect.radius ?? 0))
         .reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
-      const priorityKill = best.threat > 0 && damage >= best.u.hp && own.length >= 1;
-      const priorityStrike = priorityKill || (best.threat >= 50 && own.length >= 2 && damage >= best.u.hp * 0.35);
-      if (priorityStrike || (best.hits >= 2 && returnValue >= Math.max(60, mpCost * 4)) || (emergency && best.u.hp <= damage)) {
-        score = priorityStrike ? 35 + best.threat : 6 + best.hits;
+      const canClear = damage >= best.u.hp;
+      const laneDanger = Number(lanes[best.u.lane]?.enemyNearBase || 0);
+      const priorityKill = canClear && best.threat > 0 && own.length >= 1;
+      const priorityStrike = priorityKill || (best.threat >= 50 && own.length >= 2 && damage >= best.u.hp * 0.35)
+        || (canClear && enemies.length >= 1)
+        || (laneDanger > 0 && damage >= best.u.hp * 0.5);
+      // 即使不能一击秒杀，只要敌人已经接战/对线有压力，也要考虑用单点或范围攻击解场。
+      const engageValue = best.hits >= 1 && (laneDanger > 0 || danger > 0 || enemies.length >= 2);
+      if (priorityStrike || (best.hits >= 2 && returnValue >= Math.max(60, mpCost * 3))
+        || (engageValue && damage >= best.u.hp * 0.35)
+        || (emergency && best.u.hp <= damage)) {
+        score = priorityStrike ? 28 + best.threat + (laneDanger ? 8 : 0) : 8 + best.hits + (laneDanger ? 5 : 0);
         if (damage >= best.u.hp) focusUid = best.u.uid;
         target = { lane: Math.max(0, Math.min(4, Math.floor(best.u.lane))), col: Math.max(0, Math.min(11, Math.floor(best.u.col))) };
       }
@@ -417,11 +438,13 @@ function trySmartSkill(battle, member, state) {
   } catch { /* 正常技能接口负责装备、MP、冷却及落点校验。 */ }
 }
 
-function candidateCols(team, movable, guard = false, stats = null) {
+function candidateCols(team, movable, guard = false, stats = null, role = 'ranged') {
   const blue = team === 'blue';
   const columns = movable ? (blue ? [2, 1, 0] : [9, 10, 11])
     : guard ? (blue ? [4, 3, 2, 1, 0] : [7, 8, 9, 10, 11])
-      : (blue ? [0, 1, 2, 3, 4] : [11, 10, 9, 8, 7]);
+      : role === 'support'
+        ? (blue ? [1, 2, 0, 3, 4] : [10, 9, 11, 8, 7])
+        : (blue ? [3, 2, 1, 0, 4] : [8, 9, 10, 11, 7]);
   if (!stats?.enemyNearBase) {
     if (!movable && !guard && stats) {
       const guards = stats.own.filter(u => u.atkStyle === 1);
