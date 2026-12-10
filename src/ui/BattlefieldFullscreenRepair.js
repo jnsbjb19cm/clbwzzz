@@ -220,6 +220,7 @@ function startPointerDrag(view, root, state, event) {
 
   state.dragging = true;
   view.dropSucceeded = false;
+  view.__pointerDragging = true;
   view.dragHandIndex = state.handIndex;
   view.engine.skills?.cancelTargeting();
   view.engine.skillTargetError = '';
@@ -230,10 +231,14 @@ function startPointerDrag(view, root, state, event) {
   view.startDragGhostAnim?.(card.spriteRes);
   ghost?.classList.remove('hidden');
 
-  view.lastHandKey = '';
+  // 不能在 pointer capture 期间重建手牌 DOM：旧按钮被移除后会丢 pointer capture，
+  // 导致拖拽在真正落点前被 pointercancel，随后再被残留点击放到错误格子。
+  view.lastHandKey = view.getHandKey?.() ?? '';
   view.lastInfoKey = '';
   view.lastSkillKey = '';
-  view.renderHand?.(root);
+  for (const item of root.querySelectorAll('#hand [data-hand-idx]')) {
+    item.classList.toggle('selected', Number(item.dataset.handIdx) === state.handIndex);
+  }
   view.renderCardInfo?.(root);
   view.renderSkillPanel?.(root);
   view.syncPlaceGridOverlay?.(root);
@@ -254,7 +259,10 @@ function updatePointerDrag(view, root, event) {
 
 async function finishPointerDrag(view, root, state, event, cancelled = false) {
   if (!state.dragging) return;
+  // 先解除拖拽锁，成功放置后手牌才能正常刷新。
+  view.__pointerDragging = false;
 
+  let dropped = false;
   if (!cancelled) {
     const { lane, col } = pointerToReferenceCell(event, root);
     if (
@@ -262,13 +270,24 @@ async function finishPointerDrag(view, root, state, event, cancelled = false) {
       col >= PLAYER_PLACE_MIN &&
       col <= PLAYER_PLACE_MAX
     ) {
-      view.dropSucceeded = await view.tryDeployAt?.(
+      dropped = Boolean(await view.tryDeployAt?.(
         root,
         lane,
         col,
         state.handIndex,
-      );
+      ));
+      view.dropSucceeded = dropped;
     }
+  }
+
+  // 拖出战场、在非法格松手或部署失败时取消选卡，避免残留选中态随后被一次点击
+  // 错误地放到其他格子上。
+  if (!dropped) {
+    view.engine.cancelPlacing?.();
+    view.lastHandKey = '';
+    view.lastInfoKey = '';
+    view.renderHand?.(root);
+    view.renderCardInfo?.(root);
   }
 
   view.blockCanvasClick?.();
@@ -448,6 +467,8 @@ export function installBattlefieldFullscreenRepair() {
 
   const originalRenderHand = BattleView.prototype.renderHand;
   BattleView.prototype.renderHand = function renderHandWithoutNativeDrag(root) {
+    // pointer drag 期间手牌按钮必须保持不变，否则 pointer capture 会被销毁。
+    if (this.__pointerDragging) return;
     const result = originalRenderHand.call(this, root);
     disableNativeHandDrag(root);
     return result;

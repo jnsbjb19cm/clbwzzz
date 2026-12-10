@@ -252,6 +252,7 @@ function chooseDeployment(battle, userId, state) {
     const defenders = stats.own.filter(u => u.atkStyle === 1).length;
     const supports = stats.own.filter(u => !u.isMovable?.() && u.atkStyle !== 1).length;
     const threats = stats.enemy.reduce((n, u) => n + Math.max(0, Number(u.atk) || 0), 0);
+    const laneRoles = stats.own.map((unit) => botRoleOf(battle.db.getById(Number(unit.cardId))));
     for (const card of legal) {
       const traits = getCardTraits(card.id) || {};
       const movable = isMovable(card);
@@ -281,7 +282,13 @@ function chooseDeployment(battle, userId, state) {
       if (sameCardCount) score -= 9;
       // 新卡优先铺到还没人守的路；同一路过多单位不再加钱。
       score -= Math.max(0, Number(state.laneDeployCount[lane] || 0)) * 2.2;
+      // 形成整齐阵型：防守、远程、辅助分路补齐，避免同一种卡在一条路堆叠。
       if (!stats.own.length) score += 5;
+      if (!laneRoles.includes(role)) score += 6;
+      if (role === 'guard' && laneRoles.includes('guard')) score -= 9;
+      if (role === 'ranged' && laneRoles.includes('guard')) score += 7;
+      if (role === 'ranged' && stats.own.length && !laneRoles.includes('guard')) score -= 5;
+      if (role === 'support' && laneRoles.includes('ranged')) score += 4;
       if (!stats.own.length && stats.enemy.length) score += 3;
       if (lane === homeLane) score += 3;
       score += Math.min(25, stats.enemy.reduce((sum, unit) => sum + strategicThreat(unit), 0) / 2);
@@ -406,16 +413,21 @@ function trySmartSkill(battle, member, state) {
         .reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
       const canClear = damage >= best.u.hp;
       const laneDanger = Number(lanes[best.u.lane]?.enemyNearBase || 0);
-      const priorityKill = canClear && best.threat > 0 && own.length >= 1;
+      const enemyPressure = best.threat > 0 || laneDanger > 0 || Number(best.u.atk) > 15
+        || enemies.length >= 2 || own.length < enemies.length;
+      // 只有在局势有压力/能形成有效交换时才把单点击杀当高优先级；
+      // 一个无害落单目标不会让电脑无脑交攻击技能。
+      const priorityKill = canClear && enemyPressure && own.length >= 1;
       const priorityStrike = priorityKill || (best.threat >= 50 && own.length >= 2 && damage >= best.u.hp * 0.35)
-        || (canClear && enemies.length >= 1)
         || (laneDanger > 0 && damage >= best.u.hp * 0.5);
       // 即使不能一击秒杀，只要敌人已经接战/对线有压力，也要考虑用单点或范围攻击解场。
       const engageValue = best.hits >= 1 && (laneDanger > 0 || danger > 0 || enemies.length >= 2);
       if (priorityStrike || (best.hits >= 2 && returnValue >= Math.max(60, mpCost * 3))
         || (engageValue && damage >= best.u.hp * 0.35)
         || (emergency && best.u.hp <= damage)) {
-        score = priorityStrike ? 28 + best.threat + (laneDanger ? 8 : 0) : 8 + best.hits + (laneDanger ? 5 : 0);
+        score = priorityStrike
+          ? 24 + best.threat + (laneDanger ? 8 : 0) + (enemies.length >= 2 ? 4 : 0) + (canClear ? 3 : 0)
+          : 8 + best.hits + (laneDanger ? 5 : 0);
         if (damage >= best.u.hp) focusUid = best.u.uid;
         target = { lane: Math.max(0, Math.min(4, Math.floor(best.u.lane))), col: Math.max(0, Math.min(11, Math.floor(best.u.col))) };
       }
