@@ -20,8 +20,8 @@ const BOT_ARCHETYPES = Object.freeze([
   {
     key: 'rush',
     label: '速攻压制',
-    deckIds: [3, 5, 6, 8, 9, 22, 30, 31],
-    roleTargets: { guard: 1, ranged: 1, support: 1, moving: 5 },
+    deckIds: [3, 5, 6, 8, 4, 22, 30, 31],
+    roleTargets: { guard: 0, ranged: 1, support: 1, moving: 5 },
     skillIds: [526, 537, 541],
     talentNodeIds: ['thunder_arrow', 'firebird', 'war_cry', 'passive_will', 'passive_slay'],
   },
@@ -37,14 +37,14 @@ const BOT_ARCHETYPES = Object.freeze([
     key: 'control',
     label: '控场消耗',
     deckIds: [8, 15, 17, 20, 22, 31, 54, 88],
-    roleTargets: { guard: 1, ranged: 3, support: 1, moving: 3 },
+    roleTargets: { guard: 0, ranged: 3, support: 1, moving: 3 },
     skillIds: [529, 539, 550],
     talentNodeIds: ['rock_break', 'fatal_curse', 'illusion', 'passive_focus', 'passive_wisdom'],
   },
   {
     key: 'balanced',
     label: '均衡推进',
-    deckIds: [2, 8, 9, 17, 21, 22, 30, 36],
+    deckIds: [2, 8, 4, 17, 21, 22, 30, 36],
     roleTargets: { guard: 2, ranged: 2, support: 2, moving: 2 },
     skillIds: [506, 559, 537],
     talentNodeIds: ['lightning_hammer', 'sacred_revival', 'firebird', 'passive_will', 'passive_strong'],
@@ -121,6 +121,8 @@ function stateFor(battle, userId) {
       archetype: botArchetypeFor(battle, userId),
       deckIds: [...botArchetypeFor(battle, userId).deckIds],
       roleTargets: {...botArchetypeFor(battle, userId).roleTargets},
+      formationLaneCursor: 0,
+      formationRole: null,
     });
   }
   return battle.__smartBotState.get(id);
@@ -239,11 +241,13 @@ function chooseDeployment(battle, userId, state) {
     const card = battle.db.getById(Number(unit.cardId));
     roleCounts[botRoleOf(card)] += 1;
   }
-  // 前排、支援、推进轮流补位；轮次只影响优先级，资源/CD 不足时仍可选其他合法卡。
-  const formation = ['guard', 'ranged', 'moving', 'ranged', 'support'];
-  const preferredRole = personalMoving === 0 && personalFixed >= 2 ? 'moving'
-    : personalFixed === 0 && personalMoving >= 2 ? 'support'
-      : formation[state.deployCount % formation.length];
+  // 按角色成批放置：先补完一类角色，再换下一类；每类从同一路开始，
+  // 这样同类卡会落在同一列，形成整齐的纵向阵型。
+  const roleOrder = ['guard', 'ranged', 'moving', 'support'];
+  const roleAtTarget = (role) => Number(roleCounts[role] || 0) >= Number(state.roleTargets?.[role] ?? 1);
+  const preferredRole = roleOrder.find((role) => !roleAtTarget(role))
+    || (personalMoving === 0 && personalFixed >= 2 ? 'moving'
+      : personalFixed === 0 && personalMoving >= 2 ? 'support' : 'moving');
   const homeLane = Math.abs(Number(userId)) % 5;
   for (let lane = 0; lane < 5; lane += 1) {
     const stats = laneStats(battle, team, lane);
@@ -265,6 +269,8 @@ function chooseDeployment(battle, userId, state) {
       const sameCardCount = personalUnits.filter(u => Number(u.cardId) === Number(card.id)).length;
       // 同一张卡最多保留 2 个；治疗/防御卡按角色配额，不因为某一路暂时空闲就无限叠。
       if (sameCardCount >= 2) continue;
+      const pumpkinIsSituational = Number(card.id) === 9;
+      if (pumpkinIsSituational && flying === 0 && sameCardCount >= 1) continue;
       if (guard && !urgent && roleCounts.guard >= (state.roleTargets?.guard ?? 1)) continue;
       if (healer && supports >= 1 && !urgent) continue;
       if (healer && wounded < 1 && !urgent) continue;
@@ -276,7 +282,7 @@ function chooseDeployment(battle, userId, state) {
       }
       const roleTarget = Number(state.roleTargets?.[role] ?? 1);
       const roleCount = Number(roleCounts[role] || 0);
-      if (role === preferredRole) score += 24;
+      if (role === preferredRole) score += 34;
       if (roleCount < roleTarget) score += (roleTarget - roleCount) * 15;
       else score -= (roleCount - roleTarget + 1) * 12;
       if (sameCardCount) score -= 9;
@@ -289,6 +295,12 @@ function chooseDeployment(battle, userId, state) {
       if (role === 'ranged' && laneRoles.includes('guard')) score += 7;
       if (role === 'ranged' && stats.own.length && !laneRoles.includes('guard')) score -= 5;
       if (role === 'support' && laneRoles.includes('ranged')) score += 4;
+      // 固定路线优先：先补当前列，再依次换到下一行，形成可观赏的整列阵型。
+      const laneCursor = Number(state.formationLaneCursor || 0);
+      if (lane === laneCursor) score += 24;
+      else score -= Math.min(4, (lane - laneCursor + 5) % 5) * 2;
+      // 南瓜投手只在敌方有飞行单位时才是优先对空选择，平时不要一直刷。
+      if (pumpkinIsSituational) score += flying > 0 ? 18 : -28;
       if (!stats.own.length && stats.enemy.length) score += 3;
       if (lane === homeLane) score += 3;
       score += Math.min(25, stats.enemy.reduce((sum, unit) => sum + strategicThreat(unit), 0) / 2);
@@ -477,10 +489,18 @@ function candidateCols(team, movable, guard = false, stats = null, role = 'range
   return intercept;
 }
 
-function recordLane(state, lane) {
+function recordLane(state, lane, role = null) {
   state.laneHistory.push(Number(lane));
   if (state.laneHistory.length > 8) state.laneHistory.splice(0, state.laneHistory.length - 8);
   state.laneDeployCount[lane] = Number(state.laneDeployCount[lane] || 0) + 1;
+  // 同一角色从第 0 路开始依次向下摆，换角色时列从头重新开始。
+  if (role && state.formationRole !== role) {
+    state.formationRole = role;
+    state.formationLaneCursor = 0;
+  }
+  if (Number(lane) === Number(state.formationLaneCursor || 0)) {
+    state.formationLaneCursor = (Number(state.formationLaneCursor || 0) + 1) % 5;
+  }
 
   if (state.deployCount > 0 && state.deployCount % 16 === 0) {
     state.laneDeployCount = state.laneDeployCount.map((count) => Math.floor(Number(count) * 0.65));
@@ -506,7 +526,7 @@ function trySmartDeploy(battle, userId, state) {
     try {
       battle.deploy(userId, { cardId: Number(card.id), lane, col });
       state.lastDeployError = null;
-      recordLane(state, lane);
+      recordLane(state, lane, botRoleOf(card));
       state.movingSinceFixed = isMovable(card) ? (state.movingSinceFixed || 0) + 1 : 0;
       if (isMonsterCard(card)) state.monsterDeployCount = (Number(state.monsterDeployCount) || 0) + 1;
       return true;
