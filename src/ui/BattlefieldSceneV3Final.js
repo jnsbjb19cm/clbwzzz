@@ -14,10 +14,10 @@ import {
 } from '../battle/BattleConfig.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { measureBattleFloatViewport } from '../battle/BattleFloatText.js';
-import { BattleRenderer } from '../battle/BattleRenderer.js';
+import { BattleRenderer, drawUnitGroundShadow } from '../battle/BattleRenderer.js';
 import { resolveProjectileHit } from '../battle/Projectile.js';
 import { isEffectivelyFlying, unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
-import { isDeferredTopLayerUnit } from '../battle/unitDisplayTuning.js';
+import { CARD_FACE_OVERLAY, isDeferredTopLayerUnit, resNum } from '../battle/unitDisplayTuning.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
 import { audio } from '../core/AudioManager.js';
 import { skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
@@ -96,9 +96,8 @@ function withUndistortedScale(renderer, x, y, scale, draw) {
   const ctx = renderer.ctx;
   const compensateX = displayCompensation(renderer);
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(compensateX * scale, scale);
-  ctx.translate(-x, -y);
+  const scaleX = compensateX * scale;
+  ctx.transform(scaleX, 0, 0, scale, x * (1 - scaleX), y * (1 - scale));
   try {
     return draw();
   } finally {
@@ -196,11 +195,30 @@ function drawUnitsV3(ctx, engine) {
     if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
   }
 
+  // 阴影放在立绘之后绘制，避免被大型卡牌脚部完全盖住；
+  // 位置仍使用立绘实际脚点，移动时会跟着单位走。
+  for (const unit of alive) {
+    const layout = layouts.get(unit);
+    if (!layout || layout.flying) continue;
+    try {
+      // 最终布局可能被网格/全屏补丁改过 cx/portrait/footY；这里基于最终立绘框重新算脚点。
+      const shadowX = layout.portraitX + layout.portraitW
+        * (0.5 + Number(layout.shadowOffsetRatio || 0));
+      drawUnitGroundShadow(
+        ctx,
+        shadowX,
+        Number(layout.footY) || 0,
+        layout.circleSize,
+        false,
+      );
+    } catch { /* 单阴影失败不影响战斗 */ }
+  }
+
   /* 名称、血条、状态最后绘制，避免被大型卡牌或飞行单位遮挡。 */
   for (const unit of alive) {
     const layout = layouts.get(unit);
     if (!layout) continue;
-    this.drawUnitCardFace(ctx, unit, layout, engine);
+    if (CARD_FACE_OVERLAY[resNum(unit)]) this.drawUnitCardFace(ctx, unit, layout, engine);
     this.drawUnitUi(ctx, unit, layout, engine);
     unit._prevRenderX = unit.col;
   }

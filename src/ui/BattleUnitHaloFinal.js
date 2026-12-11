@@ -52,7 +52,7 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(x, y + height * 0.08, width * 0.53, height * 0.55, 0, 0, Math.PI * 2);
-  ctx.globalAlpha = 0.72;
+  ctx.globalAlpha = 0.30;
   ctx.fillStyle = 'rgb(18,26,32)';
   ctx.fill();
 

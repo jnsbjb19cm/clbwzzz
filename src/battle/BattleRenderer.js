@@ -291,20 +291,29 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
   if (flying || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
   if (!groundShadow) {
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 48;
+    canvas.width = 192;
+    canvas.height = 72;
     const paint = canvas.getContext('2d');
-    for (const [radius, opacity] of [[1, .40], [.68, .56], [.42, .78]]) {
-      paint.globalAlpha = opacity;
-      paint.beginPath();
-      paint.ellipse(64, 24, 64 * radius, 24 * radius, 0, 0, Math.PI * 2);
-      paint.fill();
-    }
+    paint.save();
+    paint.translate(96, 36);
+    paint.scale(1, 0.34);
+    const grad = paint.createRadialGradient(0, 0, 0, 0, 0, 92);
+    grad.addColorStop(0, 'rgba(0,0,0,0.68)');
+    grad.addColorStop(0.42, 'rgba(0,0,0,0.40)');
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.14)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    paint.fillStyle = grad;
+    paint.beginPath();
+    paint.arc(0, 0, 92, 0, Math.PI * 2);
+    paint.fill();
+    paint.restore();
     groundShadow = canvas;
   }
-  const rx = Math.max(12, Number(bodySize) || 0) * .40;
-  const ry = Math.max(3, rx * .32);
-  ctx.drawImage(groundShadow, cx - rx, footY + 1 - ry, rx * 2, ry * 2);
+  // 软阴影比旧版三层硬边椭圆更贴近脚底，也更容易看出单位正在移动。
+  const rx = Math.max(14, Number(bodySize) || 0) * .55;
+  const ry = Math.max(4, rx * .38);
+  const cy = footY + Math.max(2, ry * .28);
+  ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
 }
 
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
@@ -734,6 +743,11 @@ export class BattleRenderer {
       Math.max(anchor.bodyWidth * 1.2, CELL_W * 0.55),
       CELL_W * 0.95,
     );
+    // 阴影跟随立绘实际脚点水平位置，而不是永远钉在格子中心。
+    const shadowX = anchor.centerX;
+    const shadowY = laneFootY;
+    const shadowOffsetRatio = (anchor.centerX - (portraitX + portraitW / 2))
+      / Math.max(1, portraitW);
 
     return {
       isDying,
@@ -748,6 +762,9 @@ export class BattleRenderer {
       img,
       laneFootY,
       footY,
+      shadowX,
+      shadowY,
+      shadowOffsetRatio,
       circleSize,
       flipX,
       flying,
