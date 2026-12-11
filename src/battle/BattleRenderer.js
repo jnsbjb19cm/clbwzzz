@@ -287,58 +287,8 @@ function getHaloSprite(cqQuality) {
  * 必须 export：drawUnitHalo 的替代实现（BattlefieldRuntimeStability）要调它 —— 见那边注释。
  */
 let groundShadow;
-const unitSilhouetteShadowCache = new WeakMap();
-
-function buildUnitSilhouetteShadow(image) {
-  if (!image) return null;
-  if (unitSilhouetteShadowCache.has(image)) return unitSilhouetteShadowCache.get(image);
-  const bounds = getOpaqueBounds(image);
-  if (!bounds) {
-    unitSilhouetteShadowCache.set(image, null);
-    return null;
-  }
-  const sourceW = Math.max(1, bounds.right - bounds.left + 1);
-  const sourceH = Math.max(1, bounds.bottom - bounds.top + 1);
-  // 只取立绘最底部的一小段脚/根/底座，压成扁平阴影，保留真实轮廓。
-  const bandH = Math.max(6, Math.round(sourceH * 0.20));
-  const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 48;
-  const paint = canvas.getContext('2d');
-  if (!paint) {
-    unitSilhouetteShadowCache.set(image, null);
-    return null;
-  }
-  paint.imageSmoothingEnabled = true;
-  paint.drawImage(
-    image,
-    bounds.left,
-    Math.max(bounds.top, bounds.bottom - bandH + 1),
-    sourceW,
-    bandH,
-    0, 0, canvas.width, canvas.height,
-  );
-  paint.globalCompositeOperation = 'source-in';
-  paint.fillStyle = '#000000';
-  paint.fillRect(0, 0, canvas.width, canvas.height);
-  unitSilhouetteShadowCache.set(image, canvas);
-  return canvas;
-}
-
-export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, sourceImage = null) {
+export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, _sourceImage = null) {
   if (flying || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
-  const silhouette = sourceImage ? buildUnitSilhouetteShadow(sourceImage) : null;
-  if (silhouette) {
-    const width = Math.max(18, Number(bodySize) || 0) * .72;
-    const height = Math.max(4, width * .17);
-    // 阴影上半部分压进卡牌底边，下半部分落到地面，形成接触感。
-    ctx.save();
-    ctx.globalAlpha = 0.46;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(silhouette, cx - width / 2, footY - height * .62, width, height);
-    ctx.restore();
-    return;
-  }
   if (!groundShadow) {
     const canvas = document.createElement('canvas');
     canvas.width = 192;
@@ -348,9 +298,9 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, sourceIma
     paint.translate(96, 36);
     paint.scale(1, 0.34);
     const grad = paint.createRadialGradient(0, 0, 0, 0, 0, 92);
-    grad.addColorStop(0, 'rgba(0,0,0,0.42)');
-    grad.addColorStop(0.34, 'rgba(0,0,0,0.23)');
-    grad.addColorStop(0.72, 'rgba(0,0,0,0.07)');
+    grad.addColorStop(0, 'rgba(0,0,0,0.50)');
+    grad.addColorStop(0.34, 'rgba(0,0,0,0.26)');
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.06)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     paint.fillStyle = grad;
     paint.beginPath();
@@ -359,10 +309,17 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, sourceIma
     paint.restore();
     groundShadow = canvas;
   }
-  const rx = Math.max(10, Number(bodySize) || 0) * .36;
-  const ry = Math.max(3, rx * .30);
-  const cy = footY - Math.max(0.5, ry * .12);
+  // 参考原版卡图：小而扁的柔和脚影，不做整块底部轮廓的黑条。
+  const rx = Math.max(10, Number(bodySize) || 0) * .34;
+  const ry = Math.max(3, rx * .25);
+  const cy = footY - Math.max(0.5, ry * .08);
+  ctx.save();
+  // 立绘绘制后可能残留 globalAlpha/composite/filter，阴影必须显式恢复源覆盖模式。
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
   ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
+  ctx.restore();
 }
 
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
