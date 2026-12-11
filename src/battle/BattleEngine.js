@@ -2311,8 +2311,9 @@ export class BattleEngine {
     const baseCol = summoned.team === 'player' ? 0 : COLS - 1;
     if (this.getUnitGridCol(summoned) !== baseCol) return 0;
     const attackerTeam = summoned.team === 'player' ? 'enemy' : 'player';
-    // 敌方从右侧打我方基地：退到 col0 右沿(0.49)；我方从左打敌方基地：退到 col11 左沿(10.51)。
-    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 + 0.01 : 0.5 - 0.01;
+    // 不能把攻击者塞进新召唤卡所在的同一格，否则两张大立绘会重叠。
+    // 敌方打我方基地 → 退到 col1；我方打敌方基地 → 退到 col10。
+    const shiftCol = attackerTeam === 'player' ? COLS - 2 : 1;
     let shifted = 0;
     for (const unit of this.units) {
       if (!unit?.alive || unit.team !== attackerTeam || unit.lane !== summoned.lane) continue;
@@ -2327,7 +2328,7 @@ export class BattleEngine {
       shifted++;
     }
     if (shifted > 0) {
-      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回最后一格入口`);
+      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回基地前一格`);
     }
     return shifted;
   }
