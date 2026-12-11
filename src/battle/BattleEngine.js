@@ -1914,7 +1914,7 @@ export class BattleEngine {
       if (!group.player.length || !group.enemy.length) continue;
       const pushTeam = (team) => {
         const list = group[team];
-        if (!list.some(moved)) return 0;
+        if (!list.length) return 0;
         const edge = entryCol(list[0], group.gridCol);
         for (const unit of list) {
           unit.col = edge;
@@ -1927,8 +1927,15 @@ export class BattleEngine {
         }
         return list.length;
       };
-      pushTeam('player');
-      pushTeam('enemy');
+      const playerMoved = group.player.some(moved);
+      const enemyMoved = group.enemy.some(moved);
+      if (playerMoved) pushTeam('player');
+      if (enemyMoved) pushTeam('enemy');
+      if (!playerMoved && !enemyMoved) {
+        const newestPlayer = Math.max(...group.player.map((u) => Number(u.uid) || 0));
+        const newestEnemy = Math.max(...group.enemy.map((u) => Number(u.uid) || 0));
+        pushTeam(newestPlayer >= newestEnemy ? 'player' : 'enemy');
+      }
     }
     for (const unit of this.units) {
       if (unit?.alive) unit._lastOverlapResolvedCol = unit.col;

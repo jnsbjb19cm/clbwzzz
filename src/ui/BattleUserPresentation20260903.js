@@ -11,6 +11,7 @@ import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUserPresentation20260903');
 const FLYING_PEACH_CARD_ID = 40;
+const POTATO_MINE_CARD_ID = 61;
 const PEACH_SUICIDE_FX = 'peach-suicide-burst';
 const PEACH_FLY_BOOST = 1.18;
 const PEACH_FLY_LIFT = 0.58;
@@ -18,6 +19,11 @@ const PEACH_NATIVE_SUICIDE_FALLBACK = 21 / 12;
 
 function isPeach(unit) {
   return Number(unit?.cardId) === FLYING_PEACH_CARD_ID && Number(unit?.viewType) === 6;
+}
+
+function isPotatoMineSelfDestructDeath(unit) {
+  return Number(unit?.cardId) === POTATO_MINE_CARD_ID
+    && unit?._suicideDeathHandled === true;
 }
 
 function isPeachBurst(fx) {
@@ -171,7 +177,7 @@ export function installBattleUserPresentation20260903() {
     // 40号源骨骼没有独立 death；原生自爆就是 attacking。
     // 死亡生命周期继续保持 requested=death，只有实际取帧状态映射到 attacking，
     // 这样既能沿用死亡窗口/时间缩放，又不会回退成静止 default。
-    if (!unit?.alive && isPeach(unit) && !unit?._deathFrozen
+    if (!unit?.alive && (isPeach(unit) || isPotatoMineSelfDestructDeath(unit)) && !unit?._deathFrozen
       && pack?.meta?.animations?.attacking?.frames?.length) {
       return { requested: 'death', state: 'attacking' };
     }
@@ -184,7 +190,9 @@ export function installBattleUserPresentation20260903() {
   const previousMarkDeath = unitAnimPlayer.markDeath.bind(unitAnimPlayer);
   unitAnimPlayer.markDeath = function markDeathWithPeachNativeSuicide(unit, engine) {
     const result = previousMarkDeath(unit, engine);
-    if (!isPeach(unit) || unit?._deathFrozen) return result;
+    const nativeSuicide = isPeach(unit)
+      || isPotatoMineSelfDestructDeath(unit);
+    if (!nativeSuicide || unit?._deathFrozen) return result;
 
     // 即使 finishSuicideUnit 已把 _suicideRemoved 置位，也必须重新建立原生自爆窗口。
     // 正常预载时取 attacking 的真实烘焙时长；极端预载竞态用 21帧@12fps 兜底。
@@ -196,6 +204,7 @@ export function installBattleUserPresentation20260903() {
     const startedAt = Number(engine?.time) || 0;
     unit._deathAnimStartedAt = startedAt;
     unit._deathUntil = startedAt + Math.max(PEACH_NATIVE_SUICIDE_FALLBACK, duration);
+    unit._noDeathAnim = false;
     this.clocks.set(`${unit.uid}:attacking`, 0);
     this.lastDrawTimes.delete(unit.uid);
     return result;
