@@ -273,4 +273,7 @@ installBattlePerfProbe20261012();
 // 最后安装阴影，确保不会被任何旧的单位绘制补丁覆盖。
 installBattleGroundShadowFinal();
 installBattleSuicideBoomFinal();
+// RuntimeStability 用微任务重装渲染器，阴影/爆炸最终包装必须在它之后再次落地。
+queueMicrotask(installBattleSuicideBoomFinal);
+setTimeout(installBattleSuicideBoomFinal, 0);
 app.mount();

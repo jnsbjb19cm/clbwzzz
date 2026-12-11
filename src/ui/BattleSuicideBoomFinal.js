@@ -1,7 +1,5 @@
 ﻿import { BattleRenderer } from '../battle/BattleRenderer.js';
 
-const PATCH_FLAG = Symbol.for('clbwzzz.battleSuicideBoomFinal');
-
 function isBoomImpact(fx) {
   return fx?.boomRes != null || [40, 61, 65].includes(Number(fx?.res));
 }
@@ -52,8 +50,9 @@ function drawSuicideBoom(renderer, ctx, engine, fx, x, y, cellW) {
  * 本身没有子弹包，真正带 baoza 的是 fx.boomRes。这里在最终渲染前接管这部分事件。
  */
 export function installBattleSuicideBoomFinal() {
-  if (globalThis[PATCH_FLAG]) return;
-  globalThis[PATCH_FLAG] = true;
+  // RuntimeStability 会在 queueMicrotask 里重新安装 drawImpactFx，
+  // 所以这里用幂等重装，确保最终包装顺序一定在最外层。
+  if (BattleRenderer.prototype.drawImpactFx?.__battleSuicideBoomFinal === true) return;
 
   const previousDrawImpactFx = BattleRenderer.prototype.drawImpactFx;
   BattleRenderer.prototype.drawImpactFx = function drawImpactFxWithSuicideBoom(ctx, engine) {
@@ -79,4 +78,5 @@ export function installBattleSuicideBoomFinal() {
       drawSuicideBoom(this, ctx, engine, fx, x, y, cellW);
     }
   };
+  BattleRenderer.prototype.drawImpactFx.__battleSuicideBoomFinal = true;
 }
