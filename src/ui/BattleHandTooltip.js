@@ -12,14 +12,11 @@ export function battleHandPreview(view, index) {
   if (!entry) return null;
   const { card, instance } = entry;
   const quality = normalizeBattleCraftQuality(instance?.craftQuality);
-  const stars = Math.max(0, Number(instance?.star ?? instance?.strengthLv ?? 0) || 0);
   const base = calculateCardStats(card, quality, 0);
-  const stats = calculateCardStats(card, quality, stars);
-  const starAtk = ceilCardStat(stats.atk);
-  const starHp = Math.max(1, ceilCardStat(stats.hp));
+  const stats = calculateCardStats(card, quality, instance?.star ?? instance?.strengthLv ?? 0);
   // 战斗内的卡面攻击/生命要把实际生效的战斗天赋算进去。
-  let atk = starAtk;
-  let hp = starHp;
+  let atk = ceilCardStat(stats.atk);
+  let hp = Math.max(1, ceilCardStat(stats.hp));
   const bonus = engine.talentBonus ?? {};
   if (bonus.atkPct > 0) atk = ceilCardStat(atk * (1 + bonus.atkPct / 100));
   if (bonus.hpPct > 0) hp = ceilCardStat(hp + ceilCardStat(hp * bonus.hpPct / 100));
@@ -41,36 +38,26 @@ export function battleHandPreview(view, index) {
     } finally { engine.lastDeployError = previousError; }
     if (!ready) status = Number(card.id) === 38 ? '没有可放置的敌方目标' : '当前没有可放置的位置';
   }
-  return {card, quality, stars, base, stats, starAtk, starHp, atk, hp, cooldown:stats.cd, status, ready};
+  return {card, quality, base, atk, hp, cooldown:stats.cd, status, ready};
 }
 
 function markup(preview, index) {
-  const {card, quality, stars, base, starAtk, starHp, atk, hp, cooldown, status, ready} = preview;
-  const oneDecimalDelta = (actual, original) => {
-    const value = Math.round((Number(actual) - Number(original)) * 10) / 10;
-    if (!Number.isFinite(value) || Math.abs(value) < 1e-9) return '';
-    return `${value > 0 ? '+' : '-'}${number(Math.abs(value))}`;
+  const {card, quality, base, atk, hp, cooldown, status, ready} = preview;
+  const delta = value => {
+    const v = Number(value);
+    if (!Number.isFinite(v) || Math.abs(v) < 1e-9) return '';
+    const amount = number(Math.abs(v));
+    return text(v > 0 ? `(+${amount})` : `(-${amount})`, 'hand-tip-bonus');
   };
-  const statLine = (label, baseValue, starValue, finalValue, unit = '') => {
-    const starDelta = oneDecimalDelta(starValue, baseValue);
-    const talentDelta = oneDecimalDelta(finalValue, starValue);
-    const parts = [];
-    if (starDelta) parts.push(`强化${stars > 0 ? `${stars}星` : ''} ${starDelta}`);
-    if (talentDelta) parts.push(`天赋 ${talentDelta}`);
-    const detail = parts.length
-      ? `（基础${number(baseValue)}${unit} ${parts.join(' ')}）`
-      : '';
-    return `<div class="hand-tip-stat" title="最终值 = 基础值 + 强化加成 + 天赋加成">${text(`${label}:${number(finalValue)}${unit}`)}${parts.length ? text(detail, 'hand-tip-bonus') : ''}</div>`;
-  };
-  const attribute = (label, baseValue, starValue, finalValue) => statLine(label, baseValue, starValue, finalValue);
+  const attribute = (label, original, actual) => `<div class="hand-tip-stat">${text(`${label}:${number(original)}`)}${delta(actual - original)}</div>`;
   const traitLines = Array.from(`特技:${card.trait || card.desc || '暂无'}`).reduce((lines, ch, i) => {
     if (i % 22 === 0) lines.push(''); lines[lines.length - 1] += ch; return lines;
   }, []);
   return `<div>${text(`快捷键:${(index + 1) % 10}`)}</div>
     <div style="color:${escape(resolveCraftQuality(quality).color)}">${text(`${formatCraftCardName(quality, card.name)}[${card.quality}级卡]`)}</div>
-    ${attribute('攻击', ceilCardStat(base.atk), starAtk, atk)}
-    ${attribute('生命', Math.max(1, ceilCardStat(base.hp)), starHp, hp)}
-    ${statLine('冷却时间', base.cd, preview.stats.cd, cooldown, '秒')}
+    ${attribute('攻击', ceilCardStat(base.atk), atk)}
+    ${attribute('生命', Math.max(1, ceilCardStat(base.hp)), hp)}
+    <div class="hand-tip-stat">${text(`冷却时间:${number(base.cd)}秒`)}${delta(cooldown - base.cd)}</div>
     <div class="hand-tip-trait">${traitLines.map(line => text(line)).join('<br>')}</div>
     <div class="hand-tip-status ${ready ? 'ready' : 'blocked'}">${text(status)}</div>`;
 }
