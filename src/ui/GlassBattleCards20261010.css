@@ -348,13 +348,16 @@ body .classic-bag-screen #bag-grid .card-bag-slot::before {
       rgba(245,252,255,.36) 81%,
       rgba(255,255,255,.72) 100%),
     linear-gradient(180deg,
-      rgba(255,255,255,.22) 0 10%,
-      transparent 10% 74%,
-      rgba(9,16,24,.20) 80%,
-      rgba(3,9,11,.53) 100%) !important;
+      rgba(255,255,255,.48) 0%,
+      rgba(255,255,255,.20) 13%,
+      rgba(255,255,255,.05) 27%,
+      transparent 42%,
+      transparent 72%,
+      rgba(9,16,24,.18) 82%,
+      rgba(3,9,11,.50) 100%) !important;
   box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.95),
-    inset -1px 0 rgba(255,255,255,.44),
-    inset 1px 0 rgba(232,248,255,.32),
-    inset 0 -1px rgba(12,28,34,.48) !important;
+    inset 0 2px 1px rgba(255,255,255,.98),
+    inset -1px 0 rgba(255,255,255,.48),
+    inset 1px 0 rgba(232,248,255,.36),
+    inset 0 -1px rgba(12,28,34,.52) !important;
 }
