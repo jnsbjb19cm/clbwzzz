@@ -1664,11 +1664,13 @@ export class BattleEngine {
     }).filter(Boolean);
     if (!targets.length) return false;
     unit.atkTimer = Math.max(getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit), unitAnimPlayer.resolveAttackDuration(unit));
-    // Preserve the existing three-lane damage multiplier; only delivery changes.
-    const damage = roundBattleAmount(Math.max(1, (unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)) * 0.5));
+    // 三路法术：主行 100%，其它两行各 50%。
+    const attackPower = Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0));
+    const damageForLane = lane => roundBattleAmount(attackPower * (lane === unit.lane ? 1 : 0.5));
     unitAnimPlayer.triggerAttack(unit, this);
     audio.playAttack(unit.cardId, unit);
     for (const target of targets) {
+      const damage = damageForLane(target.lane);
       this.spawnImpactFx(target.lane, target.col, damage, unit.res);
       if (target._isBase) {
         const dealt = this.damageBase(unit.team === 'player' ? 'enemy' : 'player', damage);
@@ -1681,15 +1683,12 @@ export class BattleEngine {
   }
 
   tryTripleAttack(unit) {
-    const dmg = roundBattleAmount(
-      Math.max(1, (unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)) * 0.5),
-    );
-
+    // 三路子弹：主行 100%，上下相邻行各 50%。边缘行只打实际存在的两行。
+    const attackPower = Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0));
+    const damageForLane = lane => roundBattleAmount(attackPower * (lane === unit.lane ? 1 : 0.5));
     const rows = [unit.lane];
-    if (unit.lane > 0) rows.unshift(unit.lane - 1);
-    else rows.push(unit.lane);
+    if (unit.lane > 0) rows.push(unit.lane - 1);
     if (unit.lane < LANES - 1) rows.push(unit.lane + 1);
-    else rows.push(unit.lane);
 
     let bullets = 0;
     for (const tr of rows) {
@@ -1712,7 +1711,7 @@ export class BattleEngine {
         ? target.col
         : getProjectileHitFrac(unit.team, target.col);
 
-      this.fireProjectile(unit, target, dmg, {
+      this.fireProjectile(unit, target, damageForLane(tr), {
         trajectory: 'straight',
         targetUid: target._isBase ? null : target.uid,
         targetBase: target._isBase ? (unit.team === 'player' ? 'enemy' : 'player') : null,
