@@ -1,0 +1,103 @@
+﻿/* 2026-12-11：所有卡牌面的统一反光玻璃罩。
+   · 战斗手牌 .slot-face
+   · 卡组编辑/对战房间 .v3-card-grade-atlas
+   · PVP 房间卡 .pvp-room-card
+   只做视觉覆盖，不拦截点击/拖拽。 */
+
+body :is(
+  #hand.reference-battle-hand .deck-slot.battle-hand-card .slot-face,
+  .game-room.room-deck-ui-v3 .v3-card-grade-atlas,
+  .pvp-room-card:not(.empty)
+) {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  border-radius: 3px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.78),
+    inset 1px 0 0 rgba(255,255,255,.30),
+    inset 0 -1px 0 rgba(4,10,12,.24),
+    inset -1px 0 0 rgba(4,10,12,.16) !important;
+}
+
+body :is(
+  #hand.reference-battle-hand .deck-slot.battle-hand-card .slot-face,
+  .game-room.room-deck-ui-v3 .v3-card-grade-atlas,
+  .pvp-room-card:not(.empty)
+)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(125% 72% at 10% -18%, rgba(255,255,255,.66) 0%, rgba(255,255,255,.21) 34%, transparent 57%),
+    linear-gradient(115deg,
+      rgba(255,255,255,.38) 0%,
+      rgba(255,255,255,.15) 16%,
+      rgba(255,255,255,.04) 34%,
+      transparent 48%,
+      transparent 68%,
+      rgba(236,249,255,.10) 84%,
+      rgba(255,255,255,.24) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.84),
+    inset 1px 0 0 rgba(255,255,255,.32),
+    inset 0 -1px 0 rgba(4,10,12,.25),
+    inset -1px 0 0 rgba(4,10,12,.15);
+}
+
+body :is(
+  #hand.reference-battle-hand .deck-slot.battle-hand-card .slot-face,
+  .game-room.room-deck-ui-v3 .v3-card-grade-atlas,
+  .pvp-room-card:not(.empty)
+)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(105deg,
+      transparent 0 58%,
+      rgba(236,249,255,.09) 72%,
+      rgba(236,249,255,.31) 90%,
+      rgba(255,255,255,.60) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.16), transparent 22%) !important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.68),
+    inset 1px 0 rgba(255,255,255,.22) !important;
+}
+
+body :is(
+  #hand.reference-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked),
+  .game-room.room-deck-ui-v3 .v3-deck-slot.v3-card-grade-atlas,
+  .pvp-room-card:not(.empty)
+) {
+  border-color: rgba(239,245,231,.94) !important;
+  border-right-color: rgba(130,145,116,.94) !important;
+  border-bottom-color: rgba(115,130,100,.98) !important;
+  box-shadow:
+    inset 1px 1px 0 rgba(255,255,240,.64),
+    inset -1px -1px 0 rgba(28,40,25,.44),
+    0 1px 3px rgba(10,20,12,.40) !important;
+}
+
+body :is(
+  #hand.reference-battle-hand .deck-slot.battle-hand-card.filled:hover .slot-face,
+  .game-room.room-deck-ui-v3 .v3-card-grade-atlas:hover,
+  .pvp-room-card:not(.empty):hover
+)::before {
+  background:
+    radial-gradient(125% 72% at 10% -18%, rgba(255,255,255,.80) 0%, rgba(255,255,255,.30) 34%, transparent 58%),
+    linear-gradient(115deg,
+      rgba(255,255,255,.48) 0%,
+      rgba(255,255,255,.19) 16%,
+      rgba(255,255,255,.055) 34%,
+      transparent 48%,
+      transparent 68%,
+      rgba(236,249,255,.13) 84%,
+      rgba(255,255,255,.32) 100%);
+}
