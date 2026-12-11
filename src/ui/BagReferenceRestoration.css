@@ -1,0 +1,129 @@
+/* Reference inventory: all dimensions belong to this window, never the battle UI. */
+body .classic-bag-screen.bag-reference-restored {
+  position:fixed!important;inset:50% auto auto 50%!important;transform:translate(-50%,-50%)!important;
+  width:min(86vw,144.65dvh)!important;height:min(52.32vw,88dvh)!important;min-height:0!important;max-width:none!important;
+  display:block!important;padding:0!important;overflow:visible!important;container-type:inline-size;
+  border:3px solid #617919!important;border-radius:9px!important;
+  background:linear-gradient(108deg,#c0cc7a,#b3c367 60%,#98ad3c)!important;
+  box-shadow:inset 0 0 0 2px #e8efad,0 0 0 100vmax #071609b8,0 14px 45px #00160099!important;
+  font-family:'CityAlibabaPuHuiTi',sans-serif!important;color:#263916;z-index:140;
+}
+body:has(.bag-reference-restored) {background:#24401e url('/background/hallbackground.png') center/cover fixed}
+body .bag-reference-restored *,body .bag-reference-restored *::before,body .bag-reference-restored *::after {box-sizing:border-box}
+body .bag-reference-restored button {font-family:inherit}
+body .bag-reference-restored .bag-header {
+  position:absolute!important;inset:0 0 auto!important;height:6.5%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:6px 6px 0 0;
+  background:linear-gradient(#e2f8c9 0%,#aed675 20%,#80a62a 70%,#647d16 96%,#c3d777)!important;overflow:visible!important;
+  box-shadow:0 3px 5px #3f511e80;
+}
+body .bag-reference-restored .bag-header h1,body .bag-reference-restored .bag-capacity {display:none!important}
+body .bag-reference-restored .classic-bag-close {
+  position:absolute!important;top:0!important;right:0!important;width:4.1cqw!important;height:4.1cqw!important;min-width:0!important;padding:0!important;
+  background:linear-gradient(#ffbe8e,#ef6748 50%,#c63322)!important;border:3px solid #bd7939!important;border-radius:8px!important;
+  box-shadow:inset 0 0 0 2px #ffe3a0,0 2px 5px #5a4c21!important;font-size:4cqw!important;line-height:.8!important;color:#fff32a!important;text-shadow:2px 2px #875423!important;
+}
+body .bag-reference-restored .classic-bag-section-tabs {
+  position:absolute!important;left:1.1cqw!important;top:4.5cqw!important;display:flex!important;gap:0!important;height:4.2cqw!important;
+}
+body .bag-reference-restored .classic-bag-tabs {
+  position:absolute!important;inset:4.5cqw 1.6cqw auto auto!important;height:4.2cqw!important;gap:0!important;z-index:3;
+}
+body .bag-reference-restored .classic-bag-tabs::before {display:none!important}
+body .bag-reference-restored .classic-bag-section-tabs button,body .bag-reference-restored .classic-bag-tabs .bag-mode-tab {
+  height:4.2cqw!important;min-height:0!important;min-width:8.2cqw!important;width:auto!important;padding:.1cqw 1.2cqw!important;margin:0!important;
+  font-size:2.6cqw!important;line-height:1!important;color:#8b9d45!important;text-shadow:1px 1px #e2e6a2!important;border:3px solid transparent!important;border-radius:7px 7px 0 0!important;
+  background:transparent!important;box-shadow:none!important;
+}
+body .bag-reference-restored .classic-bag-section-tabs button.active,body .bag-reference-restored .classic-bag-tabs .bag-mode-tab.active {
+  border-color:#647a1d!important;border-bottom-color:#bfcc7b!important;background:linear-gradient(#c3d085,#becb77)!important;
+  color:#ffcf16!important;text-shadow:1px 2px #a75c00,-1px -1px #fff182!important;box-shadow:inset 2px 2px #e4eda7!important;
+}
+body .bag-reference-restored .bag-body {position:absolute!important;inset:14% 1% 13.2%!important;display:block!important;margin:0!important;padding:0!important;min-height:0!important;overflow:visible!important}
+body .bag-reference-restored .bag-body::before {
+  content:'';position:absolute;inset:0 0 0 50%;border:3px solid #687e20;border-radius:7px;background:linear-gradient(100deg,#d9dfa0,#b8c571);box-shadow:inset 0 0 0 2px #e3eab0;
+}
+body .bag-reference-restored .classic-bag-profile {
+  position:absolute!important;inset:0 auto 0 0!important;width:49.4%!important;height:100%!important;display:block!important;margin:0!important;padding:0!important;overflow:hidden!important;
+  border:3px solid #687e20!important;border-radius:7px!important;background:radial-gradient(ellipse at 38% 52%,#e8ebbc,#c4d180 70%,#b9c771)!important;box-shadow:inset 0 0 0 2px #e4ecad;
+}
+body .bag-reference-restored .bag-profile-title,body .bag-reference-restored .bag-profile-lines {
+  position:absolute;left:3%;right:26%;height:5.4%;top:3%;display:flex!important;align-items:center;gap:.3cqw!important;padding:0 .3cqw!important;
+  color:#273814!important;font-size:1.45cqw!important;line-height:1.1!important;background:linear-gradient(90deg,#f9f871,#eceb7f 70%,transparent)!important;border:0!important;margin:0!important;white-space:nowrap;
+}
+body .bag-reference-restored .bag-profile-title #bag-profile-name {flex:1;overflow:hidden;text-overflow:ellipsis}
+body .bag-reference-restored .bag-profile-title label,body .bag-reference-restored .bag-profile-lines span {font-size:inherit!important;font-weight:700}
+body .bag-reference-restored .bag-profile-title b {font-size:inherit!important;background:none!important;color:inherit!important;padding:0!important}
+body .bag-reference-restored .bag-profile-lines {top:8.7%;justify-content:space-between!important;background:linear-gradient(90deg,#e9c950,#e4dd7c 65%,transparent)!important}
+body .bag-reference-restored .bag-role-frame {
+  position:absolute!important;inset:16% auto 1% 2%!important;width:70%!important;height:auto!important;min-height:0!important;margin:0!important;background:none!important;border:0!important;overflow:visible!important;
+}
+body .bag-reference-restored .bag-insignia-slots {position:absolute;top:0;left:29%;display:flex;gap:.5cqw}
+body .bag-reference-restored .bag-insignia-slots i {width:3cqw;height:3.2cqw;background:#819b27;border:2px solid #9db356;box-shadow:inset 2px 2px 4px #40580d;border-radius:3px}
+body .bag-reference-restored .reference-character {width:13cqw;height:20cqw;inset:53% auto auto 50%;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 .4cqw .2cqw #30451e55)}
+body .bag-reference-restored .reference-character>i {transform:translate(-50%,-50%) scale(var(--character-scale,.55))!important}
+body .bag-reference-restored .bag-equip-slot {position:absolute!important;width:5.7cqw!important;height:5.7cqw!important;max-width:none!important;min-width:0!important;min-height:0!important;padding:0!important;
+  border:2px solid #8ba040!important;border-radius:4px!important;background:linear-gradient(115deg,#b5ca69,#a9bf54)!important;box-shadow:inset 2px 3px 5px #627f20,inset -2px -2px 3px #d3e58e!important;
+  color:#daeaa4!important;font-size:1.9cqw!important;line-height:1.1!important;text-shadow:1px 1px #647d26,-1px -1px #6a822a!important;
+}
+body .bag-reference-restored .bag-equip-hat,body .bag-reference-restored .bag-equip-glass,body .bag-reference-restored .bag-equip-cloth,body .bag-reference-restored .bag-equip-suit {left:1%!important;right:auto!important}
+body .bag-reference-restored .bag-equip-hair,body .bag-reference-restored .bag-equip-eye,body .bag-reference-restored .bag-equip-face,body .bag-reference-restored .bag-equip-badge {right:0!important;left:auto!important}
+body .bag-reference-restored .bag-equip-hat,body .bag-reference-restored .bag-equip-hair {top:14%!important}
+body .bag-reference-restored .bag-equip-glass,body .bag-reference-restored .bag-equip-eye {top:38%!important}
+body .bag-reference-restored .bag-equip-cloth,body .bag-reference-restored .bag-equip-face {top:62%!important}
+body .bag-reference-restored .bag-equip-suit,body .bag-reference-restored .bag-equip-ring,body .bag-reference-restored .bag-equip-neck,body .bag-reference-restored .bag-equip-badge {top:auto!important;bottom:1%!important}
+body .bag-reference-restored .bag-equip-ring {left:26%!important;right:auto!important}
+body .bag-reference-restored .bag-equip-neck {left:51%!important;right:auto!important}
+body .bag-reference-restored .bag-profile-stats {position:absolute!important;inset:1% 1% 1% auto!important;width:24%!important;display:flex!important;gap:.4cqw!important;justify-content:space-between!important;margin:0!important;padding:.2cqw!important;overflow:hidden!important}
+body .bag-reference-restored .bag-profile-stats>div {display:flex;align-items:center;justify-content:space-between;gap:.2cqw;margin:0!important;padding:0!important;flex-wrap:wrap}
+body .bag-reference-restored .bag-profile-stats>div[hidden] {display:none!important}
+body .bag-reference-restored .bag-profile-stats dt {font-size:1.6cqw!important;color:#fffbe1!important;line-height:1.15;text-shadow:1px 1px #364619,-1px -1px #364619,1px -1px #364619,-1px 1px #364619!important;font-weight:800}
+body .bag-reference-restored .bag-profile-stats dd {flex:1;min-width:35%;font-size:1.25cqw!important;line-height:1.25!important;margin:0!important;border:0!important;background:#dce3aa!important;color:#486024!important}
+body .bag-reference-restored .bag-profile-stats .bag-rank-badge {display:block;background:linear-gradient(#ffd87b,#ff7946 33%,#ff512e 55%,#ffb35d)!important;border:2px solid #eac66a!important;border-radius:30% 30% 12% 12%;text-align:center;padding:.3cqw!important;min-height:8.1cqw}
+body .bag-reference-restored .bag-rank-badge dt {color:#ffe826!important;font-size:2cqw!important;text-shadow:1px 2px #b36815!important}
+body .bag-reference-restored .bag-rank-badge dd {font-size:3.3cqw!important;font-weight:900;background:none!important;color:#86ef2b!important;text-shadow:2px 2px #548e13!important;margin:.7cqw 0!important}
+body .bag-reference-restored .bag-profile-stats div:has(#bag-profile-exp),body .bag-reference-restored .bag-profile-stats div:has(#bag-profile-hp),body .bag-reference-restored .bag-profile-stats .bag-mp-stat {display:block}
+body .bag-reference-restored #bag-profile-exp,body .bag-reference-restored #bag-profile-hp,body .bag-reference-restored .bag-mp-stat dd {display:block;height:1.6cqw;line-height:1.6cqw!important;border-radius:1cqw!important;margin:.3cqw 0 0!important;box-shadow:inset 0 2px 3px #fff9,0 1px 2px #8a993d;color:white!important;text-shadow:1px 1px #3d5b3b}
+body .bag-reference-restored #bag-profile-exp {background:linear-gradient(to right,#ffc52b var(--progress,0%),#e9eddc var(--progress,0%))!important;color:#576237!important;font-size:1cqw!important}
+body .bag-reference-restored #bag-profile-hp {background:linear-gradient(#ffb66e,#f57132)!important}
+body .bag-reference-restored .bag-mp-stat dd {background:linear-gradient(#80eaff,#179edc)!important}
+body .bag-reference-restored .bag-toolbar {position:absolute!important;inset:15.7% 2.2% auto 51%!important;height:5.2%!important;min-height:0!important;width:auto!important;display:flex!important;flex-wrap:nowrap!important;gap:.6cqw!important;padding:0!important;z-index:6;align-items:center!important}
+body .bag-reference-restored .bag-tabs,body .bag-reference-restored .reference-faction-tabs {flex-basis:auto!important;gap:1cqw!important;flex-wrap:nowrap!important}
+body .bag-reference-restored .bag-tab,body .bag-reference-restored .reference-faction-tabs button {height:2.9cqw!important;min-width:6.5cqw!important;padding:0 .7cqw!important;font-size:1.9cqw!important;line-height:1!important;border:2px solid #809334!important;border-radius:7px!important;background:linear-gradient(#aabd64,#94ab48)!important;color:#d8e5a4!important;text-shadow:1px 1px #6e8131!important;box-shadow:inset 1px 1px #dce7a3!important}
+body .bag-reference-restored .bag-tab.active,body .bag-reference-restored .reference-faction-tabs button.active {color:#ffffdd!important;border-color:#e6edb6!important;background:linear-gradient(#b7c97d,#8fa746)!important}
+body .bag-reference-restored .reference-bag-tools {font-size:1cqw!important;margin-left:auto!important}
+body .bag-reference-restored .reference-bag-tools summary {font-size:1cqw!important;padding:.4cqw!important}
+body .bag-reference-restored .reference-bag-tools-menu {width:20cqw;max-height:38cqw;overflow:auto;z-index:20}
+body .bag-reference-restored .reference-bag-tools-menu .bag-tabs {flex-wrap:wrap!important;display:flex!important}
+body .bag-reference-restored .reference-bag-tools-menu button {font-size:1cqw!important;min-width:0!important;height:auto!important;padding:.5cqw!important}
+body .bag-reference-restored .reference-bag-tools-menu .bag-card-search,body .bag-reference-restored .reference-bag-tools-menu .bag-card-quality {font-size:1cqw!important}
+body .bag-reference-restored #bag-grid {position:absolute!important;inset:10.8% 1.5% 1.6% 51.5%!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;gap:.45cqw!important;grid-template-columns:repeat(8,minmax(0,1fr))!important;grid-template-rows:repeat(6,minmax(0,1fr))!important;border:0!important;background:transparent!important;border-radius:0!important;overflow:hidden!important}
+body .bag-reference-restored #bag-grid.bag-grid-cards {right:5.6%!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:repeat(5,minmax(0,1fr))!important;gap:.3cqw!important}
+body .bag-reference-restored #bag-grid .bag-slot {border:2px solid #e9edb4!important;box-shadow:inset 2px 2px 3px #45600b!important;background:#768e15!important}
+body .bag-reference-restored #bag-grid .card-bag-slot {box-shadow:inset 0 0 0 1px #a4b19b!important}
+body .bag-reference-restored #bag-grid .bag-slot-icon {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:grid!important;place-items:center!important;overflow:hidden!important}
+body .bag-reference-restored #bag-grid .bag-slot-icon>img,body .bag-reference-restored #bag-grid .bag-item-material>img {max-width:100%!important;max-height:100%!important;width:100%!important;height:100%!important;object-fit:contain!important}
+body .bag-reference-restored #bag-grid .bag-slot-count {font-size:1.1cqw!important;line-height:1.2!important;padding:0!important;background:none!important}
+body .bag-reference-restored #bag-grid .bag-slot-star {font-size:1cqw!important;line-height:1.05!important;max-width:98%;white-space:normal;overflow-wrap:anywhere;font-weight:700}
+body .bag-reference-restored .reference-card-cost {font-size:1.4cqw!important;line-height:1.5cqw!important}
+body .bag-reference-restored .reference-card-cost img {width:1.5cqw!important;height:1.5cqw!important}
+body .bag-reference-restored .reference-bag-pager {position:absolute!important;inset:auto 2.4% 13.5% auto!important;display:flex!important;width:45%;height:1.5cqw;padding:0!important;gap:.5cqw;justify-content:flex-end;font-size:.85cqw;z-index:4;transform:translateY(105%)}
+body .bag-reference-restored .reference-bag-pager button {height:1.6cqw!important;font-size:.9cqw!important;padding:0 .6cqw!important}
+body .bag-reference-restored[data-bag-mode=card] .reference-bag-pager {inset:51% 1.8% auto auto!important;transform:none;width:3.4%;height:auto;flex-direction:column;gap:.6cqw}
+body .bag-reference-restored[data-bag-mode=card] .reference-bag-pager button {writing-mode:vertical-rl;height:8cqw!important;width:100%;font-size:2cqw!important;padding:.4cqw!important;letter-spacing:.3cqw;line-height:1.2}
+body .bag-reference-restored[data-bag-mode=card] .reference-bag-pager span {font-size:.8cqw;white-space:nowrap}
+body .bag-reference-restored .classic-bag-footer {position:absolute!important;inset:88.4% 1.7% 1.2% 51%!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:40% 54%!important;gap:6% 1cqw!important;padding:0!important;margin:0!important;border:0!important;background:none!important;min-height:0!important}
+body .bag-reference-restored .bag-currency {display:flex!important;align-items:center!important;justify-content:space-around!important;gap:.3cqw!important;width:auto!important;padding:0 .3cqw!important;height:100%!important;border:1px solid #bfcc7a!important;border-radius:0!important;background:#e3e9b2!important;box-shadow:inset 1px 2px 3px #95a65866!important;color:#263b17!important;font-size:1.5cqw!important}
+body .bag-reference-restored .bag-currency small {font-size:1cqw!important;color:#56712a!important}
+body .bag-reference-restored .bag-currency b {font-size:1.5cqw!important;line-height:1!important;color:#2d3f18!important}
+body .bag-reference-restored .classic-bag-footer button {height:100%!important;min-height:0!important;padding:0!important;font-size:1.85cqw!important;line-height:1!important;border:2px solid #6d8527!important;border-radius:6px!important;background:linear-gradient(#d4e39a,#a0b94d 50%,#78972a)!important;color:#fffdd9!important;box-shadow:inset 1px 2px #e5efb9!important;text-shadow:1px 2px #728431!important}
+body .bag-reference-restored .bag-profile-footnote {position:absolute;inset:89.5% auto auto 2%;width:46%;color:#3e5322;font-size:1.2cqw;display:flex;flex-direction:column;gap:.5cqw}
+body .bag-reference-restored #bag-detail:not(.empty) {position:absolute!important;inset:4% 3% auto auto!important;width:43%!important;max-height:91%!important;padding:1.8cqw!important;z-index:12!important;font-size:1.2cqw!important;overflow:auto!important;background:#f1edc8!important;border:3px solid #798c32!important;box-shadow:0 8px 24px #24371288!important}
+body .bag-reference-restored #bag-detail.empty {display:none!important}
+body .bag-reference-restored .bag-toast {position:absolute!important;inset:auto 20% 12% 20%!important;z-index:30;text-align:center;font-size:1.2cqw}
+body .bag-reference-restored .bag-body-storage {inset:20% 1% 13%!important}
+body .bag-reference-restored .bag-body-storage::before,body .bag-reference-restored .bag-body-storage .classic-bag-profile,body .bag-reference-restored[data-bag-mode=storage] .reference-bag-pager {display:none!important}
+body .bag-reference-restored #bag-grid.bag-grid-hidden,body .bag-reference-restored #bag-detail.bag-detail-hidden {display:none!important}
+body .bag-reference-restored #bag-storage-panel:not([hidden]) {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow:auto!important}
+body .bag-reference-restored[data-bag-mode=storage] .bag-toolbar {left:2%!important}
+body .bag-reference-restored[data-bag-mode=storage] .bag-toolbar-hint {font-size:1.2cqw}
+body .bag-reference-restored .bag-mode-tabs>[data-mode=storage] {display:none!important}
