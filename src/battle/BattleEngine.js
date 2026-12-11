@@ -1009,6 +1009,8 @@ export class BattleEngine {
       }
     }
     this.updateUnitMovement(dt);
+    // 兜底：即使某个模式替换了 updateUnitMovement，也在每帧引擎更新后做一次同格分离。
+    this.resolveMixedCellOverlaps();
     this.updateProjectiles(dt);
     this.updateFloats(dt);
     this.updateDeployEffects(dt);
@@ -1036,6 +1038,7 @@ export class BattleEngine {
 
   processBattleTick() {
     this.battleTick++;
+    this.resolveMixedCellOverlaps();
     this.resolveSlimeNinjaSplits();
     this.updateMaxHpAuras();
     const snapshot = [...this.units];
@@ -1905,9 +1908,10 @@ export class BattleEngine {
       }
       group[unit.team === 'player' ? 'player' : 'enemy'].push(unit);
     }
+    // 退回到争抢格之前那一格的入口边缘，避免和不可移动卡仍在同一格叠着。
     const entryCol = (unit, gridCol) => unit.team === 'player'
-      ? gridCol - 0.5 + 0.01
-      : gridCol + 0.5 - 0.01;
+      ? gridCol - 0.5 - 0.01
+      : gridCol + 0.5 + 0.01;
     const moved = (unit) => unit._lastOverlapResolvedCol == null
       || Math.abs(Number(unit.col) - Number(unit._lastOverlapResolvedCol)) > 1e-4;
     for (const group of groups.values()) {
