@@ -173,11 +173,10 @@ export function installBattlefieldLaneFxFinal() {
     col,
     amount,
     res,
-    boomRes = null,
   ) {
     const hitLane = clamp(Math.round(Number(lane) || 0), 0, LANES - 1);
     const hitCol = Number.isFinite(Number(col)) ? Number(col) : 0;
-    return previousSpawnImpactFx.call(this, hitLane, hitCol, amount, res, boomRes);
+    return previousSpawnImpactFx.call(this, hitLane, hitCol, amount, res);
   };
 
   window.__verifyBattlefieldLaneFxFinal = () => {

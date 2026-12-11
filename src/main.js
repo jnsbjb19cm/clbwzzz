@@ -105,7 +105,6 @@ import { installProjectileViewportFinal } from './ui/ProjectileViewportFinal.js'
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
 import { installBattleGroundShadowFinal } from './ui/BattleGroundShadowFinal.js';
-import { installBattleSuicideBoomFinal } from './ui/BattleSuicideBoomFinal.js';
 import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
 import { installPvpProjectileSpawnEvent20260819 } from './ui/PvpProjectileSpawnEvent20260819.js';
 import { installPvpAuthorityResourceFinal } from './ui/PvpAuthorityResourceFinal.js';
@@ -272,8 +271,4 @@ roomUtilityOverlay.install();
 installBattlePerfProbe20261012();
 // 最后安装阴影，确保不会被任何旧的单位绘制补丁覆盖。
 installBattleGroundShadowFinal();
-installBattleSuicideBoomFinal();
-// RuntimeStability 用微任务重装渲染器，阴影/爆炸最终包装必须在它之后再次落地。
-queueMicrotask(installBattleSuicideBoomFinal);
-setTimeout(installBattleSuicideBoomFinal, 0);
 app.mount();

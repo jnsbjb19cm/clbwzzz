@@ -2358,7 +2358,7 @@ export class BattleEngine {
     const attackerTeam = summoned.team === 'player' ? 'enemy' : 'player';
     // 双方、所有路通用：退到基地所在格的最前方入口。
     // 敌方打我方基地 → col0 右沿；我方打敌方基地 → col11 左沿。
-    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 + 0.01 : 0.5 - 0.01;
+    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 - 0.01 : 0.5 + 0.01;
     let shifted = 0;
     for (const unit of this.units) {
       if (!unit?.alive || unit.team !== attackerTeam) continue;
@@ -2374,7 +2374,7 @@ export class BattleEngine {
       shifted++;
     }
     if (shifted > 0) {
-      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回本格最前方`);
+      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回前一格最前方`);
     }
     return shifted;
   }
