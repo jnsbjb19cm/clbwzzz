@@ -312,8 +312,16 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
   // 软阴影比旧版三层硬边椭圆更贴近脚底，也更容易看出单位正在移动。
   const rx = Math.max(14, Number(bodySize) || 0) * .55;
   const ry = Math.max(4, rx * .38);
-  const cy = footY - Math.max(0.5, ry * .08);
+  const cy = footY - Math.max(1, ry * .45);
   ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
+  // 贴近卡牌底边的一小块接触阴影，避免只有下方软影而看起来仍悬空。
+  ctx.save();
+  ctx.globalAlpha = 0.34;
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.ellipse(cx, footY - Math.max(1, ry * .50), rx * .52, Math.max(2, ry * .34), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
