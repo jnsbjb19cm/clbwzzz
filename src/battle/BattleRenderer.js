@@ -298,9 +298,9 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
     paint.translate(96, 36);
     paint.scale(1, 0.34);
     const grad = paint.createRadialGradient(0, 0, 0, 0, 0, 92);
-    grad.addColorStop(0, 'rgba(0,0,0,0.26)');
-    grad.addColorStop(0.38, 'rgba(0,0,0,0.14)');
-    grad.addColorStop(0.74, 'rgba(0,0,0,0.05)');
+    grad.addColorStop(0, 'rgba(0,0,0,0.34)');
+    grad.addColorStop(0.34, 'rgba(0,0,0,0.20)');
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.06)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     paint.fillStyle = grad;
     paint.beginPath();
@@ -310,18 +310,11 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
     groundShadow = canvas;
   }
   // 软阴影比旧版三层硬边椭圆更贴近脚底，也更容易看出单位正在移动。
-  const rx = Math.max(14, Number(bodySize) || 0) * .50;
-  const ry = Math.max(4, rx * .30);
-  const cy = footY - Math.max(1, ry * .20);
+  // 参考原版：阴影是小而扁的贴地椭圆，不是整块卡牌宽度的黑条。
+  const rx = Math.max(10, Number(bodySize) || 0) * .32;
+  const ry = Math.max(3, rx * .30);
+  const cy = footY - Math.max(0.5, ry * .12);
   ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
-  // 贴近卡牌底边的一小块接触阴影，避免只有下方软影而看起来仍悬空。
-  ctx.save();
-  ctx.globalAlpha = 0.08;
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  ctx.ellipse(cx, footY - Math.max(1, ry * .22), rx * .46, Math.max(1.5, ry * .26), 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
