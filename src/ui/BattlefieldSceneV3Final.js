@@ -14,7 +14,7 @@ import {
 } from '../battle/BattleConfig.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { measureBattleFloatViewport } from '../battle/BattleFloatText.js';
-import { BattleRenderer, drawUnitGroundShadow } from '../battle/BattleRenderer.js';
+import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { resolveProjectileHit } from '../battle/Projectile.js';
 import { isEffectivelyFlying, unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { CARD_FACE_OVERLAY, isDeferredTopLayerUnit, resNum } from '../battle/unitDisplayTuning.js';
@@ -191,29 +191,6 @@ function drawUnitsV3(ctx, engine) {
   for (const unit of foreground) {
     const layout = layouts.get(unit);
     if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
-  }
-
-  // 阴影放在立绘之后绘制，避免被大型卡牌脚部完全盖住；
-  // 位置仍使用立绘实际脚点，移动时会跟着单位走。
-  for (const unit of alive) {
-    const layout = layouts.get(unit);
-    if (!layout || layout.flying) continue;
-    try {
-      const shadowX = layout.portraitX + layout.portraitW
-        * (0.5 + Number(layout.shadowOffsetRatio || 0));
-      const spriteBottom = layout.portraitY + layout.portraitH
-        * Number(layout.shadowYRatio ?? 1);
-      const shadowY = Number.isFinite(spriteBottom)
-        ? Math.min(Number(layout.footY) || spriteBottom, spriteBottom)
-        : Number(layout.footY) || 0;
-      drawUnitGroundShadow(
-        ctx,
-        shadowX,
-        shadowY,
-        layout.portraitW,
-        false,
-      );
-    } catch { /* 单阴影失败不影响战斗 */ }
   }
 
   /* 名称、血条、状态最后绘制，避免被大型卡牌或飞行单位遮挡。 */

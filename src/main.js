@@ -104,6 +104,7 @@ import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTr
 import { installProjectileViewportFinal } from './ui/ProjectileViewportFinal.js';
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
+import { installBattleGroundShadowFinal } from './ui/BattleGroundShadowFinal.js';
 import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
 import { installPvpProjectileSpawnEvent20260819 } from './ui/PvpProjectileSpawnEvent20260819.js';
 import { installPvpAuthorityResourceFinal } from './ui/PvpAuthorityResourceFinal.js';
@@ -268,4 +269,6 @@ roomUtilityOverlay.install();
 // 2026-10-11 ：「算了现改为回去」→ 手牌卡槽恢复原始布局（模块保留但不再安装）
 // installBattleHandSlotShape20261011();
 installBattlePerfProbe20261012();
+// 最后安装阴影，确保不会被任何旧的单位绘制补丁覆盖。
+installBattleGroundShadowFinal();
 app.mount();
