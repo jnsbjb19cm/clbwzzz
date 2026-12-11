@@ -201,13 +201,10 @@ function drawUnitsV3(ctx, engine) {
     const layout = layouts.get(unit);
     if (!layout || layout.flying) continue;
     try {
-      // 最终布局可能被网格/全屏补丁改过 cx/portrait/footY；这里基于最终立绘框重新算脚点。
-      const shadowX = layout.portraitX + layout.portraitW
-        * (0.5 + Number(layout.shadowOffsetRatio || 0));
       drawUnitGroundShadow(
         ctx,
-        shadowX,
-        Number(layout.footY) || 0,
+        Number(layout.shadowX ?? layout.cx) || 0,
+        Number(layout.shadowY ?? layout.footY) || 0,
         layout.circleSize,
         false,
       );

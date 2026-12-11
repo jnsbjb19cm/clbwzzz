@@ -1,5 +1,4 @@
-import './BagReferenceRestoration.css';
-import { getExpToNextLevel } from '../core/PlayerProgression.js';
+﻿import { getExpToNextLevel } from '../core/PlayerProgression.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
 // 2026-10-11 量 = 我方基地血量 = 玩家等级决定的战场英雄生命（1级200，每级+30）
 import { calcPlayerHeroHp } from '../battle/BattleConfig.js';
@@ -78,9 +77,10 @@ const MODE_TABS = [
 const ITEM_ATLAS = new Map(itemAtlasData.sprites.map((sprite) => [String(sprite.name), sprite]));
 
 const ITEM_TABS = [
-  { id: '1', label: '功能' },
-  { id: '2', label: '材料' },
-  { id: '3', label: '装备' },
+  { id: 'all', label: '全部' },
+  { id: '1', label: '道具' },
+  { id: '3', label: '强化' },
+  { id: '2', label: '其他' },
 ];
 
 const CARD_TYPE_TABS = [
@@ -99,8 +99,7 @@ export class BagView {
     this.onNavigate = onNavigate;
     this.itemUse = new ItemUseSystem(cardDb, itemDb);
     this.mode = 'item';
-    this.referenceFaction = 'plant';
-    this.tab = this.mode === 'item' ? '1' : 'all';
+    this.tab = 'all';
     this.cardKeyword = '';
     this.cardQuality = '';
     this.selectedIndex = -1;
@@ -118,7 +117,7 @@ export class BagView {
 
   render(root) {
     root.innerHTML = `
-      <div class="page bag-page jungle-bag-workbench classic-bag-screen bag-reference-restored">
+      <div class="page bag-page jungle-bag-workbench classic-bag-screen">
         <header class="bag-header">
           <nav class="classic-bag-section-tabs" aria-label="角色页面">
             <button type="button" class="active" data-bag-section="profile">资料</button>
@@ -138,9 +137,9 @@ export class BagView {
         <div class="bag-toolbar" id="bag-toolbar"></div>
         <div class="bag-body">
           <aside class="bag-profile-panel classic-bag-profile" aria-label="角色资料">
-            <div class="bag-profile-title"><label>昵称：</label><span id="bag-profile-name">${this.player?.nickname ?? this.player?.name ?? '森林守卫'}</span><label>等级：</label><b id="bag-profile-level"></b></div>
-            <div class="bag-profile-lines"><span>公会：${this.player?.guildName ?? '无'}</span><span>功勋：<b>${Math.max(0, Number(this.player?.honor) || 0)}</b></span></div>
-            <div class="bag-role-frame"><div class="bag-insignia-slots" aria-label="勋章槽"><i></i><i></i><i></i><i></i></div>
+            <div class="bag-profile-title"><span id="bag-profile-name">${this.player?.nickname ?? this.player?.name ?? '森林守卫'}</span><b id="bag-profile-level"></b></div>
+            <div class="bag-profile-lines"><span>公会：${this.player?.guildName ?? '无'}</span><span>排名 <b>${honorRankText20261011(this.player)}</b></span></div>
+            <div class="bag-role-frame">
               ${referenceCharacterMarkup(this.player)}
               <button type="button" class="bag-equip-slot bag-equip-hat">帽子</button>
               <button type="button" class="bag-equip-slot bag-equip-hair">头发</button>
@@ -153,10 +152,10 @@ export class BagView {
               <button type="button" class="bag-equip-slot bag-equip-neck">项链</button>
               <button type="button" class="bag-equip-slot bag-equip-badge">翅膀</button>
             </div>
-            <dl class="bag-profile-stats"><div class="bag-rank-badge"><dt>排名</dt><dd>${Number(this.player?.honorRank) > 0 ? this.player.honorRank : "—"}</dd></div>
+            <dl class="bag-profile-stats">
               <div><dt>竞技积分</dt><dd id="bag-profile-arena"></dd></div><div><dt>经验</dt><dd id="bag-profile-exp" title=""></dd></div>
-              <div><dt>生命</dt><dd id="bag-profile-hp"></dd></div><div class="bag-mp-stat"><dt>魔法</dt><dd>${realStatText20261011(this.player?.maxMp ?? this.player?.mp)}</dd></div><div hidden><dt>荣誉</dt><dd id="bag-profile-honor"></dd></div>
-              <div><dt>卡数</dt><dd>${this.cardInventory.getUsedCount()}</dd></div><div hidden><dt>金币</dt><dd id="bag-profile-gold"></dd></div><div><dt>总胜</dt><dd>—</dd></div><div><dt>总负</dt><dd>—</dd></div><div><dt>胜率</dt><dd>—</dd></div><div><dt>局数</dt><dd>—</dd></div>
+              <div><dt>生命</dt><dd id="bag-profile-hp"></dd></div><div><dt>荣誉</dt><dd id="bag-profile-honor"></dd></div>
+              <div><dt>卡数</dt><dd>${this.cardInventory.getUsedCount()}</dd></div><div><dt>金币</dt><dd id="bag-profile-gold"></dd></div>
             </dl>
           </aside>
           <div id="bag-grid" class="bag-grid classic-bag-grid"></div>
@@ -168,7 +167,7 @@ export class BagView {
                结果整块被塞进一个格子、其余格子空着（格子占用全是空的/被压缩」）。 -->
           <section id="bag-storage-panel" class="bag-storage-panel" hidden></section>
         </div>
-        <div class="bag-profile-footnote">角色装备预览<span>累计在线时长：—</span></div><footer class="classic-bag-footer">
+        <footer class="classic-bag-footer">
           <span class="bag-currency bag-currency-gem"><small>红钻</small><b data-wallet="gem">${Math.max(0, Number(this.player?.gem) || 0).toLocaleString('zh-CN')}</b></span>
           <span class="bag-currency bag-currency-coupon"><small>点券</small><b data-wallet="coupon">${Math.max(0, Number(this.player?.coupon) || 0).toLocaleString('zh-CN')}</b></span>
           <span class="bag-currency bag-currency-gold"><small>金币</small><b data-wallet="gold">${Math.max(0, Number(this.player?.gold) || 0).toLocaleString('zh-CN')}</b></span>
@@ -194,7 +193,6 @@ export class BagView {
       const info = expInfo20261011(this.player);
       expCell.textContent = `${info.current} / ${info.next}`;
       expCell.title = info.tip;
-      expCell.style.setProperty('--progress', `${info.next > 0 ? Math.min(100, 100 * info.current / info.next) : 100}%`);
     }
     root.querySelector('#bag-profile-gold').textContent = Math.max(0, Number(this.player?.gold) || 0);
 
@@ -213,9 +211,7 @@ export class BagView {
     });
     root.querySelector('#bag-footer-organize')?.addEventListener('click', () => this.handleOrganize(root));
     root.querySelector('#bag-footer-sell')?.addEventListener('click', () => {
-      const sell = root.querySelector('#bag-sell');
-      if (sell && !sell.disabled) sell.click();
-      else this.toast(root, this.mode === 'card' ? '卡牌操作请点击卡牌查看详情。' : '请先选择要出售的物品。');
+      root.querySelector('#bag-sell, #bag-card-drop')?.click();
     });
     root.querySelector('#bag-footer-split')?.addEventListener('click', () => {
       this.toast(root, '请选择可堆叠物品；拆分数量功能将在物品详情中开放。');
@@ -238,7 +234,7 @@ export class BagView {
           return;
         }
         this.mode = btn.dataset.mode;
-        this.tab = this.mode === 'item' ? '1' : 'all';
+        this.tab = 'all';
         this.cardKeyword = '';
         this.cardQuality = '';
         this.selectedIndex = -1;
@@ -273,8 +269,6 @@ export class BagView {
 
   renderToolbar(root) {
     const toolbar = root.querySelector('#bag-toolbar');
-    const storageTab = toolbar.querySelector('[data-mode=storage]');
-    if (storageTab) root.querySelector('.bag-mode-tabs').append(storageTab);
     if (this.mode === 'storage') {
       // 2026-10-09：储藏室现在是左侧竖排的一个页签，工具栏只放说明。
       toolbar.innerHTML = '<p class="bag-toolbar-hint">储藏室容量按格子算（不同道具各占一格，上限 2000）。用「全部存入 / 全部取出」在背包与储藏室之间搬运。</p>';
@@ -542,7 +536,6 @@ export class BagView {
   }
 
   refresh(root, { rebuildToolbar = true } = {}) {
-    root.querySelector('.bag-reference-restored').dataset.bagMode = this.mode;
     for (const amount of root.querySelectorAll('[data-wallet]')) {
       amount.textContent = Math.max(0, Number(this.player?.[amount.dataset.wallet]) || 0).toLocaleString('zh-CN');
     }
@@ -678,7 +671,7 @@ export class BagView {
             ${trialBadge}
             <span class="bag-slot-card-name" style="color:${cq.color}">${label}</span>
             <span class="reference-card-cost"><img src="/battle/jungle/${usesFoodCost(card) ? 'res_food_original' : 'res_sun_complete'}.png" alt="${usesFoodCost(card) ? '食物' : '阳光'}">${Number(card.cost) || 0}</span>
-            ${(slot.strengthLv ?? 0) > 0 ? `<span class="bag-slot-star" aria-label="强化${slot.strengthLv}星">${'★'.repeat(Math.min(15, slot.strengthLv))}</span>` : ''}
+            ${(slot.strengthLv ?? 0) > 0 ? `<span class="bag-slot-star">+${slot.strengthLv}</span>` : ''}
             ${slot.star > 0 ? `<span class="bag-slot-count">${slot.star}★</span>` : ''}
           </button>`;
       })

@@ -1,3 +1,5 @@
+import { TEMPLE_BOSSES } from '../data/TempleBosses.js';
+import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { audio } from '../core/AudioManager.js';
 import { BattleView } from './BattleView.js';
@@ -5,7 +7,7 @@ import { loadSharedImage } from '../core/SharedImageAssets20261013.js';
 import { ENEMY_BASE_FRAC, cellCenterX } from '../battle/BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlePresentationCompletion20260811');
-const BOSS_BASELINE_SCALE = 1.55;
+const BOSS_BASELINE_SCALE = 4;
 const MAX_SEEN_EVENTS = 160;
 
 function finite(value, fallback = 0) {
@@ -117,8 +119,10 @@ function bossAnchor(view) {
   const canvas = view.renderer?.ctx?.canvas;
   const wrap = view.viewRoot?.querySelector?.('.battle-game-wrap');
   if (!boss || !canvas || !wrap) return null;
-  const x = view.renderer?.battleGridX?.(boss.col);
-  const y = view.renderer?.battleGridY?.(boss.lane);
+  const layout = view.renderer?.computeUnitLayout?.(view.engine, boss);
+  const fieldScale = finite(view.renderer?.fieldScale, 1);
+  const x = layout ? layout.cx * fieldScale + finite(view.renderer?.fieldOffsetX) : NaN;
+  const y = layout ? layout.footY * fieldScale + finite(view.renderer?.fieldOffsetY) : NaN;
   if (![x, y].every(Number.isFinite)) return null;
   const canvasRect = canvas.getBoundingClientRect();
   const wrapRect = wrap.getBoundingClientRect();
@@ -126,7 +130,7 @@ function bossAnchor(view) {
   const scaleY = canvas.height > 0 ? canvasRect.height / canvas.height : 1;
   return {
     x: canvasRect.left - wrapRect.left + x * scaleX,
-    y: canvasRect.top - wrapRect.top + y * scaleY - Math.max(30, 32 * finite(boss.__bossDisplayScale, 1)),
+    y: canvasRect.top - wrapRect.top + (y - canvas.height * (Number(boss.cardId) === 118 ? .70 : .50)) * scaleY,
   };
 }
 
@@ -299,7 +303,38 @@ function cleanupView(view) {
   view.viewRoot?.querySelector?.('[data-battle-skill-announcement-layer]')?.remove?.();
 }
 
+// Measure the stable idle silhouette once per animation pack. Attack frames must
+// retain this scale instead of shrinking whenever a weapon/effect extends outward.
+const bossIdleHeights = new WeakMap();
+function bossModelScale(renderer, ctx, unit, layout, configured) {
+  const meta = unitAnimPlayer.ready.get(String(unit.res))?.meta;
+  let height = layout.portraitH;
+  if (meta) {
+    let opaqueHeight = bossIdleHeights.get(meta);
+    if (!opaqueHeight) {
+      const frames = meta.animations?.default?.frames ?? [];
+      opaqueHeight = frames.reduce((max, frame) => {
+        const b = frame.bounds;
+        return Math.max(max, b ? b.bottom - b.top + 1 : 0);
+      }, 0) || meta.frameH;
+      bossIdleHeights.set(meta, opaqueHeight);
+    }
+    const b = meta.uniformBounds;
+    const width = b ? b.right - b.left + 1 : meta.frameW;
+    const fullHeight = b ? b.bottom - b.top + 1 : meta.frameH;
+    height = opaqueHeight * Math.min(layout.portraitW / width, layout.portraitH / fullHeight)
+      * (layout.flying ? .94 : .98) * (meta.scaleBoost ?? 1.12);
+  }
+  const transform = ctx.getTransform();
+  const screenScale = Math.hypot(transform.c, transform.d) || 1;
+  // The reference model occupies roughly half the battle viewport, with feet at 80%.
+  return ctx.canvas.height * .50 * (configured / 4) / Math.max(1, height * screenScale);
+}
+
 function installBossScale() {
+  const fallbackArt = new Map();
+  const fallbackRequests = new Set();
+  const fallbackPaths = new Map(TEMPLE_BOSSES.map(boss => [boss.cardId, boss.referenceArt]));
   let forestArt = null;
   let forestArtRequest = null;
   let forestRetryAt = 0;
@@ -310,21 +345,21 @@ function installBossScale() {
   BattleRenderer.prototype.drawUnitSprite = function drawBossScaleCompletion(ctx, engine, unit, layout, options = {}) {
     const boss = Boolean(unit?.isBoss || unit?.pvpBoss || unit?.bossCommanderOnly);
     const configured = boss ? Math.max(1, finite(unit?.__bossDisplayScale, finite(unit?.bossScale, BOSS_BASELINE_SCALE))) : BOSS_BASELINE_SCALE;
-    // bossScale 是相对普通单位的最终倍率，不再除以旧版 1.55 基准。
-    const extra = boss ? configured : 1;
-    if (!boss || extra <= 1.001 || !layout) {
+    // 普通单位格子缩放和窗口大小不能改变 BOSS 在屏幕中的占比。
+    const extra = boss && layout ? bossModelScale(this, ctx, unit, layout, configured) : 1;
+    if (!boss || !layout) {
       return previousDrawUnitSprite.call(this, ctx, engine, unit, layout, options);
     }
 
     ctx.save();
     ctx.translate(layout.cx, layout.footY);
-    ctx.scale(extra, extra);
+    ctx.scale(extra * finite(this.battleDisplayCompensation, 1), extra);
     ctx.translate(-layout.cx, -layout.footY);
     try {
       if (Number(unit.cardId) === 118 && boss) {
         if (!forestArt && !forestArtRequest && performance.now() >= forestRetryAt) {
-          forestArtRequest = loadSharedImage('/adventure-reset/lolitapillar.png')
-            .then(img => { forestArt = img; })
+          forestArtRequest = Promise.all([loadSharedImage('/adventure-reset/lolita-vines.png'), loadSharedImage('/adventure-reset/lolita.png')])
+            .then(([pillar, body]) => { forestArt = { pillar, body }; })
             .catch(() => {})
             .finally(() => { forestArtRequest = null; forestRetryAt = performance.now() + 2000; });
         }
@@ -335,45 +370,78 @@ function installBossScale() {
               .catch(() => {})
               .finally(() => { butterflyArtRequest = null; butterflyRetryAt = performance.now() + 2000; });
           }
-          const effects = engine.skillFx ?? engine.skillEffects ?? [];
-          const casting = Number(unit._bossCastUntil) > Number(engine.time || 0) || effects.some((fx) => {
-            const team = fx.pvpCasterTeam || fx.team;
-            const duration = Math.max(0.001, finite(fx.duration, 1));
-            return team === 'red' && finite(fx.t, 0) <= duration;
-          });
           const now = engine.time || 0;
-          // 以画布像素尺寸直接绘制，避免被普通 BOSS 格子的 4 倍缩放放大。
-          const artH = ctx.canvas.height * .52;
-          const artW = artH * forestArt.naturalWidth / forestArt.naturalHeight;
-          // 正常敌方基地列对应的画布横向位置。
-          const baseCanvasX = ctx.canvas.width * (unit.team === 'enemy' ? .89 : .11);
-
-          const baseCanvasY = ctx.canvas.height * .80;
+          // Layer the untouched character over the long vine pillar. The tree
+          // reaches the screen edge like the reference; it is not an enlarged card.
+          const artH = ctx.canvas.height * .94;
+          const compensateX = finite(this.battleDisplayCompensation, 1);
+          const artW = artH * forestArt.pillar.naturalWidth / forestArt.pillar.naturalHeight * compensateX;
+          const bodyH = artH * .34;
+          const bodyW = bodyH * forestArt.body.naturalWidth / forestArt.body.naturalHeight * compensateX;
+          const bodyX = -artW * 1.08;
+          const bodyY = -artH * .77;
+          const baseCanvasX = ctx.canvas.width * (unit.team === 'enemy' ? .995 : .005);
+          const baseCanvasY = ctx.canvas.height * .98;
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.translate(baseCanvasX, baseCanvasY);
-          // 绕根部旋转：根不动，只有树身/上身轻微摇晃。
-          const bodySway = casting ? Math.sin(now * 10) * .006 : 0;
-          ctx.rotate(bodySway);
           ctx.scale(unit.team === 'enemy' ? 1 : -1, 1);
-          ctx.drawImage(forestArt, -artW / 2, -artH, artW, artH);
+          ctx.drawImage(forestArt.pillar, -artW, -artH, artW, artH);
+          const body = forestArt.body;
+          const blendStart = .76;
+          const blendEnd = .90;
+          ctx.drawImage(body, 0, 0, body.naturalWidth, body.naturalHeight * blendStart,
+            bodyX, bodyY, bodyW, bodyH * blendStart);
+          // Fade only the bottom leaves into the trunk; keep face, hands and
+          // armour opaque. Eight strips avoid a new full-size offscreen texture.
+          for (let strip = 0; strip < 8; strip++) {
+            const top = blendStart + (blendEnd - blendStart) * strip / 8;
+            const fraction = (blendEnd - blendStart) / 8;
+            ctx.save();
+            ctx.globalAlpha *= 1 - (strip + .5) / 8;
+            ctx.drawImage(body, 0, body.naturalHeight * top, body.naturalWidth, body.naturalHeight * fraction,
+              bodyX, bodyY + bodyH * top, bodyW, bodyH * fraction);
+            ctx.restore();
+          }
           if (butterflyArt) {
             const frame = Math.floor((now % 2) * 15) % 30;
             const cellW = butterflyArt.naturalWidth / 10;
             const cellH = butterflyArt.naturalHeight / 3;
-            const sx = (frame % 10) * cellW;
-            const sy = Math.floor(frame / 10) * cellH;
-            const bw = artW * .17;
+            const bw = bodyW * .12;
             const bh = bw * cellH / cellW;
-            const flutterX = Math.sin(now * 2.4) * artW * .035;
-            const flutterY = Math.cos(now * 1.8) * artH * .025;
-            ctx.drawImage(butterflyArt, sx, sy, cellW, cellH, -artW * .25 + flutterX - bw * .5, -artH * .77 + flutterY - bh * .5, bw, bh);
+            const flutterX = Math.sin(now * 2.4) * bodyW * .015;
+            const flutterY = Math.cos(now * 1.8) * bodyH * .012;
+            ctx.drawImage(butterflyArt, (frame % 10) * cellW, Math.floor(frame / 10) * cellH, cellW, cellH,
+              bodyX + bodyW * .16 + flutterX - bw * .5,
+              bodyY + bodyH * .18 + flutterY - bh * .5, bw, bh);
           }
           ctx.restore();
           return true;
         }
       }
-      const result = previousDrawUnitSprite.call(this, ctx, engine, unit, layout, options);
+      // BOSS sizing is complete here; ordinary-card enlargement wrappers must not
+      // multiply it again. Animation, timing and status rendering remain shared.
+      let result = unitAnimPlayer.draw(ctx, unit, engine,
+        layout.portraitX, layout.portraitY, layout.portraitW, layout.portraitH,
+        { flipX: layout.flipX, footY: layout.footY, ...options });
+      if (!result) {
+        let image = this.spriteCache.get(String(unit.res)) || fallbackArt.get(unit.cardId);
+        const path = fallbackPaths.get(unit.cardId);
+        if (!image && path && !fallbackRequests.has(path)) {
+          fallbackRequests.add(path);
+          loadSharedImage(path).then(img => fallbackArt.set(unit.cardId, img)).catch(() => {});
+        }
+        if (image) {
+          const height = layout.portraitH;
+          const width = height * (image.naturalWidth || image.width) / (image.naturalHeight || image.height);
+          ctx.save();
+          ctx.translate(layout.cx, layout.footY);
+          ctx.scale(layout.flipX ? -1 : 1, 1);
+          ctx.drawImage(image, -width / 2, -height, width, height);
+          ctx.restore();
+          result = true;
+        }
+      }
       this._bossScaleAudit ??= [];
       if (this._bossScaleAudit.length > 80) this._bossScaleAudit.length = 0;
       this._bossScaleAudit.push({

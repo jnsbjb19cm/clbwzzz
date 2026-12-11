@@ -339,6 +339,14 @@ export function installBattlefieldVisibleGridMapFinal() {
     const g = grid(this);
     if (!layout || !g) return layout;
     const center = gridPoint(this, unit.col, unit.lane);
+    if (unit.isBoss || unit.pvpBoss || unit.bossCommanderOnly) {
+      const viewport = viewportFieldBounds(this);
+      const pillar = Number(unit.cardId) === 118;
+      const rearX = pillar ? .93 : .89;
+      center.x = viewport.left + viewport.width * (unit.team === 'enemy' ? rearX : 1 - rearX);
+      center.y = viewport.top + viewport.height * (pillar ? .98 : .80) - g.cellH / 2
+        + (layout.cellBottom - layout.footY);
+    }
     const newCellTop = center.y - g.cellH / 2;
     const newCellBottom = center.y + g.cellH / 2;
     const dx = center.x - layout.cx;

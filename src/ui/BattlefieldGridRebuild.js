@@ -1,3 +1,4 @@
+import { skillIconUrl } from '../core/SkillRegistry.js';
 import { BattleView } from './BattleView.js';
 import {
   BUFFER_COLS,
@@ -263,7 +264,8 @@ export function installBattlefieldGridRebuild() {
     const card = skillTarget ? this.engine.skills.getSkillCard(this.engine.skills.pendingSkillId)
       : this.engine.deck?.[this.engine.selectedHandIndex]?.card;
     const art = Number(card?.spriteRes ?? card?.res ?? card?.id);
-    const preview = show && art > 0 && this.dragHandIndex == null ? `url("/sprites/cards/${art}.png")` : '';
+    const artUrl = skillTarget ? skillIconUrl(card) : art > 0 ? `/sprites/cards/${art}.png` : '';
+    const preview = show && artUrl && this.dragHandIndex == null ? `url("${artUrl}")` : '';
     if (overlay._previewArt !== preview) {
       overlay._previewArt = preview;
       overlay.style.setProperty('--placement-art', preview || 'none');

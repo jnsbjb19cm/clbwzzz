@@ -95,6 +95,8 @@ export function installBattleRenderLoadShedding20260905() {
       pen.font = UNIT_NAME_FONT;
       pen.textAlign = 'center';
       pen.textBaseline = baseline;
+      pen.fillStyle = 'rgba(0,0,0,0.65)';
+      pen.fillRect((image.width / density - width) / 2, 6, width, 12);
       pen.fillStyle = friendly ? '#bbf7d0' : '#fecaca';
       pen.fillText(label, image.width / (2 * density), 16);
       stamp = { image, width, drawWidth: image.width / density };
@@ -102,8 +104,6 @@ export function installBattleRenderLoadShedding20260905() {
       cache.set(key, stamp);
     }
     const center = x + w / 2;
-    ctx.fillStyle = 'rgba(0,0,0,0.65)';
-    ctx.fillRect(center - stamp.width / 2, y - 2, stamp.width, 12);
     ctx.drawImage(stamp.image, center - stamp.drawWidth / 2, y - 8, stamp.drawWidth, 32);
   };
 

@@ -3,7 +3,6 @@ import { authStore } from '../core/AuthStore.js';
 import { containsBlockedWord, maskBlockedWords } from '../core/ContentFilter.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleChatOverlay');
-const MINIMIZED_KEY = 'clbwz_battle_chat_minimized';
 const MAX_LOG_ITEMS = 80;
 const CHANNELS = Object.freeze([
   { id: 'current', label: '本局' },
@@ -210,9 +209,6 @@ function clearUnread(shell) {
 function setMinimized(shell, minimized) {
   shell.classList.toggle('minimized', minimized);
   if (!minimized) clearUnread(shell);
-  try {
-    localStorage.setItem(MINIMIZED_KEY, minimized ? '1' : '0');
-  } catch { /* storage unavailable */ }
 }
 
 function restartMarqueeAnimation(marquee) {
@@ -338,6 +334,26 @@ export function mountBattleChatOverlay(view) {
     </button>`;
 
   document.body.appendChild(shell);
+  const dock = view.viewRoot?.querySelector('.top-ui') ?? document.querySelector('.battlefield-wrap .top-ui');
+  if (dock) {
+    const banner = shell.querySelector('.battle-system-marquee');
+    const align = () => {
+      const rect = dock.getBoundingClientRect();
+      if (!rect.width) return;
+      banner.style.top = rect.bottom + 'px';
+      banner.style.left = rect.left + rect.width / 2 + 'px';
+      banner.style.maxWidth = rect.width + 'px';
+    };
+    const observer = new ResizeObserver(align);
+    observer.observe(dock);
+    observer.observe(document.documentElement);
+    window.addEventListener('resize', align);
+    align();
+    view.__releaseBroadcastAnchor = () => {
+      observer.disconnect();
+      window.removeEventListener('resize', align);
+    };
+  }
   view.__battleChatShell = shell;
   shell.dataset.unread = '0';
 
@@ -454,10 +470,12 @@ export function mountBattleChatOverlay(view) {
   renderLog(shell, state);
 
   // Start each battle with messages visible; manual minimize still works within this battle.
-  setMinimized(shell, false);
+  setMinimized(shell, true);
 }
 
 function unmountBattleChatOverlay(view) {
+  view.__releaseBroadcastAnchor?.();
+  view.__releaseBroadcastAnchor = null;
   view.__battleChatUnsub?.();
   view.__battleChatUnsub = null;
   view.__battleChatShell?.remove();

@@ -43,3 +43,12 @@ body .talent-tree-v2 .classic-talent-tree #talent-tree-viewport {min-height:0}
 body .talent-tree-v2 .talent-equipped .talent-actions {position:static!important;inset:auto;float:right;margin:0}
 body .talent-tree-v2 #talent-reset {padding:7px 12px;min-height:36px;background:#613e30;color:#fff3c2;border:1px solid #bd9457}
 body .talent-tree-v2 #talent-hover-card :is(p,small) {margin:2px 0;line-height:1.3}
+
+body .talent-tree-v2 #talent-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+body .talent-tree-v2 #talent-slots .talent-slot {position:relative;min-width:0;min-height:58px;height:auto;padding:5px 2px;display:grid;justify-items:center;align-content:center;gap:2px}
+body .talent-tree-v2 #talent-slots .talent-slot small {display:none}
+body .talent-tree-v2 #talent-slots .talent-slot em {position:absolute;left:4px;top:2px}
+body .talent-tree-v2 #talent-slots .talent-unequip {min-width:18px;min-height:18px;width:18px;height:18px;font-size:12px}
+body .talent-tree-v2 :is(#talent-slots,#talent-pool) .talent-skill-icon,
+body .talent-tree-v2 :is(#talent-slots,#talent-pool) .talent-skill-icon img {display:block;width:30px;height:30px;object-fit:contain}
+body .talent-tree-v2 #talent-slots strong {font-size:12px;line-height:1.2}

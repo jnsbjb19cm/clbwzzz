@@ -19,7 +19,7 @@
 .battle-system-marquee {
   position: fixed;
   left: 50%;
-  top: 114px;
+  top: clamp(172px, 14.5vh, 224px);
   z-index: 15020;
   width: min(760px, 58vw);
   height: 30px;
@@ -323,7 +323,7 @@
 
 @media (max-width: 900px) {
   .battle-system-marquee {
-    top: 90px;
+    top: clamp(148px, 18vh, 184px);
     width: 76vw;
   }
   .battle-chat-panel {
