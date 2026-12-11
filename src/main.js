@@ -258,7 +258,6 @@ import './ui/BattleRoomDetails20261029.css';
 import './ui/QuestReferenceDetails20261030.css';
 import './ui/CityReferenceDetails20261030.css';
 import './ui/TownUtilityPanels.css';
-import './ui/GlassCardCoverFinal20261211.css';
 // 2026-10-11 ：战斗内手牌卡槽要竖长方形（宽窄、高长）—— 见该模块头注释（为什么只能用内联样式）
 import { installBattleHandSlotShape20261011 } from './ui/BattleHandSlotShape20261011.js';
 // 2026-10-12：（临时）BOSS 战卡顿排查探针 —— 定位完成后删掉这一行与对应文件即可
