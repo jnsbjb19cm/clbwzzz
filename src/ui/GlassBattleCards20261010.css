@@ -26,17 +26,36 @@ body #hand.reference-battle-hand.video-battle-hand .slot-bg {
   background: linear-gradient(110deg, rgba(15,25,35,.26), transparent 55%, rgba(232,242,247,.22)), var(--card-tone) !important;
   opacity: 1 !important;
 }
-/* 右上到下方的窄反光，覆盖卡图但不拦截点击、不使用逐卡模糊。 */
+/* A single diagonal pane above the artwork. Keep stars, cost and cooldown readable. */
 body .pvp-room-card:not(.empty)::after,
-body .game-room.room-deck-ui-v3 .v3-card-grade-atlas::after,
-body #hand.reference-battle-hand.video-battle-hand .slot-face::after {
+body .game-room.room-deck-ui-v3 :is(.v3-deck-slot.filled, .v3-drawer-card, .v3-card-grade-atlas):not(.empty,.locked)::after,
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled .slot-face::after,
+body .classic-bag-screen #bag-grid .card-bag-slot::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
-  background: linear-gradient(105deg, transparent 0 65%, rgba(236,249,255,.06) 76%, rgba(236,249,255,.3) 94%, rgba(255,255,255,.52) 100%);
-  box-shadow: inset 0 1px rgba(255,255,255,.55);
+  border-radius: inherit;
+  background:
+    linear-gradient(68deg, transparent 0 63%, rgba(220,242,255,.19) 63.5%,
+      rgba(245,252,255,.38) 81%, rgba(255,255,255,.78) 100%),
+    linear-gradient(180deg, #ffffff38, transparent 10%, transparent 74%, #09101833 80%, #03090b88 100%) !important;
+  box-shadow: inset 0 1px 1px #fffffff2, inset -1px 0 #ffffff70,
+              inset 1px 0 #e8f8ff52, inset 0 -1px #0c1c227a !important;
+}
+body .classic-bag-screen #bag-grid .card-bag-slot :is(.reference-card-cost,.bag-slot-star,.bag-slot-count,.bag-slot-trial,.bag-slot-card-name),
+body .game-room.room-deck-ui-v3 .v3-card-footer { z-index: 8 !important; }
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled .slot-face {
+  position: absolute !important;
+  isolation: isolate;
+  overflow: hidden;
+}
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
+  border-color: rgba(239,245,231,.92) !important;
+  border-right-color: rgba(130,145,116,.92) !important;
+  border-bottom-color: rgba(115,130,100,.96) !important;
+  box-shadow: inset 1px 1px 0 #fffff09e, inset -1px -1px 0 #1c28196b, 0 1px 3px #0a140c61 !important;
 }
 body .pvp-room-card .pvp-room-card-stars.glass-card-stars,
 body #hand.reference-battle-hand.video-battle-hand .slot-stars.glass-card-stars,
@@ -299,75 +318,54 @@ body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-cost {
   padding: 0 1px !important;
 }
 
-/* 2026-12-11：手牌反光玻璃罩。
-   原来的 ::after 只有右侧一条很窄的反光，这次增加顶部弧面高光 + 整面斜向玻璃反射，
-   并压在卡图上、位于费用/星级/冷却 UI 之下，不拦截拖拽。 */
-body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card .slot-face {
-  position: relative !important;
-  isolation: isolate !important;
-  overflow: hidden !important;
-  border-radius: 3px !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.72),
-    inset 1px 0 0 rgba(255,255,255,.26),
-    inset 0 -1px 0 rgba(0,0,0,.22),
-    inset -1px 0 0 rgba(0,0,0,.16) !important;
+/* 2026-12-11 原版卡槽比例收口 */
+body.battle-immersive .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) {
+  width: min(1260px, calc(100% - 28px)) !important;
+  height: 146px !important;
+  padding: 3px !important;
+  border: 3px solid rgba(225,238,207,.96) !important;
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, rgba(231,240,223,.82), rgba(113,138,111,.58)) !important;
+  box-shadow: inset 0 2px rgba(255,255,255,.8), inset 0 -3px rgba(27,53,28,.42), 0 2px 5px rgba(14,27,15,.58) !important;
 }
-body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card .slot-face::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  border-radius: inherit;
-  background:
-    radial-gradient(125% 72% at 10% -18%, rgba(255,255,255,.64) 0%, rgba(255,255,255,.20) 34%, transparent 57%),
-    linear-gradient(115deg,
-      rgba(255,255,255,.36) 0%,
-      rgba(255,255,255,.14) 16%,
-      rgba(255,255,255,.035) 34%,
-      transparent 48%,
-      transparent 68%,
-      rgba(236,249,255,.09) 84%,
-      rgba(255,255,255,.22) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.82),
-    inset 1px 0 0 rgba(255,255,255,.30),
-    inset 0 -1px 0 rgba(4,10,12,.25),
-    inset -1px 0 0 rgba(4,10,12,.14);
+body.battle-immersive .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) .slots-container {
+  left: 112px !important; right: 3px !important; top: 3px !important; bottom: 3px !important;
 }
-body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card .slot-face::after {
-  z-index: 6 !important;
-  border-radius: inherit !important;
-  background:
-    linear-gradient(105deg,
-      transparent 0 58%,
-      rgba(236,249,255,.08) 72%,
-      rgba(236,249,255,.30) 90%,
-      rgba(255,255,255,.58) 100%),
-    linear-gradient(180deg, rgba(255,255,255,.15), transparent 22%) !important;
-  box-shadow:
-    inset 0 1px rgba(255,255,255,.65),
-    inset 1px 0 rgba(255,255,255,.20) !important;
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
+  width: 100% !important; aspect-ratio: .95 !important;
+  border: 4px solid rgba(180,207,157,.96) !important;
+  border-right-color: rgba(102,133,83,.96) !important;
+  border-bottom-color: rgba(83,115,70,.98) !important;
+  border-radius: 2px !important; background: var(--card-tone) !important;
+  box-shadow: inset 1px 1px rgba(255,255,255,.72), inset -2px -2px rgba(31,59,29,.4), 0 0 0 1px rgba(54,79,42,.72) !important;
 }
-body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
-  border-color: rgba(239,245,231,.92) !important;
-  border-right-color: rgba(130,145,116,.92) !important;
-  border-bottom-color: rgba(115,130,100,.96) !important;
-  box-shadow:
-    inset 1px 1px 0 rgba(255,255,240,.62),
-    inset -1px -1px 0 rgba(28,40,25,.42),
-    0 1px 3px rgba(10,20,12,.38) !important;
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-face {
+  inset: 0 !important; border: 0 !important; background: var(--card-tone) !important;
 }
-body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled:hover .slot-face::before {
-  background:
-    radial-gradient(125% 72% at 10% -18%, rgba(255,255,255,.78) 0%, rgba(255,255,255,.28) 34%, transparent 58%),
-    linear-gradient(115deg,
-      rgba(255,255,255,.46) 0%,
-      rgba(255,255,255,.18) 16%,
-      rgba(255,255,255,.05) 34%,
-      transparent 48%,
-      transparent 68%,
-      rgba(236,249,255,.12) 84%,
-      rgba(255,255,255,.30) 100%);
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-portrait {
+  left: -5% !important; top: -5% !important; width: 110% !important; height: 106% !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-stars {
+  left: 4px !important; top: 2px !important; width: calc(100% - 8px) !important; max-height: 18px !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-meta {
+  left: 3px !important; right: 3px !important; bottom: 2px !important; height: 27px !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-cost {
+  min-width: 42px !important; height: 25px !important; padding: 0 3px 0 1px !important;
+  gap: 2px !important; border-radius: 12px !important; background: transparent !important;
+  color: #fff !important; font-size: 19px !important; text-shadow: 2px 2px 1px #172017, -1px -1px #172017 !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-cost img {
+  width: 21px !important; height: 21px !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-function {
+  width: 24px !important; height: 24px !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-face::after {
+  background: linear-gradient(116deg, transparent 0 58%, rgba(255,255,255,.08) 70%, rgba(255,255,255,.22) 88%, rgba(255,255,255,.38) 100%) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.45) !important;
+}
+body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .slot-face::before {
+  background: none !important; box-shadow: none !important;
 }
