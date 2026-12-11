@@ -1,3 +1,4 @@
+import { authorityUnitIndex } from './PvpAuthorityUnitIndex.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import {
@@ -143,7 +144,7 @@ function updateAnimationFromAuthority(view, unit, data) {
 function processSnapshot(view, snapshot) {
   if (!view.engine || !snapshot) return;
   const receivedAt = performance.now();
-  const unitByUid = new Map((view.engine.units ?? []).map((unit) => [Number(unit.uid), unit]));
+  const unitByUid = authorityUnitIndex(view, snapshot);
   for (const data of snapshot.units ?? []) {
     const unit = unitByUid.get(Number(data.uid));
     if (!unit) continue;
@@ -160,7 +161,10 @@ function processSnapshot(view, snapshot) {
     updateAnimationFromAuthority(view, unit, data);
   }
 
-  const projectileById = new Map((view.engine.projectiles ?? []).map((item) => [Number(item.id), item]));
+  const projectileById = new Map();
+  if (snapshot.projectiles?.length) {
+    for (const item of view.engine.projectiles ?? []) projectileById.set(Number(item.id), item);
+  }
   for (const data of snapshot.projectiles ?? []) {
     const projectile = projectileById.get(Number(data.id));
     if (!projectile) continue;

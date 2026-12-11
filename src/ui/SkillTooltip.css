@@ -8,7 +8,7 @@
   font-family: SimSun, '宋体', serif; font-size: 18px; font-weight: 400;
   line-height: 1.6; text-align: left; white-space: normal; overflow-wrap: anywhere;
   text-shadow: none; transform: none; opacity: 1; filter: none;
-  -webkit-text-stroke: 0; pointer-events: auto;
+  -webkit-text-stroke: 0; pointer-events: none;
 }
 #readable-skill-tooltip[hidden] { display: none; }
 #readable-skill-tooltip header { color: #ffe28a; font: inherit; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid #53625b; }
@@ -19,3 +19,9 @@
 #readable-skill-tooltip footer.ready { color: #adf29d; }
 #readable-skill-tooltip footer.blocked { color: #ffb6a6; }
 html.readable-skill-tips .talent-hover-card { display: none !important; }
+
+#readable-skill-tooltip {width:min(275px,calc(100vw - 16px));padding:8px 11px;font-size:14px;line-height:1.35}
+#readable-skill-tooltip header {font-size:16px;padding-bottom:3px}
+#readable-skill-tooltip :is(.skill-tip-meta,.skill-tip-timing,footer) {font-size:13px}
+#readable-skill-tooltip .skill-tip-meta,#readable-skill-tooltip p {margin:4px 0}
+#readable-skill-tooltip footer {padding-top:3px}

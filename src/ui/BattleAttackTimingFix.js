@@ -2,6 +2,7 @@ import { BattleEngine } from '../battle/BattleEngine.js';
 import {
   TICK_INTERVAL,
   getAttackCooldown,
+  unitSlowRate,
   roundBattleAmount,
 } from '../battle/BattleConfig.js';
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
@@ -11,8 +12,6 @@ import { COLD_BREW_CARD_ID } from '../battle/ColdBrewMachine.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleAttackTimingFix');
 const UNLOADED_ATTACK_RELEASE_FALLBACK = 0.22;
-const UNLOADED_MUSHROOM_BUBBLE_FALLBACK = 0.12;
-const UNLOADED_MUSHROOM_DAMAGE_FALLBACK = 0.22;
 
 function queueAttackRelease(engine, action) {
   engine._pendingAttackReleases ??= [];
@@ -216,25 +215,6 @@ export function installBattleAttackTimingFix() {
     return result;
   };
 
-  const originalTryMushroomAttack = BattleEngine.prototype.tryMushroomAttack;
-  BattleEngine.prototype.tryMushroomAttack = function tryMushroomAttackWithStablePreloadFallback(unit) {
-    const animReady = unitAnimPlayer.hasAnim(unit?.res);
-    const pendingBefore = this.pendingDamageEvents?.length ?? 0;
-    const fxBefore = this.skillFx?.length ?? 0;
-    const result = originalTryMushroomAttack.call(this, unit);
-    if (!result || animReady) return result;
-
-    const event = this.pendingDamageEvents?.[pendingBefore];
-    if (event?.sourceUid === unit.uid) {
-      event.at = Math.min(event.at, this.time + UNLOADED_MUSHROOM_DAMAGE_FALLBACK);
-    }
-    const fx = this.skillFx?.[fxBefore];
-    if (fx?.kind === 'mushroom_bubble' && fx.skillId === 58) {
-      fx.startAt = Math.min(fx.startAt ?? Infinity, this.time + UNLOADED_MUSHROOM_BUBBLE_FALLBACK);
-    }
-    return result;
-  };
-
   const originalTrySuicideBomber = BattleEngine.prototype.trySuicideBomber;
   BattleEngine.prototype.trySuicideBomber = function trySuicideBomberWithImpactFx(unit) {
     const victims = this.findSuicideVictims?.(unit)?.map((victim) => ({
@@ -291,7 +271,7 @@ export function installBattleAttackTimingFix() {
       return originalTryAttack.call(this, unit);
     }
 
-    unit.atkTimer -= TICK_INTERVAL;
+    unit.atkTimer -= TICK_INTERVAL * unitSlowRate(unit, this.time);
     if (unit.atkTimer > 0 || this.time < (unit._attackAnimUntil || 0)) return false;
 
     if (getCardTraits(unit.cardId)?.farthestInLane) {

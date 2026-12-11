@@ -1,9 +1,9 @@
+import { getSharedImage, loadSharedImage } from '../core/SharedImageAssets20261013.js';
 import { spriteStatusFilters } from '../battle/StatusSpriteFrameCache20261013.js';
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 // 2026-10-10：脚下阴影（drawUnitHalo 里要调，见 install 内注释）。
-import { drawUnitGroundShadow } from '../battle/BattleRenderer.js';
 import { getProjectileArcHeight } from '../battle/Projectile.js';
 import { projectileVisualSize } from '../battle/ProjectileVisualSize.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
@@ -234,6 +234,7 @@ function stableProjectileState(projectile) {
 }
 
 function drawProjectileSprite(renderer, ctx, projectile, point, target) {
+  if (Number(projectile.sourceRes) === 72 && !getSharedImage(bottleImpactUrl)) void loadSharedImage(bottleImpactUrl);
   if (projectile.sourceRes != null) {
     const pack = renderer.bulletAnims.get(String(projectile.sourceRes));
     if (pack?.meta?.animations?.yidong) {
@@ -280,6 +281,24 @@ function drawProjectileSprite(renderer, ctx, projectile, point, target) {
   return Number(projectile?.sourceRes) === 118 ? 24 : 14;
 }
 
+// A short tongue of fire trails each shard along its diagonal, even on a cold asset cache.
+// Bullet72 / baoza, baked from the original nested DragonBones timelines.
+const bottleImpactUrl = new URL('./molotov-impact.webp', import.meta.url).href;
+const bottleImpactDuration = 39 / 24;
+function drawBottleImpact(ctx, x, y, cellWidth, time) {
+  const image = getSharedImage(bottleImpactUrl);
+  if (!image) {
+    void loadSharedImage(bottleImpactUrl);
+    return false;
+  }
+  const frame = Math.floor(Math.max(0, time) * 24);
+  if (frame >= 39) return false;
+  const size = cellWidth * 4;
+  ctx.drawImage(image, (frame % 8) * 320, Math.floor(frame / 8) * 320, 320, 320,
+    x - size / 2, y - size / 2, size, size);
+  return true;
+}
+
 function impactPackIsSafe(pack, margin = 3) {
   const meta = pack?.meta;
   const anim = meta?.animations?.baoza;
@@ -321,9 +340,6 @@ function installFinalRenderer() {
     // 2026-10-10（「阴影没在品质图层上面」）：
     // 阴影在这里画 = 品质底座/光圈（drawUnitHalo 阶段）之后、立绘之前，
     // 所以它一定压在品质图层上面，同时still在角色脚底（不被立绘盖住脚）。
-    try {
-      drawUnitGroundShadow(ctx, layout?.cx, layout?.footY, layout?.circleSize, layout?.flying);
-    } catch { /* 阴影绘制失败不影响战斗 */ }
     const kind = statusVisual(unit, engine);
     if (!kind || !('filter' in ctx)) {
       return originalUnitSprite.call(this, ctx, engine, unit, layout, options);
@@ -451,6 +467,8 @@ function installFinalRenderer() {
       let drawn = false;
       if (fx.kind === 'white_slash') {
         drawn = drawWhiteSlash(this, ctx, fx, x, y, cellW);
+      } else if (Number(fx.res) === 72) {
+        drawn = drawBottleImpact(ctx, x, y, cellW, finite(fx.t));
       } else if (Number(fx.res) === 77) {
         drawn = drawFrostImpact(this, ctx, fx, x, y, cellW);
       } else if (fx.res != null) {
@@ -536,7 +554,8 @@ export function installBattlefieldRuntimeStability20260810() {
     const before = this.impactFx?.length ?? 0;
     const result = originalSpawnImpactFx.call(this, ...args);
     const fx = this.impactFx?.[before];
-    if (fx) fx.life = Math.min(finite(fx.life, 1.1), 1.1);
+    if (Number(fx?.res) === 72) fx.life = bottleImpactDuration;
+    else if (fx) fx.life = Math.min(finite(fx.life, 1.1), 1.1);
     return result;
   };
 

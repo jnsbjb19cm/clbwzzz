@@ -43,7 +43,10 @@ export function installSkillTooltip(app) {
   if ('showPopover' in tip) tip.setAttribute('popover', 'manual');
   document.body.append(tip);
   let active = null, savedTitle = null, savedDescription = null, timer = null, hideTimer = null, last = '';
+  let hoverTimer;
+  const cancelHover = () => clearTimeout(hoverTimer);
   const hide = () => {
+    cancelHover();
     clearTimeout(hideTimer); hideTimer = null;
     clearInterval(timer); timer = null;
     if (active) {
@@ -58,13 +61,19 @@ export function installSkillTooltip(app) {
     if (!active) return;
     const anchor = active.getBoundingClientRect();
     const {width, height} = tip.getBoundingClientRect();
-    let y = anchor.top - height - 10;
-    if (y < 8) y = anchor.bottom + 10;
-    tip.style.left = `${Math.max(8, Math.min(anchor.left, innerWidth - width - 8))}px`;
-    tip.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`;
+    const gap = 8;
+    const fitsLeft = anchor.left >= width + 2 * gap;
+    const fitsRight = innerWidth - anchor.right >= width + 2 * gap;
+    let x = anchor.left;
+    let y = anchor.bottom - height;
+    if (fitsLeft) x = anchor.left - width - gap;
+    else if (fitsRight) x = anchor.right + gap;
+    else y = anchor.top >= height + 2 * gap ? anchor.top - height - gap : anchor.bottom + gap;
+    tip.style.left = Math.max(gap, Math.min(x, innerWidth - width - gap)) + 'px';
+    tip.style.top = Math.max(gap, Math.min(y, innerHeight - height - gap)) + 'px';
   };
   const update = () => {
-    if (!active?.isConnected) return hide();
+    if (!active?.isConnected || !active.getClientRects().length) return hide();
     const battle = battleSlots.get(active);
     const node = TALENT_NODE_MAP.get(active.dataset.node);
     const id = battle ? battle.view.engine?.skillLoadout?.[battle.index]
@@ -111,15 +120,22 @@ export function installSkillTooltip(app) {
   };
   const target = event => event.target.closest?.(selector);
   document.addEventListener('pointerover', event => {
+    if (event.pointerType === 'touch') return;
     if (tip.contains(event.target)) { clearTimeout(hideTimer); hideTimer = null; return; }
-    const button = target(event); if (button) show(button);
+    const button = target(event);
+    if (!button || button.contains(event.relatedTarget)) return;
+    cancelHover();
+    hoverTimer = setTimeout(() => { if (button.matches(':hover')) show(button); }, 350);
   });
-  document.addEventListener('focusin', event => show(target(event)));
+  document.addEventListener('focusin', event => {
+    const button = target(event);
+    if (button?.matches(':focus-visible')) show(button);
+  });
   document.addEventListener('pointerout', event => {
     if (active && (active.contains(event.target) || tip.contains(event.target)) && !active.contains(event.relatedTarget) && !tip.contains(event.relatedTarget)) hideTimer = setTimeout(hide, 180);
   });
   document.addEventListener('focusout', event => { if (active?.contains(event.target)) hide(); });
-  document.addEventListener('pointerdown', event => { if (!tip.contains(event.target)) hide(); });
+  document.addEventListener('pointerdown', event => { cancelHover(); if (!tip.contains(event.target)) hide(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
   document.addEventListener('scroll', event => { if (!tip.contains(event.target)) hide(); }, true);
   document.addEventListener('fullscreenchange', hide);

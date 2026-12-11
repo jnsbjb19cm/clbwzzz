@@ -106,7 +106,7 @@ export class TalentView {
             </aside>
           <p id="talent-tip" class="talent-tip">新版天赋已返还旧加点。每升1级获得1点；小节点提升HP/MP，大节点解锁技能与被动。</p>
         </section>
-        <section class="talent-equipped">        <div class="talent-actions"><button type="button" id="talent-reset" class="btn-sm btn-ghost">重置天赋与技能栏</button></div><h2>战斗技能栏</h2><p class="talent-equip-hint">先选一个槽位，再点击下方技能装备或替换。</p><div class="talent-slots" id="talent-slots"></div></section>
+        <section class="talent-equipped">        <div class="talent-actions"><button type="button" id="talent-reset" class="btn-sm btn-ghost">重置天赋与技能栏</button></div><h2>战斗技能栏</h2><p class="talent-equip-hint">点槽位后选技能，或点另一个槽位交换。</p><div class="talent-slots" id="talent-slots"></div></section>
         <section class="talent-pool"><h2>已解锁主动技能</h2><div class="talent-pool-grid" id="talent-pool"></div></section>
 
       </div>`;
@@ -351,8 +351,14 @@ export class TalentView {
       const button = event.target.closest('[data-slot]');
       if (!button) return;
       audio.playClickCard();
-      this.pickSlot = Number(button.dataset.slot);
-      this.slotChosen = true;
+      const next = Number(button.dataset.slot);
+      if (this.slotChosen && this.pickSlot !== next && this.heroSkills.getLoadout()[this.pickSlot]) {
+        this.heroSkills.swapSlots(this.pickSlot, next);
+        this.slotChosen = false;
+      } else {
+        this.slotChosen = true;
+      }
+      this.pickSlot = next;
       this.refreshSkills(root);
     });
 

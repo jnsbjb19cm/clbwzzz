@@ -1,3 +1,4 @@
+import { authorityUnitIndex } from './PvpAuthorityUnitIndex.js';
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleView } from './BattleView.js';
 import { installPvpClientPredictionFinal } from './PvpClientPredictionFinal.js';
@@ -60,7 +61,7 @@ function beginAttackWindow(unit, data, now) {
   if (tokenChanged || (!token && enteredState)) {
     if (token) unit.__pvpContinuityAttackToken = token;
     const startedAt = authoritativeStart(data, now, duration, serverUntil);
-    const elapsed = Math.max(0, now - startedAt);
+    const elapsed = Math.max(0, Math.min(duration, serverUntil > now ? duration - (serverUntil - now) : now - startedAt));
     unit.__pvpContinuityAttackStartedAt = startedAt;
     unit._attackAnimStartedAt = startedAt;
     unit._attackAnimUntil = serverUntil > now
@@ -111,7 +112,7 @@ function beginSpecialWindow(unit, data, state, now) {
 
 function applyAnimationContinuity(view, snapshot) {
   if (!view.engine || !snapshot?.units) return;
-  const units = new Map((view.engine.units ?? []).map((unit) => [Number(unit.uid), unit]));
+  const units = authorityUnitIndex(view, snapshot);
   const now = finite(view.engine.time);
 
   for (const data of snapshot.units) {
