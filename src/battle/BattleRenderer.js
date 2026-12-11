@@ -22,7 +22,7 @@ import {
   normalizeCraftQuality,
   resolveCraftQuality,
 } from '../core/constants.js';
-import { SpriteAtlas, calcFootAnchor } from '../core/SpriteAtlas.js';
+import { SpriteAtlas, calcFootAnchor, getOpaqueBounds } from '../core/SpriteAtlas.js';
 import { loadSharedImage, loadSharedAssetJson } from '../core/SharedImageAssets20261013.js';
 import { isEffectivelyFlying, unitAnimPlayer } from './UnitAnimPlayer.js';
 import { drawFullScreenSkillFx, skillAnimPlayer } from './SkillAnimPlayer.js';
@@ -287,8 +287,58 @@ function getHaloSprite(cqQuality) {
  * 必须 export：drawUnitHalo 的替代实现（BattlefieldRuntimeStability）要调它 —— 见那边注释。
  */
 let groundShadow;
-export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
+const unitSilhouetteShadowCache = new WeakMap();
+
+function buildUnitSilhouetteShadow(image) {
+  if (!image) return null;
+  if (unitSilhouetteShadowCache.has(image)) return unitSilhouetteShadowCache.get(image);
+  const bounds = getOpaqueBounds(image);
+  if (!bounds) {
+    unitSilhouetteShadowCache.set(image, null);
+    return null;
+  }
+  const sourceW = Math.max(1, bounds.right - bounds.left + 1);
+  const sourceH = Math.max(1, bounds.bottom - bounds.top + 1);
+  // 只取立绘最底部的一小段脚/根/底座，压成扁平阴影，保留真实轮廓。
+  const bandH = Math.max(6, Math.round(sourceH * 0.20));
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 48;
+  const paint = canvas.getContext('2d');
+  if (!paint) {
+    unitSilhouetteShadowCache.set(image, null);
+    return null;
+  }
+  paint.imageSmoothingEnabled = true;
+  paint.drawImage(
+    image,
+    bounds.left,
+    Math.max(bounds.top, bounds.bottom - bandH + 1),
+    sourceW,
+    bandH,
+    0, 0, canvas.width, canvas.height,
+  );
+  paint.globalCompositeOperation = 'source-in';
+  paint.fillStyle = '#000000';
+  paint.fillRect(0, 0, canvas.width, canvas.height);
+  unitSilhouetteShadowCache.set(image, canvas);
+  return canvas;
+}
+
+export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, sourceImage = null) {
   if (flying || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
+  const silhouette = sourceImage ? buildUnitSilhouetteShadow(sourceImage) : null;
+  if (silhouette) {
+    const width = Math.max(18, Number(bodySize) || 0) * .72;
+    const height = Math.max(4, width * .17);
+    // 阴影上半部分压进卡牌底边，下半部分落到地面，形成接触感。
+    ctx.save();
+    ctx.globalAlpha = 0.46;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(silhouette, cx - width / 2, footY - height * .62, width, height);
+    ctx.restore();
+    return;
+  }
   if (!groundShadow) {
     const canvas = document.createElement('canvas');
     canvas.width = 192;
@@ -309,8 +359,6 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
     paint.restore();
     groundShadow = canvas;
   }
-  // 软阴影比旧版三层硬边椭圆更贴近脚底，也更容易看出单位正在移动。
-  // 参考原版：阴影是小而扁的贴地椭圆，不是整块卡牌宽度的黑条。
   const rx = Math.max(10, Number(bodySize) || 0) * .36;
   const ry = Math.max(3, rx * .30);
   const cy = footY - Math.max(0.5, ry * .12);

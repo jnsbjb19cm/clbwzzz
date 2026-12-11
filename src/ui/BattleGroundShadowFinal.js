@@ -30,7 +30,10 @@ export function installBattleGroundShadowFinal() {
       const shadowY = Number.isFinite(spriteBottom)
         ? Math.min(Number(layout.footY) || spriteBottom, spriteBottom)
         : Number(layout.footY) || 0;
-      drawUnitGroundShadow(ctx, shadowX, shadowY, layout.portraitW, false);
+      const shadowImage = this.spriteCache?.get?.(String(unit.res))
+        ?? this.cardCache?.get?.(String(unit.res))
+        ?? null;
+      drawUnitGroundShadow(ctx, shadowX, shadowY, layout.portraitW, false, shadowImage);
     } catch { /* 阴影失败不影响战斗 */ }
     return result;
   };
