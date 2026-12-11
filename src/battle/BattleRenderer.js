@@ -312,7 +312,7 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying) {
   // 软阴影比旧版三层硬边椭圆更贴近脚底，也更容易看出单位正在移动。
   const rx = Math.max(14, Number(bodySize) || 0) * .55;
   const ry = Math.max(4, rx * .38);
-  const cy = footY + Math.max(2, ry * .28);
+  const cy = footY - Math.max(0.5, ry * .08);
   ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
 }
 
@@ -748,6 +748,9 @@ export class BattleRenderer {
     const shadowY = laneFootY;
     const shadowOffsetRatio = (anchor.centerX - (portraitX + portraitW / 2))
       / Math.max(1, portraitW);
+    // 立绘实际可见底边相对 portrait 框的位置；阴影要贴住这里，而不是永远贴在格底。
+    const shadowYRatio = Math.max(0, Math.min(1.1,
+      (anchor.footY - portraitY) / Math.max(1, portraitH)));
 
     return {
       isDying,
@@ -765,6 +768,7 @@ export class BattleRenderer {
       shadowX,
       shadowY,
       shadowOffsetRatio,
+      shadowYRatio,
       circleSize,
       flipX,
       flying,

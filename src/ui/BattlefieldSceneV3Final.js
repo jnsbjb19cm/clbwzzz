@@ -201,10 +201,15 @@ function drawUnitsV3(ctx, engine) {
     try {
       const shadowX = layout.portraitX + layout.portraitW
         * (0.5 + Number(layout.shadowOffsetRatio || 0));
+      const spriteBottom = layout.portraitY + layout.portraitH
+        * Number(layout.shadowYRatio ?? 1);
+      const shadowY = Number.isFinite(spriteBottom)
+        ? Math.min(Number(layout.footY) || spriteBottom, spriteBottom)
+        : Number(layout.footY) || 0;
       drawUnitGroundShadow(
         ctx,
         shadowX,
-        Number(layout.footY) || 0,
+        shadowY,
         layout.portraitW,
         false,
       );
