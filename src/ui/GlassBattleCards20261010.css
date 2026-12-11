@@ -329,3 +329,32 @@ body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-cost {
   padding: 0 1px !important;
 }
 
+
+/* 2026-12-11：保留当前版本的柔光玻璃，同时叠加上一版的斜向反光卡面。 */
+body .pvp-room-card:not(.empty)::before,
+body .game-room.room-deck-ui-v3 :is(.v3-deck-slot.filled, .v3-drawer-card, .v3-card-grade-atlas):not(.empty,.locked)::before,
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled .slot-face::before,
+body .classic-bag-screen #bag-grid .card-bag-slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(68deg,
+      transparent 0 58%,
+      rgba(220,242,255,.17) 63.5%,
+      rgba(245,252,255,.36) 81%,
+      rgba(255,255,255,.72) 100%),
+    linear-gradient(180deg,
+      rgba(255,255,255,.22) 0 10%,
+      transparent 10% 74%,
+      rgba(9,16,24,.20) 80%,
+      rgba(3,9,11,.53) 100%) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.95),
+    inset -1px 0 rgba(255,255,255,.44),
+    inset 1px 0 rgba(232,248,255,.32),
+    inset 0 -1px rgba(12,28,34,.48) !important;
+}
