@@ -1912,8 +1912,9 @@ export class BattleEngine {
       || Math.abs(Number(unit.col) - Number(unit._lastOverlapResolvedCol)) > 1e-4;
     for (const group of groups.values()) {
       if (!group.player.length || !group.enemy.length) continue;
-      const pushTeam = (team) => {
-        const list = group[team];
+      const movableOf = (team) => group[team].filter((u) => u?.isMovable?.() === true);
+      const pushMovableTeam = (team) => {
+        const list = movableOf(team);
         if (!list.length) return 0;
         const edge = entryCol(list[0], group.gridCol);
         for (const unit of list) {
@@ -1927,14 +1928,16 @@ export class BattleEngine {
         }
         return list.length;
       };
-      const playerMoved = group.player.some(moved);
-      const enemyMoved = group.enemy.some(moved);
-      if (playerMoved) pushTeam('player');
-      if (enemyMoved) pushTeam('enemy');
+      const playerMoved = movableOf('player').some(moved);
+      const enemyMoved = movableOf('enemy').some(moved);
+      if (playerMoved) pushMovableTeam('player');
+      if (enemyMoved) pushMovableTeam('enemy');
       if (!playerMoved && !enemyMoved) {
-        const newestPlayer = Math.max(...group.player.map((u) => Number(u.uid) || 0));
-        const newestEnemy = Math.max(...group.enemy.map((u) => Number(u.uid) || 0));
-        pushTeam(newestPlayer >= newestEnemy ? 'player' : 'enemy');
+        const newestPlayer = Math.max(0, ...movableOf('player').map((u) => Number(u.uid) || 0));
+        const newestEnemy = Math.max(0, ...movableOf('enemy').map((u) => Number(u.uid) || 0));
+        if (newestPlayer > 0 || newestEnemy > 0) {
+          pushMovableTeam(newestPlayer >= newestEnemy ? 'player' : 'enemy');
+        }
       }
     }
     for (const unit of this.units) {
@@ -2368,7 +2371,7 @@ export class BattleEngine {
     const shiftCol = attackerTeam === 'player' ? COLS - 1.5 - 0.01 : 0.5 + 0.01;
     let shifted = 0;
     for (const unit of this.units) {
-      if (!unit?.alive || unit.team !== attackerTeam) continue;
+      if (!unit?.alive || unit.team !== attackerTeam || unit.isMovable?.() !== true) continue;
       if (unit.attackingBase !== true || unit._isBase === true) continue;
       unit.col = shiftCol;
       unit.renderX = shiftCol;
