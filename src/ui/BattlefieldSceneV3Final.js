@@ -175,10 +175,8 @@ function drawUnitsV3(ctx, engine) {
   aerial.sort(compareUnitDepth);
   foreground.sort(compareUnitDepth);
 
-  for (const unit of alive) {
-    const layout = layouts.get(unit);
-    if (layout) this.drawUnitHalo(ctx, unit, layout);
-  }
+  // 旧品质光圈/底座的定位在当前布局下会跑到角色上方，统一移除；
+  // 脚下只保留与实际立绘宽度同比的软阴影。
   for (const unit of ground) {
     const layout = layouts.get(unit);
     if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
@@ -201,11 +199,13 @@ function drawUnitsV3(ctx, engine) {
     const layout = layouts.get(unit);
     if (!layout || layout.flying) continue;
     try {
+      const shadowX = layout.portraitX + layout.portraitW
+        * (0.5 + Number(layout.shadowOffsetRatio || 0));
       drawUnitGroundShadow(
         ctx,
-        Number(layout.shadowX ?? layout.cx) || 0,
-        Number(layout.shadowY ?? layout.footY) || 0,
-        layout.circleSize,
+        shadowX,
+        Number(layout.footY) || 0,
+        layout.portraitW,
         false,
       );
     } catch { /* 单阴影失败不影响战斗 */ }
