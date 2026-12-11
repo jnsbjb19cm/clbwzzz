@@ -724,6 +724,7 @@ export class BattleEngine {
     this.initUnitSpawnFade(unit);
     this.units.push(unit);
     this.applyTalentCardBonus(unit);
+    this.displaceBaseAttackersAfterSummon(unit);
     this.pushDeployEffect(lane, col, unit.craftQuality);
     const label = instance
       ? formatCraftCardName(instance.craftQuality, card.name, instance.customName)
@@ -881,6 +882,7 @@ export class BattleEngine {
         unit.isBoss = isBoss;
         this.initUnitSpawnFade(unit);
         this.units.push(unit);
+        this.displaceBaseAttackersAfterSummon(unit);
         this.pushDeployEffect(lane, c, 1);
         this.pushLog(`${isBoss ? 'BOSS ' : ''}[${card.name}]→ 第${lane + 1}路 ${c}列`);
         audio.playSummon(card.id);
@@ -899,6 +901,7 @@ export class BattleEngine {
         unit.isBoss = isBoss;
       this.initUnitSpawnFade(unit);
       this.units.push(unit);
+      this.displaceBaseAttackersAfterSummon(unit);
       this.pushDeployEffect(lane, c, 1);
       this.pushLog(`${isBoss ? 'BOSS ' : ''}[${card.name}]→ 第${lane + 1}路`);
       audio.playSummon(card.id);
@@ -1217,6 +1220,9 @@ export class BattleEngine {
       if (u.lane !== unit.lane) return false;
       if (Number(unit.cardId) === 61) {
         if (this.getUnitGridCol(u) !== this.getUnitGridCol(unit)) return false;
+        // 土豆雷只在敌人真正进入雷所在格、接近格心后引爆。
+        // 仅按 Math.round 判同格会在半格边界提前触发，视觉上还在上一格。
+        if (Math.abs(Number(u.col) - Number(unit.col)) > 0.40) return false;
       } else if (Math.abs(u.col - unit.col) >= contactCol) return false;
       return this.suicideTargetFilter(unit, u);
     });
@@ -2295,6 +2301,37 @@ export class BattleEngine {
     }
   }
 
+  /**
+   * 基地格召唤后的强制位移：
+   * 己方在最后一格(基地格)召唤单位时，正在攻击该基地的敌方可移动单位
+   * 必须退回最后一格的入口位置，先和新召唤的单位交战。
+   */
+  displaceBaseAttackersAfterSummon(summoned) {
+    if (!summoned?.alive) return 0;
+    const baseCol = summoned.team === 'player' ? 0 : COLS - 1;
+    if (this.getUnitGridCol(summoned) !== baseCol) return 0;
+    const attackerTeam = summoned.team === 'player' ? 'enemy' : 'player';
+    // 敌方从右侧打我方基地：退到 col0 右沿(0.49)；我方从左打敌方基地：退到 col11 左沿(10.51)。
+    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 + 0.01 : 0.5 - 0.01;
+    let shifted = 0;
+    for (const unit of this.units) {
+      if (!unit?.alive || unit.team !== attackerTeam || unit.lane !== summoned.lane) continue;
+      if (unit.attackingBase !== true || unit._isBase === true) continue;
+      unit.col = shiftCol;
+      unit.renderX = shiftCol;
+      unit.renderY = unit.lane;
+      unit.attackingBase = false;
+      unit.lockedTargetUid = null;
+      unit._attackAnimUntil = 0;
+      unit._baseLandingRequested = false;
+      shifted++;
+    }
+    if (shifted > 0) {
+      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回最后一格入口`);
+    }
+    return shifted;
+  }
+
   /** 召唤一只卡牌单位到指定位置附近(用于死亡分身/定时造怪) */
   spawnSummon(cardId, lane, col, team, {
     exact = false,
@@ -2321,6 +2358,7 @@ export class BattleEngine {
     if (pvpOwnerUserId != null) unit.pvpOwnerUserId = pvpOwnerUserId;
     this.initUnitSpawnFade(unit, { preload });
     this.units.push(unit);
+    this.displaceBaseAttackersAfterSummon(unit);
     if (deployEffect) this.pushDeployEffect(lane, placeCol, unit.craftQuality);
     if (log) this.pushLog(`[${card.name}]被召唤 → 第${lane + 1}路 ${placeCol}列`);
     return unit;
