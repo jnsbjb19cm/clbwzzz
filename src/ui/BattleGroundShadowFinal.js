@@ -1,5 +1,6 @@
 import { BattleRenderer, drawUnitGroundShadow } from '../battle/BattleRenderer.js';
 import { calcContainedRect, getOpaqueBounds } from '../core/SpriteAtlas.js';
+import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleGroundShadowFinal');
 
@@ -50,7 +51,25 @@ export function installBattleGroundShadowFinal() {
           shadowY = visibleBottom;
         }
       }
-      drawUnitGroundShadow(ctx, shadowX, shadowY, layout.portraitW, false, shadowImage);
+      // 阴影随当前动画帧的可见宽度变化；移动/跳跃时类似原版会变大变小。
+      let shadowBodySize = layout.portraitW;
+      try {
+        const metrics = unitAnimPlayer.currentFrameMetrics(unit, engine);
+        if (metrics?.frameWidth > 0 && metrics?.referenceWidth > 0) {
+          const widthRatio = metrics.frameWidth / metrics.referenceWidth;
+          const heightRatio = metrics.frameHeight > 0 && metrics.referenceHeight > 0
+            ? metrics.frameHeight / metrics.referenceHeight
+            : 1;
+          // 动作帧越舒展/越高，脚影略大；收腿/腾空帧略小，跟原版一样随动画变化。
+          const frameScale = Math.max(0.70, Math.min(1.30,
+            widthRatio * 0.58 + heightRatio * 0.42));
+          shadowBodySize *= frameScale;
+        }
+        if (['moving', 'underMoving', 'jump', 'toGround'].includes(String(metrics?.state || ''))) {
+          shadowBodySize *= 1 + 0.035 * Math.sin((Number(engine?.time) || 0) * 8.2 + (Number(unit?.uid) || 0));
+        }
+      } catch { /* 动画帧信息异常时使用基础尺寸 */ }
+      drawUnitGroundShadow(ctx, shadowX, shadowY, shadowBodySize, false, shadowImage);
     } catch { /* 阴影失败不影响战斗 */ }
     return result;
   };

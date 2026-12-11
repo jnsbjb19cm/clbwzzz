@@ -815,6 +815,37 @@ export class UnitAnimPlayer {
     return frameSource(pack, state, frameIndex, res);
   }
 
+  /** 当前播放帧的可见宽高，供地面阴影随动作/移动同步缩放。 */
+  currentFrameMetrics(unit, engine) {
+    const key = String(unit?.res);
+    const pack = this.ready.get(key) ?? resolvedPacks.get(key);
+    if (!pack) return null;
+    const { state } = this.pickDrawState(pack, unit, engine);
+    const anim = state ? pack.meta.animations[state] : null;
+    const frames = anim?.frames ?? [];
+    if (!frames.length) return null;
+    const clock = this.clocks.get(`${unit.uid}:${state}`) ?? 0;
+    const frameDur = 1 / effectiveFrameRate(anim, state);
+    const effFrames = getEffectiveAnimFrames(anim);
+    const loop = shouldLoopUnitAnimation(state, anim)
+      && state !== 'attacking' && state !== 'secondAttackStatus' && !String(state ?? '').startsWith('attack_');
+    const fi = loop
+      ? Math.floor(clock / frameDur) % effFrames
+      : Math.min(effFrames - 1, Math.max(0, Math.floor(clock / frameDur)));
+    const frame = frames[fi] ?? frames[0];
+    const bounds = frame?.bounds;
+    const firstBounds = frames[0]?.bounds;
+    if (!bounds || !firstBounds) return null;
+    return {
+      state,
+      frameIndex: fi,
+      frameWidth: bounds.right - bounds.left + 1,
+      frameHeight: bounds.bottom - bounds.top + 1,
+      referenceWidth: firstBounds.right - firstBounds.left + 1,
+      referenceHeight: firstBounds.bottom - firstBounds.top + 1,
+    };
+  }
+
   ensureMainSheet(pack, res) {
     return ensureDeferredMainSheet(pack, res);
   }
