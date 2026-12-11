@@ -393,7 +393,7 @@ function cardMarkup(meta, { compact = false, selected = false, duplicate = false
     <span class="v3-card-footer">
       <span class="v3-card-resource"><img src="${meta.resourceIcon}" alt="${meta.resourceLabel}" /></span>
       <b class="v3-card-cost">${meta.cost}</b>
-      <span class="v3-card-function" aria-label="${escapeHtml(meta.functionLabel)}"><i>${meta.functionIcon}</i>${compact ? '' : `<em>${meta.functionLabel}</em>`}</span>
+      <span class="v3-card-function" title="${escapeHtml(meta.functionLabel)}" aria-label="${escapeHtml(meta.functionLabel)}"><i>${meta.functionIcon}</i>${compact ? '' : `<em>${meta.functionLabel}</em>`}</span>
     </span>
     ${selected ? '<span class="v3-card-mark selected">已上阵</span>' : ''}
     ${duplicate ? '<span class="v3-card-mark duplicate">同名已上阵</span>' : ''}

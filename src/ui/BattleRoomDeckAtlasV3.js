@@ -105,7 +105,12 @@ function decorateCardBackgrounds(view, root) {
 
 function decorateFunctionIcons(view, root) {
   root?.querySelectorAll?.('.room-deck-ui-v3 .v3-card-function').forEach((footer) => {
-    const label = String(footer.getAttribute('title') ?? footer.querySelector('em')?.textContent ?? '').trim();
+    const label = String(
+      footer.getAttribute('title')
+      ?? footer.querySelector('em')?.textContent
+      ?? footer.getAttribute('aria-label')
+      ?? '',
+    ).trim();
     const frameName = FRAME_BY_LABEL[label] ?? 'cardType_1';
     const icon = footer.querySelector('i');
     if (!(icon instanceof HTMLElement)) return;
