@@ -298,3 +298,76 @@ body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-cost {
   min-width: 0 !important;
   padding: 0 1px !important;
 }
+
+/* 2026-12-11：手牌反光玻璃罩。
+   原来的 ::after 只有右侧一条很窄的反光，这次增加顶部弧面高光 + 整面斜向玻璃反射，
+   并压在卡图上、位于费用/星级/冷却 UI 之下，不拦截拖拽。 */
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card .slot-face {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  border-radius: 3px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.72),
+    inset 1px 0 0 rgba(255,255,255,.26),
+    inset 0 -1px 0 rgba(0,0,0,.22),
+    inset -1px 0 0 rgba(0,0,0,.16) !important;
+}
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card .slot-face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(125% 72% at 10% -18%, rgba(255,255,255,.64) 0%, rgba(255,255,255,.20) 34%, transparent 57%),
+    linear-gradient(115deg,
+      rgba(255,255,255,.36) 0%,
+      rgba(255,255,255,.14) 16%,
+      rgba(255,255,255,.035) 34%,
+      transparent 48%,
+      transparent 68%,
+      rgba(236,249,255,.09) 84%,
+      rgba(255,255,255,.22) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.82),
+    inset 1px 0 0 rgba(255,255,255,.30),
+    inset 0 -1px 0 rgba(4,10,12,.25),
+    inset -1px 0 0 rgba(4,10,12,.14);
+}
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card .slot-face::after {
+  z-index: 6 !important;
+  border-radius: inherit !important;
+  background:
+    linear-gradient(105deg,
+      transparent 0 58%,
+      rgba(236,249,255,.08) 72%,
+      rgba(236,249,255,.30) 90%,
+      rgba(255,255,255,.58) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.15), transparent 22%) !important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.65),
+    inset 1px 0 rgba(255,255,255,.20) !important;
+}
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
+  border-color: rgba(239,245,231,.92) !important;
+  border-right-color: rgba(130,145,116,.92) !important;
+  border-bottom-color: rgba(115,130,100,.96) !important;
+  box-shadow:
+    inset 1px 1px 0 rgba(255,255,240,.62),
+    inset -1px -1px 0 rgba(28,40,25,.42),
+    0 1px 3px rgba(10,20,12,.38) !important;
+}
+body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled:hover .slot-face::before {
+  background:
+    radial-gradient(125% 72% at 10% -18%, rgba(255,255,255,.78) 0%, rgba(255,255,255,.28) 34%, transparent 58%),
+    linear-gradient(115deg,
+      rgba(255,255,255,.46) 0%,
+      rgba(255,255,255,.18) 16%,
+      rgba(255,255,255,.05) 34%,
+      transparent 48%,
+      transparent 68%,
+      rgba(236,249,255,.12) 84%,
+      rgba(255,255,255,.30) 100%);
+}
