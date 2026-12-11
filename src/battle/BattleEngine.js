@@ -1222,7 +1222,7 @@ export class BattleEngine {
         if (this.getUnitGridCol(u) !== this.getUnitGridCol(unit)) return false;
         // 土豆雷只在敌人真正进入雷所在格、接近格心后引爆。
         // 仅按 Math.round 判同格会在半格边界提前触发，视觉上还在上一格。
-        if (Math.abs(Number(u.col) - Number(unit.col)) > 0.40) return false;
+        if (Math.abs(Number(u.col) - Number(unit.col)) > 0.50) return false;
       } else if (Math.abs(u.col - unit.col) >= contactCol) return false;
       return this.suicideTargetFilter(unit, u);
     });
@@ -1891,6 +1891,50 @@ export class BattleEngine {
     this.projectiles = this.projectiles.filter((p) => !p.done);
   }
 
+  /** 同格双方的碰撞兜底：移动方所有单位退回该格开始边界。 */
+  resolveMixedCellOverlaps() {
+    const groups = new Map();
+    for (const unit of this.units) {
+      if (!unit?.alive || unit._isBase === true) continue;
+      const gridCol = this.getUnitGridCol(unit);
+      const key = `${unit.lane}:${gridCol}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = { lane: unit.lane, gridCol, player: [], enemy: [] };
+        groups.set(key, group);
+      }
+      group[unit.team === 'player' ? 'player' : 'enemy'].push(unit);
+    }
+    const entryCol = (unit, gridCol) => unit.team === 'player'
+      ? gridCol - 0.5 + 0.01
+      : gridCol + 0.5 - 0.01;
+    const moved = (unit) => unit._lastOverlapResolvedCol == null
+      || Math.abs(Number(unit.col) - Number(unit._lastOverlapResolvedCol)) > 1e-4;
+    for (const group of groups.values()) {
+      if (!group.player.length || !group.enemy.length) continue;
+      const pushTeam = (team) => {
+        const list = group[team];
+        if (!list.some(moved)) return 0;
+        const edge = entryCol(list[0], group.gridCol);
+        for (const unit of list) {
+          unit.col = edge;
+          unit.renderX = edge;
+          unit.renderY = unit.lane;
+          unit.attackingBase = false;
+          unit.lockedTargetUid = null;
+          unit._attackAnimUntil = 0;
+          unit._jumpUntil = 0;
+        }
+        return list.length;
+      };
+      pushTeam('player');
+      pushTeam('enemy');
+    }
+    for (const unit of this.units) {
+      if (unit?.alive) unit._lastOverlapResolvedCol = unit.col;
+    }
+  }
+
   updateUnitMovement(dt) {
     for (const unit of this.units) {
       // 两个空中敌对单位相撞即坠落变地面（不受 attacking/攻击 continue 影响）
@@ -2083,6 +2127,7 @@ export class BattleEngine {
       unit.renderX = unit.col;
       unit.renderY = unit.lane;
     }
+    this.resolveMixedCellOverlaps();
   }
 
   updateBurrowReturnMovement(unit, dt) {
@@ -2311,7 +2356,9 @@ export class BattleEngine {
     const baseCol = summoned.team === 'player' ? 0 : COLS - 1;
     if (this.getUnitGridCol(summoned) !== baseCol) return 0;
     const attackerTeam = summoned.team === 'player' ? 'enemy' : 'player';
-    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 - 0.01 : 0.5 + 0.01;
+    // 双方、所有路通用：退到基地所在格的最前方入口。
+    // 敌方打我方基地 → col0 右沿；我方打敌方基地 → col11 左沿。
+    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 + 0.01 : 0.5 - 0.01;
     let shifted = 0;
     for (const unit of this.units) {
       if (!unit?.alive || unit.team !== attackerTeam) continue;
@@ -2323,10 +2370,11 @@ export class BattleEngine {
       unit.lockedTargetUid = null;
       unit._attackAnimUntil = 0;
       unit._baseLandingRequested = false;
+      unit._lastOverlapResolvedCol = shiftCol;
       shifted++;
     }
     if (shifted > 0) {
-      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回基地前一格最前方`);
+      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回本格最前方`);
     }
     return shifted;
   }

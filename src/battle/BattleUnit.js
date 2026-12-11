@@ -77,6 +77,7 @@ export class BattleUnit {
     this.attackingBase = false;
     this.renderX = col;
     this.renderY = lane;
+    this._lastOverlapResolvedCol = col;
     // The corn gunner's deployment shot shares the normal attack/cooldown path.
     this._cornOpeningShotPending = Number(this.cardId) === 70;
     // Only the first attack changes; subsequent attacks retain their own cadence.
