@@ -1,29 +1,37 @@
-/* 两处卡面共用银灰玻璃边和左上角金星；末尾仅调整战斗手牌比例。 */
+/* 共用卡面层次；选卡页用浅绿压边，战斗栏保留银灰压边与现有尺寸。 */
 body .pvp-room-card:not(.empty),
 body .game-room.room-deck-ui-v3 .v3-card-grade-atlas,
+body .game-room.room-deck-ui-v3 #deck-slots-row .v3-deck-slot.filled.v3-card-grade-atlas,
 body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled {
-  border: 1px solid rgba(236, 240, 235, .92) !important;
-  border-right-color: rgba(128, 142, 145, .85) !important;
-  border-bottom-color: rgba(111, 124, 128, .9) !important;
-  border-radius: 1px !important;
+  border: 3px solid #e5edca !important;
+  border-right-color: #c4cfab !important;
+  border-bottom-color: #9aac7c !important;
+  border-radius: 0 !important;
+  border-image: url('/ui/card-frame.svg') 8 / 3px / 0 stretch !important;
   background: rgba(91, 106, 111, .2) !important;
-  box-shadow: inset 1px 1px 1px rgba(255,255,255,.8), inset -1px -1px 2px rgba(26,36,43,.48) !important;
+  box-shadow: 0 1px 1px #2f472940 !important;
+}
+body .pvp-room-deck-cards {
+  gap: 4px;
+  background: linear-gradient(#b5c87b, #829e32);
+  box-shadow: inset 0 2px #e3edb199, inset 0 -2px #506d2199;
 }
 body .game-room.room-deck-ui-v3 .v3-card-quality.v3-atlas-card-bg {
-  background: linear-gradient(110deg, rgba(15,25,35,.26), transparent 55%, rgba(232,242,247,.22)), var(--card-tone) !important;
+  background: radial-gradient(ellipse at 18% 30%, #ffffff0c, transparent 72%),
+    linear-gradient(110deg, #0627352b, transparent 58%, #f0f8ed12),
+    var(--card-tone) !important;
   opacity: 1 !important;
 }
-body .pvp-room-card.quality-1 { --card-tone: #929582; }
-body .pvp-room-card.quality-2 { --card-tone: #53a23b; }
-body .pvp-room-card.quality-3 { --card-tone: #318db3; }
-body .pvp-room-card.quality-4 { --card-tone: #9244ab; }
-body .pvp-room-card.quality-5 { --card-tone: #dbb438; }
 body .pvp-room-card .pvp-room-card-bg {
-  background: linear-gradient(110deg, rgba(15,25,35,.26), transparent 55%, rgba(232,242,247,.22)), var(--card-tone) !important;
+  background: radial-gradient(ellipse at 18% 30%, #ffffff0c, transparent 72%),
+    linear-gradient(110deg, #0627352b, transparent 58%, #f0f8ed12),
+    var(--card-tone) !important;
   opacity: 1 !important;
 }
 body #hand.reference-battle-hand.video-battle-hand .slot-bg {
-  background: linear-gradient(110deg, rgba(15,25,35,.26), transparent 55%, rgba(232,242,247,.22)), var(--card-tone) !important;
+  background: radial-gradient(ellipse at 18% 30%, #ffffff0c, transparent 72%),
+    linear-gradient(110deg, #0627352b, transparent 58%, #f0f8ed12),
+    var(--card-tone) !important;
   opacity: 1 !important;
 }
 /* A single diagonal pane above the artwork. Keep stars, cost and cooldown readable. */
@@ -37,16 +45,80 @@ body .classic-bag-screen #bag-grid .card-bag-slot::after {
   z-index: 6;
   pointer-events: none;
   border-radius: inherit;
-  /* Blur the translucent light layer only, keeping artwork and numbers legible. */
-  filter: blur(.65px);
+  /* Keep the glass bevel sharp. The separate reflection below stays diffused. */
+  filter: none;
   background:
-    radial-gradient(ellipse at 0 0, #ffffff4a, #f2faff16 16%, transparent 38%),
-    radial-gradient(ellipse at 100% 0, #ffffff3d, #edf8ff22 21%, transparent 48%),
-    radial-gradient(ellipse at 0 100%, #ffffff33, #ffffff10 17%, transparent 38%),
-    radial-gradient(ellipse at 100% 100%, #ffffff3d, #ffffff12 20%, transparent 41%),
-    linear-gradient(68deg, transparent 35%, #eef8ff0a 49%, #f6fcff2b 68%, #ffffff42 100%) !important;
-  box-shadow: inset 0 0 5px #ffffff33, inset 0 1px 2px #ffffffe0,
-              inset -1px 0 3px #ffffff70 !important;
+    radial-gradient(ellipse at 0 0, #ffffed26, #f2faff06 12%, transparent 30%),
+    radial-gradient(ellipse at 100% 0, #ffffff40, #edf8ff0c 16%, transparent 38%),
+    radial-gradient(ellipse at 0 100%, #ffffff18, #ffffff04 12%, transparent 30%),
+    radial-gradient(ellipse at 100% 100%, #ffffff20, #ffffff06 14%, transparent 34%) !important;
+  box-shadow:
+    inset 0 1px 0 #fffff5e6,
+    inset 1px 0 0 #f5ffdbc4,
+    inset 0 2px 2px #ffffff30,
+    inset 0 -1px 0 #223c2c80,
+    inset -1px 0 0 #263f2d66 !important;
+}
+/* A crisp rim gives mouse/keyboard feedback without moving the slot or text. */
+body .game-room.room-deck-ui-v3 .v3-card-grade-atlas:is(:hover,:focus-visible),
+body .game-room.room-deck-ui-v3 #deck-slots-row .v3-card-grade-atlas:is(:hover,:focus-visible),
+body .pvp-room-card:not(.empty):hover {
+  border-top-color: #fff6c9 !important;
+  border-left-color: #edf5c6 !important;
+  outline: 1px solid #e9ed8f;
+  outline-offset: -2px;
+  transform: none !important;
+}
+body .game-room.room-deck-ui-v3 .v3-card-grade-atlas.selected {
+  border-color: #e5edca !important;
+  outline: 1px solid #dce6a2 !important;
+  outline-offset: -2px;
+  box-shadow: 0 1px 1px #2f472940 !important;
+}
+body .game-room.room-deck-ui-v3 #deck-slots-row .v3-deck-slot.empty {
+  border: 3px solid #d5e2b5 !important;
+  border-image: url('/ui/card-frame.svg') 8 / 3px / 0 stretch !important;
+  background: linear-gradient(135deg, #9cbb6680, #bbd78466 55%, #8fae5866) !important;
+  box-shadow: inset 0 0 6px #49633326 !important;
+}
+body .game-room.room-deck-ui-v3 #deck-slots-row .v3-deck-slot.empty:not(.locked)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/ui/card-glass.png') center / 100% 100% no-repeat;
+  opacity: .6;
+  pointer-events: none;
+}
+body .game-room.room-deck-ui-v3 #deck-slots-row .v3-deck-slot.empty:not(.locked)::after {
+  content: '+';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #e5efc58c;
+  font: 700 25px/1 SimSun, serif;
+  text-shadow: 0 1px #607a3f52;
+  pointer-events: none;
+}
+body .game-room.room-deck-ui-v3 #deck-slots-row .v3-card-grade-atlas.swap-source {
+  outline: 2px solid #e9faff !important;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 5px #a5e6e84d !important;
+}
+body .game-room.room-deck-ui-v3 .v3-drawer-card .v3-card-mark.selected {
+  left: auto !important;
+  right: 3% !important;
+  bottom: 25% !important;
+  top: auto !important;
+  width: auto !important;
+  max-width: 94%;
+  padding: 1px 3px !important;
+  font: 700 9px/1.3 'Microsoft YaHei', sans-serif !important;
+  color: #fff8d8 !important;
+  border: 1px solid #c7d39180;
+  border-radius: 2px !important;
+  background: #344c2bd9 !important;
+  text-shadow: 0 1px 1px #1d2e1c !important;
 }
 body .classic-bag-screen #bag-grid .card-bag-slot :is(.reference-card-cost,.bag-slot-star,.bag-slot-count,.bag-slot-trial,.bag-slot-card-name),
 body .game-room.room-deck-ui-v3 .v3-card-footer { z-index: 8 !important; }
@@ -62,20 +134,21 @@ body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.f
   overflow: hidden;
 }
 body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
-  border-color: rgba(239,245,231,.92) !important;
-  border-right-color: rgba(130,145,116,.92) !important;
-  border-bottom-color: rgba(115,130,100,.96) !important;
-  box-shadow: inset 1px 1px 0 #fffff09e, inset -1px -1px 0 #1c28196b, 0 1px 3px #0a140c61 !important;
+  border-color: #e0e8e4 !important;
+  border-right-color: #aebbb9 !important;
+  border-bottom-color: #899b98 !important;
+  box-shadow: 0 0 0 1px #647874, inset 1px 1px 1px #ffffffbf,
+    inset -1px -1px 1px #243e4180, 0 1px 0 #3b525866 !important;
 }
 body .pvp-room-card .pvp-room-card-stars.glass-card-stars,
 body #hand.reference-battle-hand.video-battle-hand .slot-stars.glass-card-stars,
 body .game-room.room-deck-ui-v3 .v3-card-stars.glass-card-stars {
   position: absolute !important;
   left: 4% !important;
-  top: 3% !important;
+  top: 4% !important;
   right: auto !important;
   bottom: auto !important;
-  width: 84% !important;
+  width: 77% !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -89,16 +162,18 @@ body .game-room.room-deck-ui-v3 .v3-card-stars.glass-card-stars {
   overflow: visible !important;
   filter: none !important;
 }
-body .pvp-room-card .glass-card-stars > img,
-body #hand.reference-battle-hand .glass-card-stars > img,
-body .game-room.room-deck-ui-v3 .glass-card-stars > img {
+body .pvp-room-card .glass-card-stars > .glass-star-row,
+body #hand.reference-battle-hand .glass-card-stars > .glass-star-row,
+body .game-room.room-deck-ui-v3 .glass-card-stars > .glass-star-row {
   position: static !important;
   display: block !important;
   width: 100% !important;
   height: auto !important;
   max-width: none !important;
   max-height: none !important;
-  aspect-ratio: 1;
+  grid-column: 1 / span var(--stars-in-row);
+  aspect-ratio: var(--stars-in-row);
+  background: url('/ui/card-star.png') left top / calc(100% / var(--stars-in-row)) 100% repeat-x;
   object-fit: contain !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -111,42 +186,75 @@ body .pvp-room-card .pvp-room-card-craft,
 body .pvp-room-card .pvp-room-card-function em { display: none !important; }
 body .pvp-room-card .pvp-room-card-meta {
   left: 2% !important; right: 2% !important; bottom: 0 !important;
-  height: 21% !important; border: 0 !important; border-radius: 0 !important;
+  height: 25% !important; border: 0 !important; border-radius: 0 !important;
   grid-template-columns: 1fr 25% !important;
-  background: linear-gradient(0deg, rgba(17,22,26,.72), rgba(17,22,26,.1)) !important;
+  background: linear-gradient(0deg, rgba(7,17,23,.30), transparent 92%) !important;
   z-index: 8;
 }
 body .pvp-room-card .pvp-room-card-resource { justify-content: flex-start; }
-body .pvp-room-card .pvp-room-card-resource img { width: 20px; height: 20px; }
-body .pvp-room-card .pvp-room-card-function i { width: 16px; height: 16px; }
+body .pvp-room-card .pvp-room-card-resource img { width: 27cqw; height: 27cqw; }
+body .pvp-room-card .pvp-room-card-function i { width: 23cqw; height: 23cqw; }
 body .game-room.room-deck-ui-v3 .v3-drawer-card,
 body .game-room.room-deck-ui-v3 #deck-slots-row .v3-deck-slot,
-body .pvp-room-card { height: auto !important; aspect-ratio: .84 !important; align-self: center; }
+body .pvp-room-card { height: auto !important; aspect-ratio: .88 !important; align-self: center; }
 body .pvp-room-card .pvp-room-card-art,
 body .game-room.room-deck-ui-v3 .v3-card-art,
 body .battle-game-wrap #hand.reference-battle-hand.video-battle-hand .slot-portrait {
-  left: -10% !important;
+  left: -16% !important;
   right: auto !important;
-  top: -8% !important;
-  width: 120% !important;
-  height: 112% !important;
+  top: -9% !important;
+  width: 132% !important;
+  height: 120% !important;
   object-fit: contain !important;
   object-position: center bottom !important;
+}
+body .game-room.room-deck-ui-v3 .v3-card-art.fitted-hand-portrait {
+  left: var(--portrait-left) !important;
+  top: var(--portrait-top) !important;
+  width: var(--portrait-width) !important;
+  height: var(--portrait-height) !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  filter: drop-shadow(0 1px 1px #102b2a45) !important;
 }
 body .game-room.room-deck-ui-v3 .v3-card-footer {
   border: 0 !important;
   border-radius: 0 !important;
-  background: linear-gradient(0deg, rgba(17,22,26,.72), rgba(17,22,26,.1)) !important;
-  grid-template-columns: 25% 30% 1fr !important;
-  height: 21% !important;
+  background: linear-gradient(0deg, rgba(7,17,23,.30), transparent 92%) !important;
+  grid-template-columns: 28% 43% 29% !important;
+  height: 25% !important;
   bottom: 0 !important;
   color: #fff !important;
 }
 body .game-room.room-deck-ui-v3 .v3-card-resource,
 body .game-room.room-deck-ui-v3 .v3-card-cost { border: 0 !important; }
-body .game-room.room-deck-ui-v3 .v3-card-cost { font-size: clamp(11px, 1.05vw, 18px) !important; }
-body .game-room.room-deck-ui-v3 .v3-card-resource img { width: 85% !important; height: 95% !important; }
-body .game-room.room-deck-ui-v3 .v3-card-function .v3-atlas-function-icon { width: 15px !important; height: 15px !important; }
+body .game-room.room-deck-ui-v3 .v3-card-cost {
+  font-size: 28cqw !important;
+  font-family: SimSun, '宋体', serif !important;
+}
+body .game-room.room-deck-ui-v3 .v3-card-grade-atlas,
+body .pvp-room-card { container-type: inline-size; }
+body .pvp-room-card .pvp-room-card-meta b { font-size: 28cqw !important; }
+body .game-room.room-deck-ui-v3 .v3-card-resource img { width: 100% !important; height: 100% !important; }
+body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-function .v3-atlas-function-icon,
+body .game-room.room-deck-ui-v3 .v3-drawer-card .v3-card-function .v3-atlas-function-icon {
+  width: 23cqw !important; height: 23cqw !important;
+}
+body .game-room.room-deck-ui-v3 .v3-card-function {
+  justify-content: flex-end !important;
+  padding-right: 1px !important;
+}
+body .game-room.room-deck-ui-v3 .v3-card-function .v3-atlas-function-icon[data-category-visual="colored"],
+body .pvp-room-card .pvp-room-card-function i[data-category-visual="colored"] {
+  background-image: var(--category-icon) !important;
+  background-size: contain !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  filter: none !important;
+}
 body .game-room.room-deck-ui-v3 .v3-card-mark {
   top: auto !important; bottom: 22% !important; height: auto !important;
   font-size: 10px !important; line-height: 1.1 !important; padding: 2px !important;
@@ -161,7 +269,7 @@ body #hand.reference-battle-hand.video-battle-hand .slot-function {
   box-shadow: none !important;
 }
 body #hand.reference-battle-hand.video-battle-hand .slot-function img { width: 100% !important; height: 100% !important; object-fit: contain; }
-/* 参考视频：战斗卡槽约 3:4；保持 HUD 高度，不改棋盘/房间卡槽。 */
+/* 原图单卡约 0.88:1；仅缩短卡面，保持 HUD 总宽高及棋盘位置。 */
 body.battle-immersive .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) {
   width: 910px !important;
   max-width: calc(100% - 24px) !important;
@@ -173,7 +281,7 @@ body.battle-immersive .game-container .top-ui:has(#hand.reference-battle-hand.vi
 }
 body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
   width: 100% !important; height: auto !important; min-height: 0 !important;
-  aspect-ratio: 3 / 4 !important; align-self: center !important;
+  aspect-ratio: .88 !important; align-self: center !important;
 }
 /* 阳光/食物所在整条 HUD 使用灰色透明玻璃，不更换资源图标和原数字字形。 */
 body .top-ui:has(#hand.reference-battle-hand) {
@@ -186,10 +294,10 @@ body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.l
 }
 
 /* One palette for the drawer, prepared deck and live battle; level, not craft quality. */
-body :is([data-card-grade="1"], .card-grade-1, .pvp-room-card.quality-1) { --card-tone: #898e88 !important; }
-body :is([data-card-grade="2"], .card-grade-2, .pvp-room-card.quality-2) { --card-tone: #438839 !important; }
-body :is([data-card-grade="3"], .card-grade-3, .pvp-room-card.quality-3) { --card-tone: #287da8 !important; }
-body :is([data-card-grade="4"], .card-grade-4, .pvp-room-card.quality-4) { --card-tone: #803c9e !important; }
+body :is([data-card-grade="1"], .card-grade-1, .pvp-room-card.quality-1) { --card-tone: #a5aa94 !important; }
+body :is([data-card-grade="2"], .card-grade-2, .pvp-room-card.quality-2) { --card-tone: #327b2b !important; }
+body :is([data-card-grade="3"], .card-grade-3, .pvp-room-card.quality-3) { --card-tone: #007ba1 !important; }
+body :is([data-card-grade="4"], .card-grade-4, .pvp-room-card.quality-4) { --card-tone: #822b9b !important; }
 body :is([data-card-grade="5"], [data-card-grade="6"], .card-grade-5, .card-grade-6, .pvp-room-card.quality-5) { --card-tone: #bca132 !important; }
 
 /* Fullscreen rules previously cropped the coloured face above a separate grey footer. */
@@ -199,11 +307,11 @@ body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-h
 }
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-meta {
   position: absolute !important; left: 1px !important; right: 1px !important; bottom: 1px !important;
-  width: auto !important; height: 24% !important; min-height: 18px !important;
-  display: grid !important; grid-template-columns: 24% minmax(0,1fr) 24% !important;
+  width: auto !important; height: 25% !important; min-height: 18px !important;
+  display: grid !important; grid-template-columns: 27% minmax(0,1fr) 23% !important;
   align-items: center !important; gap: 1px !important; padding: 0 2px !important;
   border: 0 !important; border-radius: 0 !important; z-index: 10 !important;
-  background: linear-gradient(0deg, rgba(8,16,21,.82), rgba(8,16,21,.48)) !important;
+  background: linear-gradient(0deg, rgba(7,17,23,.30), transparent 92%) !important;
 }
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost {
   display: contents !important;
@@ -217,7 +325,7 @@ body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-b
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost b {
   display: flex !important; align-items: center !important; justify-content: center !important;
   width: 100% !important; min-width: 0 !important; height: 100% !important;
-  font: 700 clamp(18px, 1.6vw, 24px)/1 SimSun, '宋体', serif !important;
+  font: 700 clamp(18px, 1.7vw, 26px)/1 SimSun, '宋体', serif !important;
   text-align: center !important; color: #fff !important;
   text-shadow: -1px 0 #101816, 1px 0 #101816, 0 -1px #101816, 0 1px #101816,
     1px 2px 2px #000d, 0 3px 4px #0009 !important;
@@ -263,7 +371,7 @@ body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-h
 }
 body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .glass-card-stars {
   top: 3% !important; left: 4% !important; right: auto !important; bottom: auto !important;
-  width: 84% !important; height: auto !important; max-height: none !important;
+  width: 69% !important; height: auto !important; max-height: none !important;
 }
 
 /* Compact three-row drawer, with vertical categories and page controls. */
@@ -322,7 +430,7 @@ body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-footer {
 }
 body .game-room.room-deck-ui-v3 .deck-slot-item .v3-card-cost,
 body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-cost {
-  font-size: 11px !important;   /* 必须用同族更高权重：文件里另有一条 body .game-room.room-deck-ui-v3 .v3-card-cost { font-size: clamp(...) !important } 会压过普通选择器 */
+  font-size: 28cqw !important;
   line-height: 1 !important;
   font-weight: 700 !important;
   min-width: 0 !important;
@@ -330,7 +438,7 @@ body .game-room.room-deck-ui-v3 .v3-deck-slot .v3-card-cost {
 }
 
 
-/* 2026-12-11：保留当前版本的柔光玻璃，同时叠加上一版的斜向反光卡面。 */
+/* 独立静态玻璃材质：柔反光覆盖角色，边框压边由 ::after 保持清楚。 */
 body .pvp-room-card:not(.empty)::before,
 body .game-room.room-deck-ui-v3 :is(.v3-deck-slot.filled, .v3-drawer-card, .v3-card-grade-atlas):not(.empty,.locked)::before,
 body #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card.filled .slot-face::before,
@@ -341,31 +449,16 @@ body .classic-bag-screen #bag-grid .card-bag-slot::before {
   z-index: 5;
   pointer-events: none;
   border-radius: inherit;
-  background:
-    linear-gradient(68deg,
-      transparent 0 58%,
-      rgba(220,242,255,.17) 63.5%,
-      rgba(245,252,255,.36) 81%,
-      rgba(255,255,255,.55) 100%),
-    linear-gradient(180deg,
-      rgba(255,255,255,.28) 0%,
-      rgba(255,255,255,.10) 13%,
-      rgba(255,255,255,.025) 27%,
-      transparent 42%,
-      transparent 72%,
-      rgba(9,16,24,.18) 82%,
-      rgba(3,9,11,.50) 100%) !important;
-  box-shadow:
-    inset 0 2px 1px rgba(255,255,255,.98),
-    inset -1px 0 rgba(255,255,255,.48),
-    inset 1px 0 rgba(232,248,255,.36),
-    inset 0 -1px rgba(12,28,34,.52) !important;
+  background: url('/ui/card-glass.png') center / 100% 100% no-repeat !important;
+  filter: none;
+  box-shadow: none !important;
 }
 
 
 /* 2026-12-11：所有卡面费用数字统一成左侧那种白字深色描边+落影。 */
 body #hand .slot-cost,
 body #hand .slot-cost b,
+body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost b,
 body .game-room.room-deck-ui-v3 .v3-card-cost,
 body .game-room.room-rebuild .room-card-cost b,
 body .pvp-room-card .pvp-room-card-meta b,
@@ -374,14 +467,15 @@ body .card-cost {
   color: #ffffff !important;
   font-weight: 900 !important;
   text-shadow:
-    -0.08em 0 #0b1720,
-    0.08em 0 #0b1720,
-    0 -0.08em #0b1720,
-    0 0.08em #0b1720,
-    -0.08em -0.08em #0b1720,
-    0.08em -0.08em #0b1720,
-    -0.08em 0.08em #0b1720,
-    0.08em 0.08em #0b1720,
-    0.16em 0.20em 0 #071018,
-    0.24em 0.30em 0.10em rgba(0,0,0,.58) !important;
+    -0.045em 0 #102028,
+    0.045em 0 #102028,
+    0 -0.045em #102028,
+    0 0.045em #102028,
+    -0.045em -0.045em #102028,
+    0.045em -0.045em #102028,
+    -0.045em 0.045em #102028,
+    0.045em 0.045em #102028,
+    0.085em 0.035em 0 #132020,
+    0.15em 0.055em 0.025em #101816ef,
+    0.20em 0.075em 0.07em #06100eb8 !important;
 }
