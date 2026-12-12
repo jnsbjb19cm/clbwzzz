@@ -725,7 +725,7 @@ export class BattleEngine {
     this.initUnitSpawnFade(unit);
     this.units.push(unit);
     this.applyTalentCardBonus(unit);
-    this.displaceBaseAttackersAfterSummon(unit);
+    this.displaceEnemiesAfterSummon(unit);
     this.pushDeployEffect(lane, col, unit.craftQuality);
     const label = instance
       ? formatCraftCardName(instance.craftQuality, card.name, instance.customName)
@@ -883,7 +883,7 @@ export class BattleEngine {
         unit.isBoss = isBoss;
         this.initUnitSpawnFade(unit);
         this.units.push(unit);
-        this.displaceBaseAttackersAfterSummon(unit);
+        this.displaceEnemiesAfterSummon(unit);
         this.pushDeployEffect(lane, c, 1);
         this.pushLog(`${isBoss ? 'BOSS ' : ''}[${card.name}]→ 第${lane + 1}路 ${c}列`);
         audio.playSummon(card.id);
@@ -902,7 +902,7 @@ export class BattleEngine {
         unit.isBoss = isBoss;
       this.initUnitSpawnFade(unit);
       this.units.push(unit);
-      this.displaceBaseAttackersAfterSummon(unit);
+      this.displaceEnemiesAfterSummon(unit);
       this.pushDeployEffect(lane, c, 1);
       this.pushLog(`${isBoss ? 'BOSS ' : ''}[${card.name}]→ 第${lane + 1}路`);
       audio.playSummon(card.id);
@@ -1010,8 +1010,6 @@ export class BattleEngine {
       }
     }
     this.updateUnitMovement(dt);
-    // 兜底：即使某个模式替换了 updateUnitMovement，也在每帧引擎更新后做一次同格分离。
-    this.resolveMixedCellOverlaps();
     this.updateProjectiles(dt);
     this.updateFloats(dt);
     this.updateDeployEffects(dt);
@@ -1039,7 +1037,6 @@ export class BattleEngine {
 
   processBattleTick() {
     this.battleTick++;
-    this.resolveMixedCellOverlaps();
     this.resolveSlimeNinjaSplits();
     this.updateMaxHpAuras();
     const snapshot = [...this.units];
@@ -2169,7 +2166,6 @@ export class BattleEngine {
       unit.renderX = unit.col;
       unit.renderY = unit.lane;
     }
-    this.resolveMixedCellOverlaps();
   }
 
   updateBurrowReturnMovement(unit, dt) {
@@ -2393,41 +2389,40 @@ export class BattleEngine {
    * 己方在最后一格(基地格)召唤单位时，正在攻击该基地的敌方可移动单位
    * 必须退回最后一格的入口位置，先和新召唤的单位交战。
    */
-  displaceBaseAttackersAfterSummon(summoned) {
+  /**
+   * 召唤/部署瞬间的敌方位移：
+   * 召唤卡进入的格子里若有敌方单位，敌方瞬移到该格入口；
+   * 基地召唤时，所有正在攻击该基地的敌方可移动单位同样站到基地格入口。
+   * 只在召唤瞬间执行，普通移动相遇不瞬移。
+   */
+  displaceEnemiesAfterSummon(summoned) {
     if (!summoned?.alive) return 0;
-    const baseCol = summoned.team === 'player' ? 0 : COLS - 1;
-    if (this.getUnitGridCol(summoned) !== baseCol) return 0;
-    const attackerTeam = summoned.team === 'player' ? 'enemy' : 'player';
-    const laneCursor = new Map();
+    const gridCol = this.getUnitGridCol(summoned);
+    const enemyTeam = summoned.team === 'player' ? 'enemy' : 'player';
+    const baseCell = summoned.team === 'player' ? 0 : COLS - 1;
+    const isBaseSummon = gridCol === baseCell;
+    const entryCol = (unit, cell) => unit.team === 'player'
+      ? cell - 0.49
+      : cell + 0.49;
     let shifted = 0;
-    const attackers = this.units
-      .filter((unit) => unit?.alive
-        && unit.team === attackerTeam
-        && unit.isMovable?.() === true
-        && unit.attackingBase === true
-        && unit._isBase !== true)
-      .sort((a, b) => Number(a.uid) - Number(b.uid));
-    for (const unit of attackers) {
-      const index = laneCursor.get(unit.lane) ?? 0;
-      laneCursor.set(unit.lane, index + 1);
-      const targetCell = attackerTeam === 'player'
-        ? Math.max(1, COLS - 2 - index)
-        : Math.min(COLS - 2, 1 + index);
-      const shiftCol = attackerTeam === 'player'
-        ? targetCell + 0.49
-        : targetCell - 0.49;
-      unit.col = shiftCol;
-      unit.renderX = shiftCol;
+    for (const unit of this.units) {
+      if (!unit?.alive || unit.team !== enemyTeam || unit.isMovable?.() !== true) continue;
+      const sameCell = unit.lane === summoned.lane && this.getUnitGridCol(unit) === gridCol;
+      const baseAttacker = isBaseSummon && unit.attackingBase === true;
+      if (!sameCell && !baseAttacker) continue;
+      const cell = baseAttacker ? baseCell : gridCol;
+      unit.col = entryCol(unit, cell);
+      unit.renderX = unit.col;
       unit.renderY = unit.lane;
       unit.attackingBase = false;
       unit.lockedTargetUid = null;
       unit._attackAnimUntil = 0;
       unit._baseLandingRequested = false;
-      unit._lastOverlapResolvedCol = shiftCol;
+      unit._lastOverlapResolvedCol = unit.col;
       shifted++;
     }
     if (shifted > 0) {
-      this.pushLog(`${summoned.name} 在基地召唤，${shifted} 个攻基地单位被推回前一格最前方`);
+      this.pushLog(`${summoned.name} 召唤，${shifted} 个敌方单位瞬移到本格入口`);
     }
     return shifted;
   }
@@ -2458,7 +2453,7 @@ export class BattleEngine {
     if (pvpOwnerUserId != null) unit.pvpOwnerUserId = pvpOwnerUserId;
     this.initUnitSpawnFade(unit, { preload });
     this.units.push(unit);
-    this.displaceBaseAttackersAfterSummon(unit);
+    this.displaceEnemiesAfterSummon(unit);
     if (deployEffect) this.pushDeployEffect(lane, placeCol, unit.craftQuality);
     if (log) this.pushLog(`[${card.name}]被召唤 → 第${lane + 1}路 ${placeCol}列`);
     return unit;

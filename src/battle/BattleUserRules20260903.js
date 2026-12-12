@@ -3,7 +3,6 @@ import { BattleUnit } from './BattleUnit.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUserRules20260903');
 const FLYING_PEACH_CARD_ID = 40;
-const PHANTOM_FLYING_NINJA_CARD_ID = 45;
 const PEACH_SUICIDE_FX = 'peach-suicide-burst';
 const PEACH_SUICIDE_CONTACT_COL = 1.0;
 
@@ -34,12 +33,6 @@ function pushPeachSuicideFx(engine, unit) {
     t: 0,
     life: 0.82,
   });
-}
-
-function phantomDiedBeforeLanding(unit) {
-  return Number(unit?.cardId) === PHANTOM_FLYING_NINJA_CARD_ID
-    && Number(unit?.viewType) === 6
-    && unit?._aerialLanded !== true;
 }
 
 export function installBattleUserRules20260903() {
@@ -95,8 +88,24 @@ export function installBattleUserRules20260903() {
     unit.alive = false;
     unit._suicideRemoved = false;
     this.onUnitDeath(unit);
+    if (Number(unit.cardId) === 61) {
+      // Logical death is immediate. Retain the corpse only for its native blast.
+      unit._mineDetonated = true;
+      unit._deathFrozen = false;
+      unit._noDeathAnim = false;
+      unit._deathAnimStartedAt = this.time;
+      unit._deathUntil = this.time + 23 / 12;
+      return true;
+    }
     unit._suicideRemoved = true;
     unit.alive = false;
+    // 飞行水蜜桃没有 death，原生自爆是 attacking 动画；服务端权威也必须保留
+    // 足够长的窗口，否则客户端刚收到自爆标记就被下一帧快照移除。
+    if (Number(unit.cardId) === 40) {
+      unit._noDeathAnim = false;
+      unit._deathUntil = Math.max(Number(unit._deathUntil) || 0, Number(this.time) + 21 / 12);
+      return true;
+    }
     // 没有死亡动画的单位（markDeath 标记 _noDeathAnim）不补这 0.45 秒：直接消除，
     // 否则它会"站着"停留一下再消失（2026-09-12）。
     if (!(Number(unit._deathUntil) > Number(this.time)) && !unit._noDeathAnim) {
@@ -113,22 +122,5 @@ export function installBattleUserRules20260903() {
     return result;
   };
 
-  const previousOnUnitDeath = BattleEngine.prototype.onUnitDeath;
-  BattleEngine.prototype.onUnitDeath = function onUnitDeathWithPhantomLandingRule(unit, ...args) {
-    if (!phantomDiedBeforeLanding(unit)) {
-      return previousOnUnitDeath.call(this, unit, ...args);
-    }
 
-    // 幻·飞行忍者只有“真正完成落地”后死亡才允许触发死亡分身。
-    // 空中、下坠中、落地动画尚未完成时死亡统一按“飞行中死亡”处理，绝不生成 60 号分身。
-    // 核心 onUnitDeath 以 _suicideKilled 作为“禁止 45 号死亡召唤”的现有开关，
-    // 这里仅在本次死亡结算期间临时置 true，避免改动其它死亡逻辑/掉落/击杀统计。
-    const previousSuicideKilled = unit._suicideKilled;
-    unit._suicideKilled = true;
-    try {
-      return previousOnUnitDeath.call(this, unit, ...args);
-    } finally {
-      unit._suicideKilled = previousSuicideKilled;
-    }
-  };
 }

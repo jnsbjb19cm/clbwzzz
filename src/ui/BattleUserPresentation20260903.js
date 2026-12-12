@@ -23,7 +23,7 @@ function isPeach(unit) {
 
 function isPotatoMineSelfDestructDeath(unit) {
   return Number(unit?.cardId) === POTATO_MINE_CARD_ID
-    && unit?._suicideDeathHandled === true;
+    && (unit?._suicideDeathHandled === true || unit?._mineDetonated === true);
 }
 
 function isPeachBurst(fx) {

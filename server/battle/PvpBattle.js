@@ -490,6 +490,8 @@ export class PvpBattle {
       ...(unit._rebirthUntil != null ? { rebirthUntil: round2(unit._rebirthUntil) } : {}),
       deathStartedAt: unit._deathAnimStartedAt == null ? null : round2(unit._deathAnimStartedAt),
       deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
+      ...(unit._mineDetonated ? { mineDetonated: true } : {}),
+      ...(unit._suicideDeathHandled || unit._mineDetonated ? { suicideDetonated: true } : {}),
       ownerUserId: unit.pvpOwnerUserId ?? null,
       state: !unit.alive
         ? 'death'
