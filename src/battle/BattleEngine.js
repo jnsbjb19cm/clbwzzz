@@ -8,6 +8,7 @@ import {
   ENEMY_PLACE_MAX,
   ENEMY_PLACE_MIN,
   MAX_RESOURCE,
+  MELEE_CONTACT_COL_DISTANCE,
   PLAYER_BASE_FRAC,
   PLAYER_GRID_EDGE_FRAC,
   PLAYER_MOVABLE_MAX_COL,
@@ -1205,6 +1206,10 @@ export class BattleEngine {
   }
 
   suicideTargetFilter(bomber, target) {
+    if (Number(bomber.cardId) === 61) {
+      return !target.isFlying() && !target.bossCommanderOnly && !target.pvpNeutral
+        && target.team !== 'neutral' && target._burrowTargetCol == null;
+    }
     if (bomber.cardId === 40) {
       if (bomber._aerialContactDetonate) {
         return String(target.uid) === String(bomber._aerialContactTargetUid);
@@ -1222,10 +1227,18 @@ export class BattleEngine {
       if (!u.alive || u.team === unit.team) return false;
       if (u.lane !== unit.lane) return false;
       if (Number(unit.cardId) === 61) {
-        if (this.getUnitGridCol(u) !== this.getUnitGridCol(unit)) return false;
-        // 土豆雷只在敌人真正进入雷所在格、接近格心后引爆。
-        // 仅按 Math.round 判同格会在半格边界提前触发，视觉上还在上一格。
-        if (Math.abs(Number(u.col) - Number(unit.col)) > 0.50) return false;
+        const distance = Math.abs(Number(u.col) - Number(unit.col));
+        const cell = this.getUnitGridCol(unit);
+        const centreEntered = distance <= 0.50 && this.getUnitGridCol(u) === cell;
+        // A defender sharing this tile stops melee at 0.75 columns. Its
+        // attacker's leading body reaches the trapped tile even though its
+        // centre never enters it. Do not extend isolated mines' trigger range.
+        const touchingDefender = distance < MELEE_CONTACT_COL_DISTANCE
+          && this.units.some((defender) => defender !== unit && defender.team === unit.team
+            && defender.lane === unit.lane && this.getUnitGridCol(defender) === cell
+            && this.blocksMovement(defender, u)
+            && Math.abs(Number(u.col) - Number(defender.col)) < MELEE_CONTACT_COL_DISTANCE);
+        if (!centreEntered && !touchingDefender) return false;
       } else if (Math.abs(u.col - unit.col) >= contactCol) return false;
       return this.suicideTargetFilter(unit, u);
     });
@@ -1249,6 +1262,14 @@ export class BattleEngine {
     // `_suicideRemoved` 必须在 markDeath 之后设置，否则 UnitAnimPlayer 会直接跳过动画。
     unit._suicideRemoved = false;
     this.onUnitDeath(unit);
+    if (Number(unit.cardId) === 61) {
+      unit._mineDetonated = true;
+      unit._deathFrozen = false;
+      unit._noDeathAnim = false;
+      unit._deathAnimStartedAt = this.time;
+      unit._deathUntil = this.time + 23 / 12;
+      return;
+    }
     unit._suicideRemoved = true;
     // 自爆单位(飞行水蜜桃/黑铁土豆雷/热血火龙果)自爆后直接消失，不播死亡动画
     unit.alive = false;
@@ -1896,9 +1917,19 @@ export class BattleEngine {
 
   /** 同格双方的碰撞兜底：移动方所有单位退回该格开始边界。 */
   resolveMixedCellOverlaps() {
+    // Resolve actual trap contact before solid defenders eject newly arrived
+    // enemies. A mine and a defender may legally share the same cell.
+    for (const mine of this.units) {
+      if (Number(mine?.cardId) !== 61 || !mine.alive) continue;
+      if (mine.isFrozen(this.time) || mine.isStunned(this.time)) continue;
+      this.trySuicideBomber(mine);
+    }
     const groups = new Map();
     for (const unit of this.units) {
       if (!unit?.alive || unit._isBase === true) continue;
+      // Buried mines allow enemies into their cell. Including one in solid
+      // collision groups pushed walkers back to 0.51 columns before detonation.
+      if (Number(unit.cardId) === 61) continue;
       const gridCol = this.getUnitGridCol(unit);
       const key = `${unit.lane}:${gridCol}`;
       let group = groups.get(key);
@@ -1915,33 +1946,30 @@ export class BattleEngine {
     const moved = (unit) => unit._lastOverlapResolvedCol == null
       || Math.abs(Number(unit.col) - Number(unit._lastOverlapResolvedCol)) > 1e-4;
     for (const group of groups.values()) {
-      if (!group.player.length || !group.enemy.length) continue;
-      const movableOf = (team) => group[team].filter((u) => u?.isMovable?.() === true);
-      const pushMovableTeam = (team) => {
-        const list = movableOf(team);
-        if (!list.length) return 0;
-        const edge = entryCol(list[0], group.gridCol);
-        for (const unit of list) {
-          unit.col = edge;
-          unit.renderX = edge;
-          unit.renderY = unit.lane;
-          unit.attackingBase = false;
-          unit.lockedTargetUid = null;
-          unit._attackAnimUntil = 0;
-          unit._jumpUntil = 0;
-        }
-        return list.length;
-      };
-      const playerMoved = movableOf('player').some(moved);
-      const enemyMoved = movableOf('enemy').some(moved);
-      if (playerMoved) pushMovableTeam('player');
-      if (enemyMoved) pushMovableTeam('enemy');
-      if (!playerMoved && !enemyMoved) {
-        const newestPlayer = Math.max(0, ...movableOf('player').map((u) => Number(u.uid) || 0));
-        const newestEnemy = Math.max(0, ...movableOf('enemy').map((u) => Number(u.uid) || 0));
-        if (newestPlayer > 0 || newestEnemy > 0) {
-          pushMovableTeam(newestPlayer >= newestEnemy ? 'player' : 'enemy');
-        }
+      const all = [...group.player, ...group.enemy].filter((unit) => unit?.alive);
+      if (all.length <= 1) continue;
+      // One unit per cell, both teams and neutral included. Keep one immovable
+      // anchor if present, otherwise keep the oldest unit and push every other
+      // movable unit back to the previous cell entry.
+      const anchor = all.find((unit) => unit.isMovable?.() !== true)
+        ?? all.reduce((oldest, unit) =>
+          Number(unit.uid) < Number(oldest.uid) ? unit : oldest);
+      const extras = all
+        .filter((unit) => unit !== anchor && unit.isMovable?.() === true)
+        .sort((a, b) => Number(a.uid) - Number(b.uid));
+      for (let index = 0; index < extras.length; index += 1) {
+        const unit = extras[index];
+        const dir = unit.team === 'player' ? -1 : 1;
+        const targetCell = Math.max(0, Math.min(COLS - 1,
+          group.gridCol + dir * (index + 1)));
+        const edge = dir < 0 ? targetCell + 0.49 : targetCell - 0.49;
+        unit.col = edge;
+        unit.renderX = edge;
+        unit.renderY = unit.lane;
+        unit.attackingBase = false;
+        unit.lockedTargetUid = null;
+        unit._attackAnimUntil = 0;
+        unit._jumpUntil = 0;
       }
     }
     for (const unit of this.units) {
@@ -2370,13 +2398,24 @@ export class BattleEngine {
     const baseCol = summoned.team === 'player' ? 0 : COLS - 1;
     if (this.getUnitGridCol(summoned) !== baseCol) return 0;
     const attackerTeam = summoned.team === 'player' ? 'enemy' : 'player';
-    // 双方、所有路通用：退到基地所在格的最前方入口。
-    // 敌方打我方基地 → col0 右沿；我方打敌方基地 → col11 左沿。
-    const shiftCol = attackerTeam === 'player' ? COLS - 1.5 - 0.01 : 0.5 + 0.01;
+    const laneCursor = new Map();
     let shifted = 0;
-    for (const unit of this.units) {
-      if (!unit?.alive || unit.team !== attackerTeam || unit.isMovable?.() !== true) continue;
-      if (unit.attackingBase !== true || unit._isBase === true) continue;
+    const attackers = this.units
+      .filter((unit) => unit?.alive
+        && unit.team === attackerTeam
+        && unit.isMovable?.() === true
+        && unit.attackingBase === true
+        && unit._isBase !== true)
+      .sort((a, b) => Number(a.uid) - Number(b.uid));
+    for (const unit of attackers) {
+      const index = laneCursor.get(unit.lane) ?? 0;
+      laneCursor.set(unit.lane, index + 1);
+      const targetCell = attackerTeam === 'player'
+        ? Math.max(1, COLS - 2 - index)
+        : Math.min(COLS - 2, 1 + index);
+      const shiftCol = attackerTeam === 'player'
+        ? targetCell + 0.49
+        : targetCell - 0.49;
       unit.col = shiftCol;
       unit.renderX = shiftCol;
       unit.renderY = unit.lane;

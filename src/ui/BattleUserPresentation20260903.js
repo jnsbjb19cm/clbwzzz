@@ -177,7 +177,9 @@ export function installBattleUserPresentation20260903() {
     // 40号源骨骼没有独立 death；原生自爆就是 attacking。
     // 死亡生命周期继续保持 requested=death，只有实际取帧状态映射到 attacking，
     // 这样既能沿用死亡窗口/时间缩放，又不会回退成静止 default。
-    if (!unit?.alive && (isPeach(unit) || isPotatoMineSelfDestructDeath(unit)) && !unit?._deathFrozen
+    const nativeSuicideDeath = (isPeach(unit) && unit?._suicideDeathHandled === true)
+      || isPotatoMineSelfDestructDeath(unit);
+    if (!unit?.alive && nativeSuicideDeath && !unit?._deathFrozen
       && pack?.meta?.animations?.attacking?.frames?.length) {
       return { requested: 'death', state: 'attacking' };
     }
@@ -190,7 +192,7 @@ export function installBattleUserPresentation20260903() {
   const previousMarkDeath = unitAnimPlayer.markDeath.bind(unitAnimPlayer);
   unitAnimPlayer.markDeath = function markDeathWithPeachNativeSuicide(unit, engine) {
     const result = previousMarkDeath(unit, engine);
-    const nativeSuicide = isPeach(unit)
+    const nativeSuicide = (isPeach(unit) && unit?._suicideDeathHandled === true)
       || isPotatoMineSelfDestructDeath(unit);
     if (!nativeSuicide || unit?._deathFrozen) return result;
 

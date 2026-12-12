@@ -197,29 +197,60 @@ function renderTooltip(view, tooltip, bagIndex) {
   return true;
 }
 
-function positionTooltip(room, tooltip, clientX, clientY) {
+const tooltipMetrics = new Map();
+
+function measureTooltip(room, tooltip) {
   const roomRect = room.getBoundingClientRect();
-  const width = tooltip.offsetWidth;
-  const height = tooltip.offsetHeight;
+  const metrics = {
+    roomRect,
+    width: tooltip.offsetWidth,
+    height: tooltip.offsetHeight,
+  };
+  tooltipMetrics.set(tooltip, metrics);
+  return metrics;
+}
+
+function positionTooltip(room, tooltip, clientX, clientY) {
+  // Measure only when content changes; pointermove must not trigger layout reads.
+  const metrics = tooltipMetrics.get(tooltip) ?? measureTooltip(room, tooltip);
+  const {roomRect, width, height} = metrics;
   let left = clientX - roomRect.left + 14;
   let top = clientY - roomRect.top + 14;
   if (left + width > roomRect.width - 12) left = clientX - roomRect.left - width - 14;
   if (top + height > roomRect.height - 12) top = roomRect.height - height - 12;
-  tooltip.style.left = `${Math.max(12, left)}px`;
-  tooltip.style.top = `${Math.max(12, top)}px`;
+  tooltip.style.left = '0px';
+  tooltip.style.top = '0px';
+  tooltip.style.transform = `translate3d(${Math.max(12, left)}px, ${Math.max(12, top)}px, 0)`;
 }
 
 function bindHoverDetails() {
+  let positionFrame = 0;
+  let pending = null;
+  const move = (room, tooltip, event) => {
+    pending = {room, tooltip, x:event.clientX, y:event.clientY};
+    if (positionFrame) return;
+    positionFrame = requestAnimationFrame(() => {
+      positionFrame = 0;
+      const {room, tooltip, x, y} = pending;
+      pending = null;
+      if (!tooltip.hidden && tooltip.isConnected) positionTooltip(room, tooltip, x, y);
+    });
+  };
+  window.addEventListener('resize', () => tooltipMetrics.clear(), {passive:true});
   document.addEventListener('pointerover', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const cardElement = target?.closest('.game-room.room-rebuild .drawer-card, .game-room.room-rebuild .deck-slot-item.filled');
-    if (!cardElement) return;
+    if (!cardElement || cardElement.contains(event.relatedTarget)) return;
     const room = cardElement.closest('.game-room.room-rebuild');
     const view = room?.__deckSelectView;
     const bagIndex = Number(cardElement.dataset.idx ?? cardElement.dataset.bagIdx);
     if (!room || !view || !Number.isInteger(bagIndex)) return;
     const tooltip = ensureTooltip(room);
-    if (renderTooltip(view, tooltip, bagIndex)) positionTooltip(room, tooltip, event.clientX, event.clientY);
+    if (renderTooltip(view, tooltip, bagIndex)) {
+      tooltipMetrics.delete(tooltip);
+      measureTooltip(room, tooltip);
+      move(room, tooltip, event);
+    }
   }, true);
 
   document.addEventListener('pointermove', (event) => {
@@ -228,7 +259,7 @@ function bindHoverDetails() {
     if (!cardElement) return;
     const room = cardElement.closest('.game-room.room-rebuild');
     const tooltip = room?.querySelector('.room-card-tooltip:not([hidden])');
-    if (room && tooltip) positionTooltip(room, tooltip, event.clientX, event.clientY);
+    if (room && tooltip) move(room, tooltip, event);
   }, true);
 
   document.addEventListener('pointerout', (event) => {

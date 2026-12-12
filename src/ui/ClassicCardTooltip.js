@@ -34,19 +34,22 @@ export function installClassicCardTooltip(app) {
   const tip = document.createElement('aside');
   tip.className = 'classic-card-tooltip'; tip.id = 'classic-card-tooltip'; tip.hidden = true;
   tip.setAttribute('role', 'tooltip'); document.body.append(tip);
-  let active = null, nativeTitle = null;
+  let active = null, nativeTitle = null, tipSize = null;
   const hide = () => {
     if (active) {
       if (nativeTitle != null) active.setAttribute('title', nativeTitle);
       if (active.getAttribute('aria-describedby') === tip.id) active.removeAttribute('aria-describedby');
     }
-    active = null; nativeTitle = null; tip.hidden = true;
+    active = null; nativeTitle = null; tipSize = null; tip.hidden = true;
   };
   const position = event => {
-    const rect = tip.getBoundingClientRect();
-    const x = event.clientX + 16 + rect.width > innerWidth ? event.clientX - rect.width - 12 : event.clientX + 16;
-    tip.style.left = `${Math.max(8, Math.min(innerWidth - rect.width - 8, x))}px`;
-    tip.style.top = `${Math.max(8, Math.min(innerHeight - rect.height - 8, event.clientY + 12))}px`;
+    // Cache intrinsic size after render; pointermove only updates a composited transform.
+    if (!tipSize) tipSize = {width: tip.offsetWidth, height: tip.offsetHeight};
+    const {width, height} = tipSize;
+    const x = event.clientX + 16 + width > innerWidth ? event.clientX - width - 12 : event.clientX + 16;
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    tip.style.transform = `translate3d(${Math.max(8, Math.min(innerWidth - width - 8, x))}px, ${Math.max(8, Math.min(innerHeight - height - 8, event.clientY + 12))}px, 0)`;
   };
   const selectors = '.card-item[data-id],.card-bag-slot[data-index],.bag-card-slot[data-index],.smithy-pick-card[data-id]';
   document.addEventListener('pointerover', event => {
@@ -59,12 +62,13 @@ export function installClassicCardTooltip(app) {
     if (!card) return;
     active = cell; nativeTitle = cell.getAttribute('title'); cell.removeAttribute('title');
     cell.setAttribute('aria-describedby', tip.id);
-    renderClassicCardTooltip(tip, card, instance); tip.hidden = false; position(event);
+    renderClassicCardTooltip(tip, card, instance); tipSize = null; tip.hidden = false; position(event);
   });
   document.addEventListener('pointermove', event => { if (active) position(event); });
   document.addEventListener('pointerout', event => { if (active && !active.contains(event.relatedTarget)) hide(); });
   document.addEventListener('pointerdown', hide);
   window.addEventListener('blur', hide);
+  window.addEventListener('resize', () => { tipSize = null; }, {passive:true});
   document.addEventListener('scroll', hide, true);
   gameSettings.subscribe(key => { if (key === 'classicCardTooltip') hide(); });
 }
