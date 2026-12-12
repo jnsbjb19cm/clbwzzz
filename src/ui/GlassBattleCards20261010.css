@@ -449,32 +449,9 @@ body .classic-bag-screen #bag-grid .card-bag-slot::before {
   z-index: 5;
   pointer-events: none;
   border-radius: inherit;
-  background:
-    linear-gradient(67deg,
-      transparent 0%,
-      transparent 39%,
-      rgba(255,255,255,.025) 46%,
-      rgba(255,255,255,.10) 54%,
-      rgba(255,255,255,.24) 60%,
-      rgba(255,255,255,.42) 64%,
-      rgba(255,255,255,.13) 69%,
-      transparent 78%),
-    url('/ui/card-glass.png') center / 100% 100% no-repeat !important;
+  background: url('/ui/card-glass.png') center / 100% 100% no-repeat !important;
   filter: none;
   opacity: 1;
-  /* 宽阔的斜向反光带：边界柔化，但保留清晰可见的玻璃痕。 */
-  -webkit-mask-image: linear-gradient(180deg,
-    #000 0%,
-    #000 64%,
-    rgba(0,0,0,.72) 82%,
-    rgba(0,0,0,.24) 95%,
-    transparent 100%);
-  mask-image: linear-gradient(180deg,
-    #000 0%,
-    #000 64%,
-    rgba(0,0,0,.72) 82%,
-    rgba(0,0,0,.24) 95%,
-    transparent 100%);
   box-shadow: none !important;
 }
 
