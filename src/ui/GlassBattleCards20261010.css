@@ -451,6 +451,20 @@ body .classic-bag-screen #bag-grid .card-bag-slot::before {
   border-radius: inherit;
   background: url('/ui/card-glass.png') center / 100% 100% no-repeat !important;
   filter: none;
+  opacity: .94;
+  /* 让白色玻璃在靠近品质色时逐渐消失，只保留很淡的衔接痕迹。 */
+  -webkit-mask-image: linear-gradient(180deg,
+    #000 0%,
+    #000 64%,
+    rgba(0,0,0,.72) 82%,
+    rgba(0,0,0,.24) 95%,
+    transparent 100%);
+  mask-image: linear-gradient(180deg,
+    #000 0%,
+    #000 64%,
+    rgba(0,0,0,.72) 82%,
+    rgba(0,0,0,.24) 95%,
+    transparent 100%);
   box-shadow: none !important;
 }
 
