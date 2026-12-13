@@ -60,15 +60,16 @@ export function paintQualityDisc(ctx, cx, cy, quality) {
   // 放在这里是因为本函数是**唯一收口**：BattleQualityHaloFix(本文件) 与 BattleUnitHaloFinal
   // 两个绘制点都调用它 —— 在这里拦一次，任何新增绘制点也自动受控。
   const __quality = normalizeCraftQuality(quality);
-  if (!(gameSettings.get('showLowQualityPedestal') === true) && __quality <= 2) return;
+  if (!(gameSettings.get('showLowQualityPedestal') === true) && __quality <= 2) return false;
   const sprite = bakedPedestals.get(__quality);
   if (sprite) {
     ctx.drawImage(sprite.image, cx - sprite.width / 2, cy - sprite.height / 2,
       sprite.width, sprite.height);
-  } else {
-    // Shared promise: no repeated requests or per-frame texture construction.
-    void preloadQualityDiscMaterial();
+    return true;
   }
+  // Shared promise: no repeated requests or per-frame texture construction.
+  void preloadQualityDiscMaterial();
+  return false;
 }
 
 export function installBattleQualityHaloFix20260908() {
