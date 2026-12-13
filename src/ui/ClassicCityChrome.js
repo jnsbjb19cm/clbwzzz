@@ -80,32 +80,35 @@ function broadcastChatHistory(entry) {
 }
 
 function applyPrivateTargetToRoot(root, target) {
+  if (!target) return;
   const input = root?.querySelector?.('[data-classic-chat-input]');
-  if (!input || !target) return;
-  input.dataset.privateTarget = String(target.userId);
-  input.dataset.privateTargetName = String(target.nickname || '');
-  root.querySelectorAll?.('[data-classic-private-contact]').forEach((button) => {
-    button.classList.toggle('active', Number(button.dataset.privateContact) === Number(target.userId));
+  if (input) {
+    input.dataset.privateTarget = String(target.userId);
+    input.dataset.privateTargetName = String(target.nickname || '');
+  }
+  const button = root?.querySelector?.('[data-classic-chat-private-target]');
+  const label = button?.querySelector?.('[data-classic-private-target-label]');
+  if (label) label.textContent = target.nickname || `玩家${target.userId}`;
+  if (button) button.title = `发送给 ${target.nickname || `玩家${target.userId}`}`;
+  root?.querySelectorAll?.('[data-classic-private-contact]').forEach((entry) => {
+    entry.classList.toggle('active', Number(entry.dataset.privateContact) === Number(target.userId));
   });
 }
 
 function renderPrivateContactList(root, state = {}) {
-  const list = root?.querySelector?.('[data-classic-private-list]');
-  if (!list) return;
-  const chat = root.querySelector('.classic-chat');
-  const activeChannel = root.querySelector('[data-classic-chat-channel].active')?.dataset?.classicChatChannel;
-  const show = activeChannel === 'private' || state.force;
-  chat?.classList.toggle('show-private-list', Boolean(show));
-  list.hidden = !show;
-  if (!show) return;
+  const menu = root?.querySelector?.('[data-classic-private-menu]');
+  if (!menu) return;
+  const open = state.open === true;
+  menu.hidden = !open;
+  if (!open) return;
   const target = state.target ?? getPrivateChatTarget();
   const contacts = getPrivateChatContacts();
-  list.replaceChildren();
+  menu.replaceChildren();
   if (!contacts.length) {
     const empty = document.createElement('span');
     empty.className = 'classic-private-list-empty';
     empty.textContent = '暂无联系人';
-    list.append(empty);
+    menu.append(empty);
     return;
   }
   for (const contact of contacts) {
@@ -119,9 +122,9 @@ function renderPrivateContactList(root, state = {}) {
     button.addEventListener('click', () => {
       const next = setPrivateChatTarget(contact.userId, contact.nickname);
       applyPrivateTargetToRoot(root, next);
-      renderPrivateContactList(root, { force: true, target: next });
+      renderPrivateContactList(root, { open: false, target: next });
     });
-    list.append(button);
+    menu.append(button);
   }
 }
 
@@ -149,7 +152,7 @@ function getLobbySocket() {
       for (const root of [...chatRoots]) {
         if (!root?.isConnected) continue;
         applyPrivateTargetToRoot(root, target);
-        renderPrivateContactList(root, { force: true, target });
+        renderPrivateContactList(root, { open: false, target });
       }
     }
   });
@@ -182,14 +185,20 @@ export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSA
         <button type="button" tabindex="-1">↧</button>
       </div>
       <div class="classic-chat-body">
-        <aside class="classic-chat-private-list" data-classic-private-list hidden aria-label="私聊联系人"></aside>
         <div class="classic-chat-log" data-classic-chat-log>
           ${visibleMessages.map((message) => `<p class="is-${message.tone ?? 'normal'}">${escapeHtml(message.text)}</p>`).join('')}
         </div>
       </div>
       <div class="classic-chat-compose">
         <button type="button" class="classic-chat-channel" data-classic-chat-channel>${escapeHtml(channel)}</button>
-        <input type="text" maxlength="120" aria-label="聊天内容" placeholder="输入聊天内容" data-classic-chat-input />
+        <div class="classic-chat-compose-left">
+          <button type="button" class="classic-chat-private-target" data-classic-chat-private-target hidden>
+            <span data-classic-private-target-label>私聊对象</span>
+          </button>
+          <button type="button" class="classic-chat-clear" data-classic-chat-clear title="清空聊天记录">清</button>
+          <div class="classic-chat-contact-menu" data-classic-private-menu hidden></div>
+        </div>
+        <input type="text" maxlength="120" aria-label="聊天内容" placeholder="请输入聊天内容" data-classic-chat-input />
         <button type="button" class="classic-chat-send" data-classic-chat-send aria-label="发送">↵</button>
         <button type="button" class="classic-chat-mini" aria-label="好友">♙</button>
         <button type="button" class="classic-chat-mini" aria-label="表情">☺</button>
@@ -218,13 +227,8 @@ export function bindClassicChat(root, { onSend } = {}) {
   }
   legacyChannel?.replaceWith(channelMenu);
   if (input) input.dataset.channel = initialChannel;
-  const clearButton = document.createElement('button');
-  clearButton.type = 'button';
-  clearButton.className = 'classic-chat-clear';
-  clearButton.dataset.classicChatClear = '';
-  clearButton.title = '清空聊天记录';
-  clearButton.textContent = '清屏';
-  channelMenu.append(clearButton);
+  const clearButton = root.querySelector('[data-classic-chat-clear]');
+  const privateTargetButton = root.querySelector('[data-classic-chat-private-target]');
   const channelButtons = [...channelMenu.querySelectorAll('[data-classic-chat-channel]')];
 
   const pickPrivateTarget = async () => {
@@ -250,11 +254,8 @@ export function bindClassicChat(root, { onSend } = {}) {
         if (Number.isFinite(userId) && userId > 0) {
           const name = btn.textContent.trim().split('Lv.')[0].trim();
           const target = setPrivateChatTarget(userId, name);
-          if (input) {
-            input.dataset.privateTarget = String(userId);
-            input.dataset.privateTargetName = target?.nickname || name;
-          }
-          renderPrivateContactList(root, { force: true, target });
+          applyPrivateTargetToRoot(root, target);
+          renderPrivateContactList(root, { open: false, target });
           picker.remove();
           resolve(userId);
         }
@@ -279,20 +280,30 @@ export function bindClassicChat(root, { onSend } = {}) {
       'active',
       button.dataset.classicChatChannel === channel,
     ));
-    renderPrivateContactList(root, { force: channel === 'private', target: getPrivateChatTarget() });
+    const target = getPrivateChatTarget();
+    if (privateTargetButton) privateTargetButton.hidden = channel !== 'private';
+    renderPrivateContactList(root, { open: false, target });
     if (channel === 'private') {
-      const target = getPrivateChatTarget();
       if (target) {
         applyPrivateTargetToRoot(root, target);
       } else {
-        await pickPrivateTarget();
+        renderPrivateContactList(root, { open: true, target: null });
       }
     }
   };
   channelButtons.forEach((button) => button.addEventListener('click', selectChannel));
   const initialTarget = getPrivateChatTarget();
   if (initialTarget) applyPrivateTargetToRoot(root, initialTarget);
-  renderPrivateContactList(root, { target: initialTarget });
+  const initialActive = channelButtons.find((button) => button.classList.contains('active'));
+  if (privateTargetButton) privateTargetButton.hidden = initialActive?.dataset?.classicChatChannel !== 'private';
+  renderPrivateContactList(root, { open: false, target: initialTarget });
+  const targetButtonHandler = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const menu = root.querySelector('[data-classic-private-menu]');
+    renderPrivateContactList(root, { open: Boolean(menu?.hidden), target: getPrivateChatTarget() });
+  };
+  privateTargetButton?.addEventListener('click', targetButtonHandler);
 
   const clearHandler = (event) => {
     event?.preventDefault?.();
@@ -302,7 +313,7 @@ export function bindClassicChat(root, { onSend } = {}) {
       if (!chatRoot?.isConnected) continue;
       const log = chatRoot.querySelector('[data-classic-chat-log]');
       if (log) log.innerHTML = '<p class="is-system">聊天记录已清空</p>';
-      renderPrivateContactList(chatRoot, { target: getPrivateChatTarget() });
+      renderPrivateContactList(chatRoot, { open: false, target: getPrivateChatTarget() });
     }
   };
   clearButton?.addEventListener('click', clearHandler);
@@ -360,6 +371,7 @@ export function bindClassicChat(root, { onSend } = {}) {
     sendButton?.removeEventListener('click', send);
     input?.removeEventListener('keydown', keyHandler);
     clearButton?.removeEventListener('click', clearHandler);
+    privateTargetButton?.removeEventListener('click', targetButtonHandler);
   };
 }
 
