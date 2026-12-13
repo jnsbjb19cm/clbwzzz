@@ -30,10 +30,7 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
   const quality = normalizeCraftQuality(unit?.craftQuality);
   const x = Number(layout.cx) || 0;
   const y = (Number(layout.footY) || 0) + 1;
-  // 1/2 quality use the single procedural color plate; the original poor/common
-  // PNGs are white swirl rings and were never meant to show unless the user
-  // explicitly enables the low-quality-pedestal setting.
-  const imageDrawn = quality > 2 && paintQualityDisc(ctx, x, y, quality);
+  const imageDrawn = paintQualityDisc(ctx, x, y, quality);
   if (imageDrawn) {
     this._unitHaloAudit ??= [];
     if (this._unitHaloAudit.length > 160) this._unitHaloAudit.length = 0;
