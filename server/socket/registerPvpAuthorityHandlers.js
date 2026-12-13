@@ -331,7 +331,9 @@ function buildWorldSnapshot(entry, seq, { includeProjectiles = true } = {}) {
       red: Math.round(engine.enemyHeroMaxHp),
     },
     units: engine.units
-      .filter((unit) => unit.alive)
+      // 自爆/死亡动画窗口内的尸体必须继续下发，否则客户端收不到
+      // suicideDetonated 标记，原生自爆动画会被 alive 过滤器直接截掉。
+      .filter((unit) => unit.alive || (unit._deathUntil && engine.time < unit._deathUntil))
       .map((unit) => unitSnapshot(battle, unit, decoratedUnits.get(Number(unit.uid)))),
     ...(includeProjectiles ? {
       projectiles: engine.projectiles
