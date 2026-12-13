@@ -1935,15 +1935,22 @@ export class BattleEngine {
       if (bucket) group[bucket].push(unit);
     }
 
-    const mixedKeys = new Set();
-    for (const [key, group] of groups) {
+    for (const group of groups.values()) {
       if (!group.player.length || !group.enemy.length) continue;
-      mixedKeys.add(key);
       for (const unit of [...group.player, ...group.enemy]) {
         if (unit.isMovable?.() !== true) continue;
-        // 同一格内只瞬移一次；之后必须允许近战继续靠近到真实接触距离，
-        // 否则双方会被反复推回格子两端，永远差 0.01~0.23 格而原地踏步。
-        if (unit._groundTeleportLockKey === key) continue;
+        const enemies = (unit.team === 'player' ? group.enemy : group.player);
+        if (!enemies.length) continue;
+        const pairs = unit._groundTeleportPairs ??= new Map();
+        const now = Number(this.time) || 0;
+        const hasFreshPair = enemies.some((enemy) => {
+          const pairKey = Number(unit.uid) < Number(enemy.uid)
+            ? `${unit.uid}:${enemy.uid}`
+            : `${enemy.uid}:${unit.uid}`;
+          return now >= (pairs.get(pairKey) ?? -Infinity);
+        });
+        if (!hasFreshPair) continue;
+
         const edge = unit.team === 'player'
           ? group.gridCol - 0.49
           : group.gridCol + 0.49;
@@ -1951,15 +1958,20 @@ export class BattleEngine {
         unit.renderX = edge;
         unit.renderY = unit.lane;
         unit._teleportSnapAt = this.time;
-        unit._groundTeleportLockKey = key;
-      }
-    }
 
-    // 离开混战格后解除锁定，下一次进入新的混战格可以再次瞬移。
-    for (const unit of this.units) {
-      if (!unit?._groundTeleportLockKey) continue;
-      const key = `${unit.lane}:${this.getUnitGridCol(unit)}`;
-      if (!mixedKeys.has(key)) unit._groundTeleportLockKey = null;
+        // A pair only teleports once per continuous engagement. This stops the
+        // two units from being pushed back and forth across cell edges while
+        // still allowing a genuinely new enemy contact to trigger a warp.
+        for (const enemy of enemies) {
+          const pairKey = Number(unit.uid) < Number(enemy.uid)
+            ? `${unit.uid}:${enemy.uid}`
+            : `${enemy.uid}:${unit.uid}`;
+          pairs.set(pairKey, now + 5);
+        }
+        if (pairs.size > 24) {
+          for (const [key, until] of pairs) if (until <= now) pairs.delete(key);
+        }
+      }
     }
   }
 

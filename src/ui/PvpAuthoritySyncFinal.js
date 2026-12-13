@@ -197,14 +197,9 @@ export function updateUnitFromSnapshot(view, unit, data, immediate) {
       );
     }
     if (unit._suicideDeathHandled) {
-      const nativeDuration = Number(unit.cardId) === 61
-        ? 23 / 12
-        : Number(unit.cardId) === 40
-          ? 21 / 12
-          : Number(unit.cardId) === 65
-            ? 6 / 12
-            : 0.45;
-      unit._deathUntil = Math.max(unit._deathUntil, engine.time + nativeDuration);
+      // Only seed the native attack clip once. Never extend _deathUntil here:
+      // snapshots repeat during the death window, and extending every time made
+      // mine/peach smoke linger long after the server had removed the unit.
       const authoritativeStart = finite(data.deathStartedAt, 0);
       if (authoritativeStart > 0 && authoritativeStart !== unit._lastSuicideDeathStartedAt) {
         unit._lastSuicideDeathStartedAt = authoritativeStart;
