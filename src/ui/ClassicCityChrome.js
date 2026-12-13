@@ -75,6 +75,8 @@ function broadcastChatHistory(entry) {
       chatRoots.delete(root);
       continue;
     }
+    const chat = root.querySelector?.('.classic-chat');
+    if (!chat || chat.offsetParent === null || chat.getClientRects().length === 0) continue;
     appendChatLineElement(root, entry.text, entry.tone);
   }
 }
@@ -208,7 +210,9 @@ export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSA
 
 export function bindClassicChat(root, { onSend } = {}) {
   if (!root) return () => {};
-  if (root.__classicChatBound === true) return () => {};
+  if (root.__classicChatBound === true && root.querySelector('.classic-chat-channel-menu')) {
+    return () => {};
+  }
   root.__classicChatBound = true;
   chatRoots.add(root);
   const input = root.querySelector('[data-classic-chat-input]');
