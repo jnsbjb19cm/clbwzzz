@@ -131,3 +131,12 @@
 }
 .classic-private-contact.active { background: #526d2d !important; border-color: #c4b96d !important; }
 .classic-private-list-empty { padding: 5px; color: #715125; font-size: 11px; }
+
+/* Battle chat private target chooser sits immediately left of the input. */
+.battle-chat-private-target {
+  max-width: 96px; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px !important;
+}
+.battle-chat-private-target[hidden] { display: none !important; }
+.classic-chat-clear { font-size: 13px !important; }

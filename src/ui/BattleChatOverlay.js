@@ -124,8 +124,12 @@ function pushMessage(state, channel, message) {
 function chatRow(message) {
   const row = document.createElement('div');
   row.className = `battle-chat-message${message.system ? ' system' : ''}${message.spectator ? ' spectator' : ''}`;
+  const channelPrefix = message.channel === 'current' ? '[当前]' : '';
   const prefix = message.spectator ? '[观战] ' : '';
-  row.innerHTML = `<b>${escapeHtml(prefix + (message.nickname || ''))}：</b><span>${escapeHtml(message.text)}</span>`;
+  const body = message.channel === 'current'
+    ? String(message.text || '').replace(/^\[当前\]\s*/, '')
+    : message.text;
+  row.innerHTML = `<b>${escapeHtml(channelPrefix + prefix + (message.nickname || ''))}：</b><span>${escapeHtml(body)}</span>`;
   return row;
 }
 
@@ -286,6 +290,17 @@ async function choosePrivateTarget(shell, state, { force = false } = {}) {
   });
 }
 
+function syncBattlePrivateTarget(shell, state) {
+  const button = shell?.querySelector('.battle-chat-private-target');
+  if (!button) return;
+  const isPrivate = state.active === 'private';
+  button.hidden = !isPrivate;
+  button.textContent = state.privateTargetName
+    ? `私聊：${state.privateTargetName}`
+    : '选择私聊对象';
+  button.title = state.privateTargetName ? `切换私聊对象（当前：${state.privateTargetName}）` : '选择私聊对象';
+}
+
 function selectChannel(shell, state, channel) {
   state.active = channel;
   shell.querySelectorAll('[data-battle-chat-channel]').forEach((button) => {
@@ -293,6 +308,7 @@ function selectChannel(shell, state, channel) {
   });
   // 每个频道都有独立 buffer；切换时只显示当前频道，不混入其它频道信息。
   renderLog(shell, state);
+  syncBattlePrivateTarget(shell, state);
   if (channel === 'private' && !state.privateTarget) void choosePrivateTarget(shell, state);
 }
 
@@ -324,6 +340,7 @@ export function mountBattleChatOverlay(view) {
       </div>
       <div class="battle-chat-log" aria-live="polite"></div>
       <form class="battle-chat-form">
+        <button type="button" class="battle-chat-private-target" hidden>选择私聊对象</button>
         <input type="text" maxlength="200" autocomplete="off" aria-label="聊天消息" placeholder="输入消息，Enter 发送" />
         <button type="submit">发送</button>
       </form>
@@ -366,6 +383,14 @@ export function mountBattleChatOverlay(view) {
     button.addEventListener('click', () => selectChannel(shell, state, button.dataset.battleChatChannel));
   });
 
+  shell.querySelector('.battle-chat-private-target')?.addEventListener('click', async () => {
+    const target = await choosePrivateTarget(shell, state, { force: true });
+    if (target) {
+      renderLog(shell, state);
+      syncBattlePrivateTarget(shell, state);
+    }
+  });
+
   shell.querySelector('.battle-chat-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = shell.querySelector('.battle-chat-form input');
@@ -380,8 +405,7 @@ export function mountBattleChatOverlay(view) {
 
     try {
       if (state.active === 'current') {
-        const currentText = /^\[当前\]/.test(text) ? text : `[当前] ${text}`;
-        await socket.emitAck('battle:chat:current', { text: currentText });
+        await socket.emitAck('battle:chat:current', { text });
         return;
       }
       let targetId = null;
@@ -401,6 +425,7 @@ export function mountBattleChatOverlay(view) {
       id: message.id,
       nickname: message.nickname || '玩家',
       text: message.text || '',
+      channel: 'current',
       spectator: Boolean(message.spectator),
     });
     // 同一句话同时挂在说话人的玩家图标上（气泡里带昵称，避免被拿去骗技能）。
@@ -417,6 +442,14 @@ export function mountBattleChatOverlay(view) {
       nickname: message.nickname || '玩家',
       text: message.text || '',
     });
+    const senderId = Number(message.senderId);
+    const selfId = Number(authStore?.user?.id);
+    if (channel === 'private' && Number.isFinite(senderId) && senderId > 0 && senderId !== selfId) {
+      state.privateTarget = senderId;
+      state.privateTargetName = message.nickname || `玩家${senderId}`;
+      syncBattlePrivateTarget(shell, state);
+      renderLog(shell, state);
+    }
   };
   const onSystem = (event) => {
     const data = event.detail || {};
@@ -447,6 +480,7 @@ export function mountBattleChatOverlay(view) {
     view.viewRoot?.removeEventListener('clbwz:skill-announced', onSkillAnnounced);
   };
 
+  syncBattlePrivateTarget(shell, state);
   for (const entry of (view.pvp?.room?.chat ?? []).slice(-30)) {
     pushMessage(state, 'current', {
       id: entry?.id,

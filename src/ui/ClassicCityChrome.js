@@ -197,7 +197,7 @@ export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSA
           <button type="button" class="classic-chat-private-target" data-classic-chat-private-target hidden>
             <span data-classic-private-target-label>私聊对象</span>
           </button>
-          <button type="button" class="classic-chat-clear" data-classic-chat-clear title="清空聊天记录">清</button>
+          <button type="button" class="classic-chat-clear" data-classic-chat-clear title="清空聊天记录">🧹</button>
           <div class="classic-chat-contact-menu" data-classic-private-menu hidden></div>
         </div>
         <input type="text" maxlength="120" aria-label="聊天内容" placeholder="请输入聊天内容" data-classic-chat-input />
