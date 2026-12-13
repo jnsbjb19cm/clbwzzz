@@ -196,6 +196,20 @@ export function updateUnitFromSnapshot(view, unit, data, immediate) {
         finite(data.deathUntil, engine.time + 0.02),
       );
     }
+    if (unit._suicideDeathHandled) {
+      const nativeDuration = Number(unit.cardId) === 61
+        ? 23 / 12
+        : Number(unit.cardId) === 40
+          ? 21 / 12
+          : 0.45;
+      unit._deathUntil = Math.max(unit._deathUntil, engine.time + nativeDuration);
+      const authoritativeStart = finite(data.deathStartedAt, 0);
+      if (authoritativeStart > 0 && authoritativeStart !== unit._lastSuicideDeathStartedAt) {
+        unit._lastSuicideDeathStartedAt = authoritativeStart;
+        unitAnimPlayer.clocks.set(`${unit.uid}:attacking`, 0);
+        unitAnimPlayer.lastDrawTimes.delete(unit.uid);
+      }
+    }
   } else {
     unit._deathAnimStartedAt = undefined;
     unit._deathUntil = undefined;

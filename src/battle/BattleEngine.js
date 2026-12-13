@@ -1912,21 +1912,16 @@ export class BattleEngine {
     this.projectiles = this.projectiles.filter((p) => !p.done);
   }
 
-  /** 同格双方的碰撞兜底：移动方所有单位退回该格开始边界。 */
-  resolveMixedCellOverlaps() {
-    // Resolve actual trap contact before solid defenders eject newly arrived
-    // enemies. A mine and a defender may legally share the same cell.
-    for (const mine of this.units) {
-      if (Number(mine?.cardId) !== 61 || !mine.alive) continue;
-      if (mine.isFrozen(this.time) || mine.isStunned(this.time)) continue;
-      this.trySuicideBomber(mine);
-    }
+  /**
+   * 地面单位接触规则：
+   * 同一格内若同时有双方地面单位，双方所有可移动地面单位立即回到
+   * 各自进入本格时的最初点（本格入口边缘）；飞行单位不参与。
+   */
+  resolveGroundContactTeleports() {
     const groups = new Map();
     for (const unit of this.units) {
       if (!unit?.alive || unit._isBase === true) continue;
-      // Buried mines allow enemies into their cell. Including one in solid
-      // collision groups pushed walkers back to 0.51 columns before detonation.
-      if (Number(unit.cardId) === 61) continue;
+      if (unit.isFlying?.()) continue;
       const gridCol = this.getUnitGridCol(unit);
       const key = `${unit.lane}:${gridCol}`;
       let group = groups.get(key);
@@ -1934,32 +1929,16 @@ export class BattleEngine {
         group = { lane: unit.lane, gridCol, player: [], enemy: [] };
         groups.set(key, group);
       }
-      group[unit.team === 'player' ? 'player' : 'enemy'].push(unit);
+      const bucket = unit.team === 'player' ? 'player' : unit.team === 'enemy' ? 'enemy' : null;
+      if (bucket) group[bucket].push(unit);
     }
-    // 退回到争抢格之前那一格的入口边缘，避免和不可移动卡仍在同一格叠着。
-    const entryCol = (unit, gridCol) => unit.team === 'player'
-      ? gridCol - 0.5 - 0.01
-      : gridCol + 0.5 + 0.01;
-    const moved = (unit) => unit._lastOverlapResolvedCol == null
-      || Math.abs(Number(unit.col) - Number(unit._lastOverlapResolvedCol)) > 1e-4;
     for (const group of groups.values()) {
-      const all = [...group.player, ...group.enemy].filter((unit) => unit?.alive);
-      if (all.length <= 1) continue;
-      // One unit per cell, both teams and neutral included. Keep one immovable
-      // anchor if present, otherwise keep the oldest unit and push every other
-      // movable unit back to the previous cell entry.
-      const anchor = all.find((unit) => unit.isMovable?.() !== true)
-        ?? all.reduce((oldest, unit) =>
-          Number(unit.uid) < Number(oldest.uid) ? unit : oldest);
-      const extras = all
-        .filter((unit) => unit !== anchor && unit.isMovable?.() === true)
-        .sort((a, b) => Number(a.uid) - Number(b.uid));
-      for (let index = 0; index < extras.length; index += 1) {
-        const unit = extras[index];
-        const dir = unit.team === 'player' ? -1 : 1;
-        const targetCell = Math.max(0, Math.min(COLS - 1,
-          group.gridCol + dir * (index + 1)));
-        const edge = dir < 0 ? targetCell + 0.49 : targetCell - 0.49;
+      if (!group.player.length || !group.enemy.length) continue;
+      for (const unit of [...group.player, ...group.enemy]) {
+        if (unit.isMovable?.() !== true) continue;
+        const edge = unit.team === 'player'
+          ? group.gridCol - 0.49
+          : group.gridCol + 0.49;
         unit.col = edge;
         unit.renderX = edge;
         unit.renderY = unit.lane;
@@ -1968,9 +1947,6 @@ export class BattleEngine {
         unit._attackAnimUntil = 0;
         unit._jumpUntil = 0;
       }
-    }
-    for (const unit of this.units) {
-      if (unit?.alive) unit._lastOverlapResolvedCol = unit.col;
     }
   }
 
@@ -2166,6 +2142,7 @@ export class BattleEngine {
       unit.renderX = unit.col;
       unit.renderY = unit.lane;
     }
+    this.resolveGroundContactTeleports();
   }
 
   updateBurrowReturnMovement(unit, dt) {

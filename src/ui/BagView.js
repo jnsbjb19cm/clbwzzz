@@ -1,4 +1,5 @@
 ﻿import { getExpToNextLevel } from '../core/PlayerProgression.js';
+import { cardStarRows } from './CardStarRows.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
 // 2026-10-11 量 = 我方基地血量 = 玩家等级决定的战场英雄生命（1级200，每级+30）
 import { calcPlayerHeroHp } from '../battle/BattleConfig.js';
@@ -671,8 +672,7 @@ export class BagView {
             ${trialBadge}
             <span class="bag-slot-card-name" style="color:${cq.color}">${label}</span>
             <span class="reference-card-cost"><img src="/battle/jungle/${usesFoodCost(card) ? 'res_food_original' : 'res_sun_complete'}.png" alt="${usesFoodCost(card) ? '食物' : '阳光'}">${Number(card.cost) || 0}</span>
-            ${(slot.strengthLv ?? 0) > 0 ? `<span class="bag-slot-star">+${slot.strengthLv}</span>` : ''}
-            ${slot.star > 0 ? `<span class="bag-slot-count">${slot.star}★</span>` : ''}
+            ${cardStarRows(slot.star ?? slot.strengthLv ?? 0, 'bag-slot-stars')}
           </button>`;
       })
       .join('');
