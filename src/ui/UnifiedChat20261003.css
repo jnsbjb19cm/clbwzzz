@@ -85,3 +85,31 @@
 .game-room.room-exact .exact-room-chat .exact-room-chat-message span {
   font-weight: 700 !important;
 }
+
+/* Persistent classic chat history + private contact chooser. */
+.classic-chat { position: relative !important; }
+.classic-chat-clear {
+  position: absolute; top: 5px; right: 5px; z-index: 12;
+  width: 38px; height: 25px; padding: 0;
+  border: 1px solid #9b7835 !important; border-radius: 5px !important;
+  background: linear-gradient(#b99950,#715125) !important;
+  color: #fff4cf !important; font: 700 12px/1 "Microsoft YaHei", sans-serif !important;
+  cursor: pointer;
+}
+.classic-chat-private-list {
+  position: absolute; left: 5px; top: 35px; bottom: 41px; z-index: 10;
+  width: 96px; padding: 4px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+  border: 1px solid #9b7835; border-radius: 6px;
+  background: rgba(245, 232, 197, .96);
+}
+.classic-chat-private-list[hidden] { display: none !important; }
+.classic-private-contact {
+  width: 100%; padding: 5px 4px; border: 1px solid #9b7835 !important;
+  border-radius: 5px !important; background: #715125 !important;
+  color: #fff4cf !important; font: 700 11px/1.25 "Microsoft YaHei", sans-serif !important;
+  text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.classic-private-contact.active { background: #526d2d !important; border-color: #c4b96d !important; }
+.classic-private-list-empty { padding: 4px; color: #715125; font-size: 11px; }
+.classic-chat.show-private-list .classic-chat-log { padding-left: 106px !important; }

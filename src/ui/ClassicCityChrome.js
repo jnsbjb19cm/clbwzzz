@@ -2,7 +2,17 @@ import { authStore } from '../core/AuthStore.js';
 import { containsBlockedWord, maskBlockedWords } from '../core/ContentFilter.js';
 import { SocketClient } from '../network/SocketClient.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
-import { getLobbyChatChannel, setChatChannelPreference } from './ChatChannelPersistence20261213.js';
+import {
+  clearChatHistoryEntries,
+  getChatHistoryEntries,
+  getLobbyChatChannel,
+  getPrivateChatContacts,
+  getPrivateChatTarget,
+  recordChatHistory,
+  recordPrivateChatContact,
+  setChatChannelPreference,
+  setPrivateChatTarget,
+} from './ChatChannelPersistence20261213.js';
 
 const DEFAULT_MESSAGES = [
   { tone: 'system', text: '欢迎进入丛林保卫战！' },
@@ -43,7 +53,7 @@ function escapeHtml(value) {
     .replaceAll("'", '&#039;');
 }
 
-export function appendChatLine(root, text, tone = 'normal') {
+function appendChatLineElement(root, text, tone = 'normal') {
   const log = root?.querySelector?.('[data-classic-chat-log]');
   if (!log) return;
   const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
@@ -55,6 +65,66 @@ export function appendChatLine(root, text, tone = 'normal') {
   if (follow) log.scrollTop = log.scrollHeight;
 }
 
+export function appendChatLine(root, text, tone = 'normal') {
+  appendChatLineElement(root, text, tone);
+}
+
+function broadcastChatHistory(entry) {
+  for (const root of [...chatRoots]) {
+    if (!root?.isConnected) {
+      chatRoots.delete(root);
+      continue;
+    }
+    appendChatLineElement(root, entry.text, entry.tone);
+  }
+}
+
+function applyPrivateTargetToRoot(root, target) {
+  const input = root?.querySelector?.('[data-classic-chat-input]');
+  if (!input || !target) return;
+  input.dataset.privateTarget = String(target.userId);
+  input.dataset.privateTargetName = String(target.nickname || '');
+  root.querySelectorAll?.('[data-classic-private-contact]').forEach((button) => {
+    button.classList.toggle('active', Number(button.dataset.privateContact) === Number(target.userId));
+  });
+}
+
+function renderPrivateContactList(root, state = {}) {
+  const list = root?.querySelector?.('[data-classic-private-list]');
+  if (!list) return;
+  const chat = root.querySelector('.classic-chat');
+  const activeChannel = root.querySelector('[data-classic-chat-channel].active')?.dataset?.classicChatChannel;
+  const show = activeChannel === 'private' || state.force;
+  chat?.classList.toggle('show-private-list', Boolean(show));
+  list.hidden = !show;
+  if (!show) return;
+  const target = state.target ?? getPrivateChatTarget();
+  const contacts = getPrivateChatContacts();
+  list.replaceChildren();
+  if (!contacts.length) {
+    const empty = document.createElement('span');
+    empty.className = 'classic-private-list-empty';
+    empty.textContent = '暂无联系人';
+    list.append(empty);
+    return;
+  }
+  for (const contact of contacts) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.classicPrivateContact = String(contact.userId);
+    button.dataset.privateName = contact.nickname;
+    button.className = 'classic-private-contact';
+    button.classList.toggle('active', Number(target?.userId) === Number(contact.userId));
+    button.textContent = contact.nickname;
+    button.addEventListener('click', () => {
+      const next = setPrivateChatTarget(contact.userId, contact.nickname);
+      applyPrivateTargetToRoot(root, next);
+      renderPrivateContactList(root, { force: true, target: next });
+    });
+    list.append(button);
+  }
+}
+
 function getLobbySocket() {
   if (lobbySocket) return lobbySocket;
   lobbySocket = new SocketClient({ getToken: () => authStore.token });
@@ -63,13 +133,24 @@ function getLobbySocket() {
     const nickname = payload.nickname ?? payload.username ?? payload.sender ?? '玩家';
     const message = payload.text ?? payload.message ?? '';
     if (!message) return;
-    for (const root of [...chatRoots]) {
-      if (!root?.isConnected) {
-        chatRoots.delete(root);
-        continue;
+    const tone = ['guild','private','world'].includes(payload.channel) ? payload.channel : 'normal';
+    const text = `[${chatChannelLabel(payload.channel)}] ${nickname}：${message}`;
+    // 同一账号可能有多个 socket 连接；服务端会向所有连接投递同一条私聊/公会消息。
+    // 用 at+sender+channel+text 去重，保证发送者自己只看到一条。
+    const key = `${payload.at ?? ''}|${payload.senderId ?? ''}|${payload.channel ?? ''}|${message}`;
+    const entry = { key, text, tone, at: payload.at ?? Date.now() };
+    if (!recordChatHistory(entry)) return;
+    broadcastChatHistory(entry);
+
+    const senderId = Number(payload.senderId);
+    const selfId = Number(authStore?.user?.id);
+    if (payload.channel === 'private' && Number.isFinite(senderId) && senderId > 0 && senderId !== selfId) {
+      const target = setPrivateChatTarget(senderId, nickname);
+      for (const root of [...chatRoots]) {
+        if (!root?.isConnected) continue;
+        applyPrivateTargetToRoot(root, target);
+        renderPrivateContactList(root, { force: true, target });
       }
-      const tone = ['guild','private','world'].includes(payload.channel) ? payload.channel : 'normal';
-      appendChatLine(root, `[${chatChannelLabel(payload.channel)}] ${nickname}：${message}`, tone);
     }
   });
   return lobbySocket;
@@ -89,6 +170,10 @@ export function classicBroadcastMarkup(messages = DEFAULT_BROADCASTS) {
 }
 
 export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSAGES } = {}) {
+  const stored = getChatHistoryEntries();
+  const visibleMessages = stored.length
+    ? stored
+    : (Array.isArray(messages) && messages.length ? messages : DEFAULT_MESSAGES);
   return `
     <section class="classic-chat" aria-label="聊天栏">
       <div class="classic-chat-tools" aria-hidden="true">
@@ -96,8 +181,10 @@ export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSA
         <button type="button" tabindex="-1">▼</button>
         <button type="button" tabindex="-1">↧</button>
       </div>
+      <button type="button" class="classic-chat-clear" data-classic-chat-clear title="清空聊天记录">清屏</button>
+      <aside class="classic-chat-private-list" data-classic-private-list hidden aria-label="私聊联系人"></aside>
       <div class="classic-chat-log" data-classic-chat-log>
-        ${messages.map((message) => `<p class="is-${message.tone ?? 'normal'}">${escapeHtml(message.text)}</p>`).join('')}
+        ${visibleMessages.map((message) => `<p class="is-${message.tone ?? 'normal'}">${escapeHtml(message.text)}</p>`).join('')}
       </div>
       <div class="classic-chat-compose">
         <button type="button" class="classic-chat-channel" data-classic-chat-channel>${escapeHtml(channel)}</button>
@@ -111,6 +198,8 @@ export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSA
 
 export function bindClassicChat(root, { onSend } = {}) {
   if (!root) return () => {};
+  if (root.__classicChatBound === true) return () => {};
+  root.__classicChatBound = true;
   chatRoots.add(root);
   const input = root.querySelector('[data-classic-chat-input]');
   const legacyChannel = root.querySelector('[data-classic-chat-channel]');
@@ -151,7 +240,13 @@ export function bindClassicChat(root, { onSend } = {}) {
       picker.querySelectorAll('[data-private-user]').forEach((btn) => btn.addEventListener('click', () => {
         const userId = Number(btn.dataset.privateUser);
         if (Number.isFinite(userId) && userId > 0) {
-          if (input) input.dataset.privateTarget = userId;
+          const name = btn.textContent.trim().split('Lv.')[0].trim();
+          const target = setPrivateChatTarget(userId, name);
+          if (input) {
+            input.dataset.privateTarget = String(userId);
+            input.dataset.privateTargetName = target?.nickname || name;
+          }
+          renderPrivateContactList(root, { force: true, target });
           picker.remove();
           resolve(userId);
         }
@@ -176,13 +271,34 @@ export function bindClassicChat(root, { onSend } = {}) {
       'active',
       button.dataset.classicChatChannel === channel,
     ));
+    renderPrivateContactList(root, { force: channel === 'private', target: getPrivateChatTarget() });
     if (channel === 'private') {
-      // 再次点私聊=切换私聊对象
-      if (input) input.dataset.privateTarget = '';
-      await pickPrivateTarget();
+      const target = getPrivateChatTarget();
+      if (target) {
+        applyPrivateTargetToRoot(root, target);
+      } else {
+        await pickPrivateTarget();
+      }
     }
   };
   channelButtons.forEach((button) => button.addEventListener('click', selectChannel));
+  const initialTarget = getPrivateChatTarget();
+  if (initialTarget) applyPrivateTargetToRoot(root, initialTarget);
+  renderPrivateContactList(root, { target: initialTarget });
+
+  const clearButton = root.querySelector('[data-classic-chat-clear]');
+  const clearHandler = (event) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    clearChatHistoryEntries();
+    for (const chatRoot of [...chatRoots]) {
+      if (!chatRoot?.isConnected) continue;
+      const log = chatRoot.querySelector('[data-classic-chat-log]');
+      if (log) log.innerHTML = '<p class="is-system">聊天记录已清空</p>';
+      renderPrivateContactList(chatRoot, { target: getPrivateChatTarget() });
+    }
+  };
+  clearButton?.addEventListener('click', clearHandler);
   const socket = getLobbySocket();
   const diagnostics = window.__classicLobbyChatDiagnostics ?? {
     transport: 'lobby:chat',
@@ -231,10 +347,12 @@ export function bindClassicChat(root, { onSend } = {}) {
   input?.addEventListener('keydown', keyHandler);
 
   return () => {
+    root.__classicChatBound = false;
     chatRoots.delete(root);
     channelButtons.forEach((button) => button.removeEventListener('click', selectChannel));
     sendButton?.removeEventListener('click', send);
     input?.removeEventListener('keydown', keyHandler);
+    clearButton?.removeEventListener('click', clearHandler);
   };
 }
 

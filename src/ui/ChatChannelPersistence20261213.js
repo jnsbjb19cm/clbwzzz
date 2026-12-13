@@ -126,6 +126,112 @@ export function resetChatOnlineClockForUser(userId) {
   if (canCountOnline()) startOnlineClock();
 }
 
+const HISTORY_STORAGE_PREFIX = 'clbwz.chat.history.v1:';
+const CONTACTS_STORAGE_PREFIX = 'clbwz.chat.privateContacts.v1:';
+const MAX_STORED_HISTORY = 80;
+let historyOwnerId = null;
+let historyEntries = [];
+let privateContactsCache = [];
+let privateTarget = null;
+
+function storageKeyFor(prefix, id) {
+  return id ? `${prefix}${id}` : null;
+}
+
+function readJsonArray(key) {
+  if (!key) return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeJsonArray(key, value) {
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+
+function ensureChatHistoryOwner() {
+  const id = currentUserId();
+  if (id === historyOwnerId) return;
+  historyOwnerId = id;
+  historyEntries = readJsonArray(storageKeyFor(HISTORY_STORAGE_PREFIX, id));
+  privateContactsCache = readJsonArray(storageKeyFor(CONTACTS_STORAGE_PREFIX, id))
+    .filter((contact) => Number(contact?.userId) > 0)
+    .slice(0, 40);
+  privateTarget = null;
+}
+
+function historySignature(entry) {
+  return String(entry?.key || `${entry?.at || ''}|${entry?.text || ''}`);
+}
+
+export function getChatHistoryEntries() {
+  ensureChatHistoryOwner();
+  return historyEntries.slice();
+}
+
+export function recordChatHistory(entry = {}) {
+  ensureChatHistoryOwner();
+  const text = String(entry.text || '').trim();
+  if (!text) return false;
+  const key = historySignature(entry);
+  if (historyEntries.some((previous) => historySignature(previous) === key)) return false;
+  const stored = {
+    key,
+    text,
+    tone: String(entry.tone || 'normal'),
+    at: Number(entry.at) || Date.now(),
+  };
+  historyEntries.push(stored);
+  if (historyEntries.length > MAX_STORED_HISTORY) {
+    historyEntries.splice(0, historyEntries.length - MAX_STORED_HISTORY);
+  }
+  writeJsonArray(storageKeyFor(HISTORY_STORAGE_PREFIX, historyOwnerId), historyEntries);
+  return true;
+}
+
+export function clearChatHistoryEntries() {
+  ensureChatHistoryOwner();
+  historyEntries = [];
+  writeJsonArray(storageKeyFor(HISTORY_STORAGE_PREFIX, historyOwnerId), []);
+}
+
+export function getPrivateChatContacts() {
+  ensureChatHistoryOwner();
+  return privateContactsCache.slice();
+}
+
+export function recordPrivateChatContact(userId, nickname = '') {
+  ensureChatHistoryOwner();
+  const id = Number(userId);
+  if (!Number.isFinite(id) || id <= 0 || id === historyOwnerId) return null;
+  const name = String(nickname || '').trim() || `玩家${id}`;
+  privateContactsCache = privateContactsCache.filter((contact) => Number(contact.userId) !== id);
+  privateContactsCache.unshift({ userId: id, nickname: name, at: Date.now() });
+  privateContactsCache = privateContactsCache.slice(0, 40);
+  writeJsonArray(storageKeyFor(CONTACTS_STORAGE_PREFIX, historyOwnerId), privateContactsCache);
+  return { userId: id, nickname: name };
+}
+
+export function getPrivateChatTarget() {
+  return privateTarget ? { ...privateTarget } : null;
+}
+
+export function setPrivateChatTarget(userId, nickname = '') {
+  ensureChatHistoryOwner();
+  const id = Number(userId);
+  if (!Number.isFinite(id) || id <= 0) {
+    privateTarget = null;
+    return null;
+  }
+  privateTarget = { userId: id, nickname: String(nickname || '').trim() || `玩家${id}` };
+  recordPrivateChatContact(id, privateTarget.nickname);
+  return { ...privateTarget };
+}
+
 export function installChatChannelPersistence20261213() {
   if (globalThis[INSTALL_FLAG]) return;
   globalThis[INSTALL_FLAG] = true;
