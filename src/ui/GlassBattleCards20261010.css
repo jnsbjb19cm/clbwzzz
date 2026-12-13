@@ -183,6 +183,14 @@ body .classic-bag-screen #bag-grid .bag-slot-stars.glass-card-stars > .glass-sta
 }
 body #hand.reference-battle-hand .glass-card-stars:empty,
 body .classic-bag-screen #bag-grid .bag-slot-stars.glass-card-stars:empty { display: none !important; }
+
+/* 背包卡片比战斗手牌宽，星星按固定上限缩放，保持和战斗内接近的视觉大小。 */
+body .classic-bag-screen #bag-grid .bag-slot-stars.glass-card-stars {
+  width: min(42%, 72px) !important;
+  max-width: 72px !important;
+  left: 3% !important;
+  top: 3% !important;
+}
 body .game-room.room-deck-ui-v3 .v3-card-name { display: none !important; }
 body .pvp-room-card .pvp-room-card-name,
 body .pvp-room-card .pvp-room-card-craft,
