@@ -181,10 +181,11 @@ export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSA
         <button type="button" tabindex="-1">▼</button>
         <button type="button" tabindex="-1">↧</button>
       </div>
-      <button type="button" class="classic-chat-clear" data-classic-chat-clear title="清空聊天记录">清屏</button>
-      <aside class="classic-chat-private-list" data-classic-private-list hidden aria-label="私聊联系人"></aside>
-      <div class="classic-chat-log" data-classic-chat-log>
-        ${visibleMessages.map((message) => `<p class="is-${message.tone ?? 'normal'}">${escapeHtml(message.text)}</p>`).join('')}
+      <div class="classic-chat-body">
+        <aside class="classic-chat-private-list" data-classic-private-list hidden aria-label="私聊联系人"></aside>
+        <div class="classic-chat-log" data-classic-chat-log>
+          ${visibleMessages.map((message) => `<p class="is-${message.tone ?? 'normal'}">${escapeHtml(message.text)}</p>`).join('')}
+        </div>
       </div>
       <div class="classic-chat-compose">
         <button type="button" class="classic-chat-channel" data-classic-chat-channel>${escapeHtml(channel)}</button>
@@ -217,6 +218,13 @@ export function bindClassicChat(root, { onSend } = {}) {
   }
   legacyChannel?.replaceWith(channelMenu);
   if (input) input.dataset.channel = initialChannel;
+  const clearButton = document.createElement('button');
+  clearButton.type = 'button';
+  clearButton.className = 'classic-chat-clear';
+  clearButton.dataset.classicChatClear = '';
+  clearButton.title = '清空聊天记录';
+  clearButton.textContent = '清屏';
+  channelMenu.append(clearButton);
   const channelButtons = [...channelMenu.querySelectorAll('[data-classic-chat-channel]')];
 
   const pickPrivateTarget = async () => {
@@ -286,7 +294,6 @@ export function bindClassicChat(root, { onSend } = {}) {
   if (initialTarget) applyPrivateTargetToRoot(root, initialTarget);
   renderPrivateContactList(root, { target: initialTarget });
 
-  const clearButton = root.querySelector('[data-classic-chat-clear]');
   const clearHandler = (event) => {
     event?.preventDefault?.();
     event?.stopPropagation?.();
