@@ -177,6 +177,13 @@ function drawUnitsV3(ctx, engine) {
 
   // 旧品质光圈/底座的定位在当前布局下会跑到角色上方，统一移除；
   // 脚下只保留与实际立绘宽度同比的软阴影。
+  // Quality pedestal image pass: below the unit shadow and sprite, above terrain.
+  for (const unit of alive) {
+    const layout = layouts.get(unit);
+    if (layout) {
+      try { this.drawUnitHalo(ctx, unit, layout); } catch { /* pedestal must never block combat */ }
+    }
+  }
   for (const unit of ground) {
     const layout = layouts.get(unit);
     if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
