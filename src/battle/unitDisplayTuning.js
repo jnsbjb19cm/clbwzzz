@@ -168,10 +168,7 @@ export function isDeferredBackColPlayer(unit) {
 /** 基地列 + 玩家末列：弹道后单独绘制，守基地己方优先置顶 */
 export function isDeferredTopLayerUnit(unit) {
   if (!unit.alive) return false;
-  // Do not defer every movable card. That put almost every deployed unit in
-  // the final top layer, above terrain and other units, which made them look
-  // detached/floating. Only the base column and the player back column need
-  // the late projectile-safe layer.
+  if (unit.isMovable?.()) return true;
   if (isEffectivelyFlyingUnit(unit)) return false;
   if (unit.col <= 1.0) return true;
   if (unit.team === 'player' && unit.col >= 3.5) return true;
