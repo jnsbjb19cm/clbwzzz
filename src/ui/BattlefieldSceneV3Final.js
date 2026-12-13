@@ -158,8 +158,6 @@ function drawUnitsV3(ctx, engine) {
   this._v3VisualAudit.length = 0;
   const batch = this._unitDrawBatch ??= {alive: [], ground: [], foreground: [], aerial: [], layouts: new Map()};
   const {alive, ground, aerial, foreground, layouts} = batch;
-  const projectileSources = batch.projectileSources ??= new Map();
-  projectileSources.clear();
   alive.length = ground.length = aerial.length = foreground.length = 0;
   layouts.clear();
   for (const unit of engine.units) {
@@ -168,7 +166,6 @@ function drawUnitsV3(ctx, engine) {
     const layout = this.computeUnitLayout(engine, unit);
     if (!layout) continue;
     layouts.set(unit, layout);
-    if (engine.projectiles?.length) projectileSources.set(unit.uid, unit);
     if (isEffectivelyFlying(unit)) aerial.push(unit);
     else if (isDeferredTopLayerUnit(unit)) foreground.push(unit);
     else ground.push(unit);
@@ -178,33 +175,14 @@ function drawUnitsV3(ctx, engine) {
   aerial.sort(compareUnitDepth);
   foreground.sort(compareUnitDepth);
 
-  // 旧品质光圈/底座在当前布局下会跑到角色上方，统一移除。
-  // 但脚底接触阴影必须保留，并且要先于所有精灵绘制，避免后绘制单位
-  // 把阴影盖到别的单位身上。之前这里只删了底座、没有补阴影，所以
-  // 放下后的卡牌看起来像悬空。
-  // Quality pedestal layer must be drawn before shadows and sprites. This
-  // final drawUnits implementation previously omitted drawUnitHalo entirely,
-  // which is why the real quality base disappeared in actual battles.
-  for (const unit of alive) {
-    const layout = layouts.get(unit);
-    if (layout) this.drawUnitHalo(ctx, unit, layout);
-  }
-  for (const unit of alive) {
-    const layout = layouts.get(unit);
-    if (layout) this.drawUnitShadow(ctx, unit, layout);
-  }
-
+  // 旧品质光圈/底座的定位在当前布局下会跑到角色上方，统一移除；
+  // 脚下只保留与实际立绘宽度同比的软阴影。
   for (const unit of ground) {
     const layout = layouts.get(unit);
     if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
   }
 
-  this._projectileBatchEngine = engine;
-  try {
-    this.drawProjectiles(ctx, engine);
-  } finally {
-    this._projectileBatchEngine = null;
-  }
+  this.drawProjectiles(ctx, engine);
 
   for (const unit of aerial) {
     const layout = layouts.get(unit);

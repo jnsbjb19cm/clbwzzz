@@ -26,7 +26,7 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
    * 2026-10-13 ：是否显示「普通 / 劣质」品质底座。
    * 默认关（= 不画）：劣质(1) / 普通(2) 的单位不画品质圆盘；精品(3) 及以上照常显示。
    */
-  showLowQualityPedestal: true,
+  showLowQualityPedestal: false,
   /** 战斗内显示单位血条。默认开。 */
   showUnitHp: true,
   /** FPS / 性能面板。默认关。 */

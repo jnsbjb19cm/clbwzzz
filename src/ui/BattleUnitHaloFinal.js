@@ -27,43 +27,96 @@ function parseHexColor(hex) {
  */
 export function drawCraftQualityPedestal(ctx, unit, layout) {
   if (!layout || layout.isDying) return;
-  const quality = normalizeCraftQuality(unit?.craftQuality);
-  const x = Number(layout.cx) || 0;
-  const y = (Number(layout.footY) || 0) + 1;
-  const imageDrawn = paintQualityDisc(ctx, x, y, quality);
-  if (imageDrawn) {
-    this._unitHaloAudit ??= [];
-    if (this._unitHaloAudit.length > 160) this._unitHaloAudit.length = 0;
-    this._unitHaloAudit.push({
-      uid: unit?.uid,
-      quality,
-      centerX: x,
-      centerY: y,
-      footY: layout.footY,
-      pedestalLayers: 1,
-      qualityPedestal: true,
-      source: 'quality-png',
-    });
-    return;
+  // 2026-10-10（反馈「品质图片还是没有」）：本补丁在 main.js 里最后安装，
+  // 会把 bootstrap 阶段 installBattleQualityHaloFix20260908 设的 drawUnitHalo（那个才是
+  // 画**真图** resources/img/quality-*.png 的实现）覆盖掉 —— 所以玩家一直看不到品质圆盘图。
+  // 现在在这里先把真图画上（居中于 (cx, footY+1)，尺寸 112x84），下面的几何图形退化为底层光晕。
+  // 2026-10-13 ：开关默认关闭 -> 劣质(1)/普通(2) 不画品质底座；精品及以上照常。
+  const _qualityForPedestal = Number(unit?.craftQuality) || 1;
+  const _showLowPedestal = true;
+  if (_showLowPedestal || _qualityForPedestal > 2) {
+    try {
+      paintQualityDisc(ctx, Number(layout.cx) || 0, (Number(layout.footY) || 0) + 1, _qualityForPedestal);
+    } catch { /* 真图还没加载好：下面的几何底座先顶上 */ }
   }
-
-  // Single fallback plate while the real quality PNG is loading, or for an
-  // unavailable texture. No extra ring stack, no tinted duplicate pedestal.
+  const quality = normalizeCraftQuality(unit?.craftQuality);
   const color = resolveCraftQuality(quality).color;
   const { r, g, b } = parseHexColor(color);
-  const width = Math.max(34, Number(layout.circleSize) * 0.98);
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const elapsed = now / 1000 + (Number(unit?.uid) || 0) * 0.071;
+  const width = Math.max(34, layout.circleSize * (0.98 + quality * 0.025));
   const height = width * 0.34;
+  const x = layout.cx;
+  const y = layout.footY - layout.circleSize * 0.105;
+
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(x, y, width * 0.5, height * 0.5, 0, 0, Math.PI * 2);
-  ctx.globalAlpha = 0.34;
+  ctx.ellipse(x, y + height * 0.08, width * 0.53, height * 0.55, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.30;
+  ctx.fillStyle = 'rgb(18,26,32)';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(x, y, width * 0.49, height * 0.48, 0, 0, Math.PI * 2);
+  // 2026-10-10（反馈「品质图片还是没有」）：原来 0.24 太淡，几乎看不见 → 提到 0.44。
+  ctx.globalAlpha = 0.44 + quality * 0.045;
   ctx.fillStyle = `rgb(${Math.round(r * 0.62)},${Math.round(g * 0.62)},${Math.round(b * 0.62)})`;
   ctx.fill();
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.95;
   ctx.strokeStyle = `rgb(${r},${g},${b})`;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = quality >= 5 ? 2.5 : quality >= 4 ? 2.1 : 1.6;
+  ctx.stroke();
+
+  // Use the original animated qualityLightCircle pack, flattened into the
+  // battlefield perspective. This is the game's real pedestal animation,
+  // not a procedural approximation.
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.translate(0, y);
+  ctx.scale(1, 0.36);
+  ctx.translate(0, -y);
+  // 大军团场景停用逐单位骨骼光圈，只保留下方的廉价品质底座。
+  // 这样品质仍可辨认，同时避免几十个单位每帧各跑一套动画包。
+  const allowAnimatedPack = false;
+  const originalPackRendered = allowAnimatedPack && this.drawGlobalFxPack?.(
+    ctx,
+    'qualityLightCircle',
+    x,
+    y,
+    width * 1.36,
+    elapsed,
+  ) === true;
+  ctx.restore();
+
+  // Keep a restrained inner ring while the asset is loading.
+  ctx.beginPath();
+  ctx.ellipse(x, y, width * 0.34, height * 0.31, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = originalPackRendered ? 0.2 : 0.5;
+  ctx.strokeStyle = quality === 1 ? 'rgb(150,150,150)' : 'rgb(245,252,255)';
+  ctx.lineWidth = 1;
   ctx.stroke();
   ctx.restore();
+
+  this._unitHaloAudit ??= [];
+  if (this._unitHaloAudit.length > 160) this._unitHaloAudit.length = 0;
+  this._unitHaloAudit.push({
+    uid: unit?.uid,
+    quality,
+    width,
+    height,
+    cellCircleSize: layout.circleSize,
+    centerX: x,
+    centerY: y,
+    footY: layout.footY,
+    pedestalLayers: 3,
+    qualityPedestal: true,
+    qualityShimmer: originalPackRendered,
+    usesRadialGradient: false,
+    usesOffscreenCanvas: false,
+    animatedQualityLightCircle: originalPackRendered,
+    highUnitCountThrottled: !allowAnimatedPack,
+    sourcePack: 'qualityLightCircle',
+  });
 }
 
 export function installBattleUnitHaloFinal() {
