@@ -3,6 +3,7 @@ import { authStore } from '../core/AuthStore.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
 import { containsBlockedWord, maskBlockedWords } from '../core/ContentFilter.js';
 import { RoomView } from './RoomView.js';
+import { getLobbyChatChannel, setChatChannelPreference } from './ChatChannelPersistence20261213.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.lobbyChatPatch20260905');
 const CHANNELS = Object.freeze([
@@ -34,7 +35,7 @@ function channelLabel(id) {
 function ensureState(view) {
   if (!view.__lobbyChatState) {
     view.__lobbyChatState = {
-      active: 'current',
+      active: getLobbyChatChannel(),
       // 2026-09-11：单一日志——所有频道消息按时间顺序留在 entries 里，
       // 切换频道只改发送目标/高亮，不再重建列表（要求「切换不刷新信息」）。
       entries: [],
@@ -166,6 +167,7 @@ async function loadFriends(view) {
 function selectChannel(view, channel) {
   const state = ensureState(view);
   state.active = normalizeChannel(channel);
+  setChatChannelPreference(state.active);
   view.root?.querySelectorAll?.('[data-lobby-chat-channel]').forEach((button) => {
     button.classList.toggle('active', button.dataset.lobbyChatChannel === state.active);
   });
@@ -189,8 +191,8 @@ function mountLobbyChat(view) {
     <div class="lobby-chat-head">
       <b>聊天</b>
       <div class="lobby-chat-channels">
-        ${CHANNELS.map((channel, index) => `
-          <button type="button" class="lobby-chat-channel${index === 0 ? ' active' : ''}" data-lobby-chat-channel="${channel.id}">${channel.label}</button>`).join('')}
+        ${CHANNELS.map((channel) => `
+          <button type="button" class="lobby-chat-channel${channel.id === state.active ? ' active' : ''}" data-lobby-chat-channel="${channel.id}">${channel.label}</button>`).join('')}
         <button type="button" class="lobby-chat-clear" title="清空聊天记录">清屏</button>
       </div>
     </div>

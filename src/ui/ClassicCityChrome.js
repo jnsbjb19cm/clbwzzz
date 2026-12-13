@@ -2,6 +2,7 @@ import { authStore } from '../core/AuthStore.js';
 import { containsBlockedWord, maskBlockedWords } from '../core/ContentFilter.js';
 import { SocketClient } from '../network/SocketClient.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
+import { getLobbyChatChannel, setChatChannelPreference } from './ChatChannelPersistence20261213.js';
 
 const DEFAULT_MESSAGES = [
   { tone: 'system', text: '欢迎进入丛林保卫战！' },
@@ -87,7 +88,7 @@ export function classicBroadcastMarkup(messages = DEFAULT_BROADCASTS) {
     </div>`;
 }
 
-export function classicChatMarkup({ channel = '当前', messages = DEFAULT_MESSAGES } = {}) {
+export function classicChatMarkup({ channel = '世界', messages = DEFAULT_MESSAGES } = {}) {
   return `
     <section class="classic-chat" aria-label="聊天栏">
       <div class="classic-chat-tools" aria-hidden="true">
@@ -115,17 +116,18 @@ export function bindClassicChat(root, { onSend } = {}) {
   const legacyChannel = root.querySelector('[data-classic-chat-channel]');
   const channelMenu = document.createElement('div');
   channelMenu.className = 'classic-chat-channel-menu';
+  const initialChannel = getLobbyChatChannel();
   for (const channel of CHAT_CHANNELS) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'classic-chat-channel';
     button.dataset.classicChatChannel = channel.id;
     button.textContent = channel.label;
-    button.classList.toggle('active', channel.id === 'current');
+    button.classList.toggle('active', channel.id === initialChannel);
     channelMenu.append(button);
   }
   legacyChannel?.replaceWith(channelMenu);
-  if (input) input.dataset.channel = 'current';
+  if (input) input.dataset.channel = initialChannel;
   const channelButtons = [...channelMenu.querySelectorAll('[data-classic-chat-channel]')];
 
   const pickPrivateTarget = async () => {
@@ -169,6 +171,7 @@ export function bindClassicChat(root, { onSend } = {}) {
   const selectChannel = async (event) => {
     const channel = normalizeChatChannel(event.currentTarget.dataset.classicChatChannel);
     if (input) input.dataset.channel = channel;
+    setChatChannelPreference(channel);
     channelButtons.forEach((button) => button.classList.toggle(
       'active',
       button.dataset.classicChatChannel === channel,

@@ -75,3 +75,13 @@
 .battle-chat-form input{background:#fff6dc!important;color:#44331e!important;border-color:#a58b53!important}
 .battle-chat-form input::placeholder{color:#87704a!important}
 .pvp-chat-bubble.spectator{color:#eadfff!important}
+
+/* 2026-12-13: chat body text is deliberately bold for readability. */
+.classic-chat-log p,
+.classic-game-hall .lobby-chat-item,
+.battle-chat-message,
+.battle-chat-message span,
+.game-room.room-exact .exact-room-chat .exact-room-chat-message,
+.game-room.room-exact .exact-room-chat .exact-room-chat-message span {
+  font-weight: 700 !important;
+}

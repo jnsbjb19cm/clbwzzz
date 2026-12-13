@@ -21,6 +21,7 @@ import { authStore } from '../core/AuthStore.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
 import { containsBlockedWord, maskBlockedWords } from '../core/ContentFilter.js';
 import { RoomView } from './RoomView.js';
+import { getLobbyChatChannel, setChatChannelPreference } from './ChatChannelPersistence20261213.js';
 import './RoomChatMerge20260910.css';
 
 const PATCH_FLAG = Symbol.for('clbwz.roomChatMerge20260910');
@@ -51,7 +52,7 @@ function roomChat(view) {
 
 function activeChannel(view) {
   const id = roomChat(view)?.querySelector?.('.exact-room-chat-tabs button.active')?.dataset?.mergeChannel;
-  return Object.hasOwn(CHANNEL_LABEL, id) ? id : 'current';
+  return Object.hasOwn(CHANNEL_LABEL, id) ? id : getLobbyChatChannel();
 }
 
 function chatLog(view) {
@@ -134,19 +135,16 @@ function createRoomChatRow(entry) {
   return row;
 }
 
+const pendingScroll = new WeakSet();
 function scrollRoomChatToBottom(log = null) {
   const target = log ?? chatLog({ root: document });
   if (!target) return false;
-  const apply = () => {
-    if (target.dataset.followLatest === '0') return;
-    try {
-      target.scrollTop = target.scrollHeight;
-    } catch {
-      // 隐藏中或已卸载：忽略，下一次 mutation/可见性变化会再来一次
-    }
-  };
-  apply();
-  requestAnimationFrame(apply);
+  if (pendingScroll.has(target)) return true;
+  pendingScroll.add(target);
+  requestAnimationFrame(() => {
+    pendingScroll.delete(target);
+    if (target.isConnected && target.dataset.followLatest !== '0') target.scrollTop = target.scrollHeight;
+  });
   return true;
 }
 
@@ -160,7 +158,7 @@ function renderRoomChat(view) {
   const entries = chatState(view).entries;
   const signature = entries.map((entry) => `${entry.id}|${entry.channel}|${entry.text}`).join('\n');
   if (log.dataset.chatSignature20260911 === signature
-    && log.childElementCount === entries.length && entries.length > 0) {
+    && log.childElementCount === entries.length) {
     return true;
   }
   const previousScroll = log.scrollTop;
@@ -232,6 +230,7 @@ function selectChannel(view, value) {
   const id = Object.hasOwn(CHANNEL_LABEL, value) ? value : 'current';
   // 记住选择：房间 DOM 被快照刷新重建后要恢复到同一频道。
   view.__roomChatActiveChannel20260911 = id;
+  if (LOBBY_CHANNELS.has(id)) setChatChannelPreference(id);
 
   chat.querySelectorAll('.exact-room-chat-tabs button').forEach((button) => {
     button.classList.toggle('active', button.dataset.mergeChannel === id);
@@ -312,7 +311,7 @@ function installUi(view) {
   }
 
   // 房间 DOM 重建后优先恢复上次选的频道（activeChannel 此时只会读到 HTML 默认的「当前」）。
-  selectChannel(view, view.__roomChatActiveChannel20260911 ?? activeChannel(view));
+  selectChannel(view, view.__roomChatActiveChannel20260911 ?? getLobbyChatChannel());
   renderRoomChat(view);
   // 装配完成后挂上「新消息自动置底」观察器（隐藏时追加也能在显示后补上）
   watchRoomChatScroll(chat);
@@ -385,11 +384,13 @@ function watchRoomChatScroll(root) {
 
   let watched = null;
   let observer = null;
+  let resizeObserver = null;
   const attach = () => {
     const log = room.querySelector('.exact-room-chat-log');
     if (!log || log === watched) return;
     watched = log;
     observer?.disconnect();
+    resizeObserver?.disconnect();
     log.dataset.followLatest = '1';
     log.addEventListener('scroll', () => {
       log.dataset.followLatest = log.scrollHeight - log.clientHeight - log.scrollTop < 24 ? '1' : '0';
@@ -399,7 +400,10 @@ function watchRoomChatScroll(root) {
     });
     observer.observe(log, { childList: true });
     // 面板可能一开始是隐藏的：显示出来时补一次置底
-    observer.observe(log.closest('.exact-room-chat') ?? room, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => scrollRoomChatToBottom(log));
+      resizeObserver.observe(log);
+    }
     scrollRoomChatToBottom(log);
   };
 
@@ -458,7 +462,7 @@ export function installRoomChatMerge20260910() {
     resetChatState(this);
     this.__roomChatPrivateTarget20260910 = null;
     this.__roomChatCleared20260911 = false;
-    this.__roomChatActiveChannel20260911 = 'current';
+    this.__roomChatActiveChannel20260911 = getLobbyChatChannel();
     const result = previousEnterRoom.apply(this, args);
     window.__activeRoomView = this;
     detachLobbyChat(this);
@@ -538,7 +542,7 @@ export function installRoomChatMerge20260910() {
     }
     this.__roomChatPrivateTarget20260910 = null;
     this.__roomChatCleared20260911 = false;
-    this.__roomChatActiveChannel20260911 = 'current';
+    this.__roomChatActiveChannel20260911 = getLobbyChatChannel();
     this.__lobbyChatDetached20260910 = null;
     resetChatState(this);
     return previousDestroy.apply(this, args);

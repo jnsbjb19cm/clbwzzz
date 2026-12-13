@@ -1,6 +1,7 @@
 import './LobbyUiPolish20260905.css';
 import { authStore } from '../core/AuthStore.js';
 import { RoomView } from './RoomView.js';
+import { getLobbyChatChannel, setChatChannelPreference } from './ChatChannelPersistence20261213.js';
 import {
   appendRoomChatMessage,
   clearRoomChatOnSessionExit,
@@ -35,7 +36,7 @@ function ensureLobbyChatState(view) {
     ];
   }
   if (!CHAT_CHANNELS.some((entry) => entry.id === view.lobbyChatChannel)) {
-    view.lobbyChatChannel = 'current';
+    view.lobbyChatChannel = getLobbyChatChannel();
   }
   if (view.lobbyPrivateTargetId == null) view.lobbyPrivateTargetId = '';
 }
@@ -125,6 +126,7 @@ function selectLobbyChatChannel(view, channel) {
   ensureLobbyChatState(view);
   if (!CHAT_CHANNELS.some((entry) => entry.id === channel)) return;
   view.lobbyChatChannel = channel;
+  setChatChannelPreference(channel);
   view.root?.querySelectorAll('.lobby-chat-channel').forEach((button) => {
     const buttonChannel = button.dataset.channel || button.dataset.lobbyChatChannel;
     const active = buttonChannel === channel;

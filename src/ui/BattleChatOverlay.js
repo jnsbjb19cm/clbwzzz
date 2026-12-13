@@ -380,7 +380,8 @@ export function mountBattleChatOverlay(view) {
 
     try {
       if (state.active === 'current') {
-        await socket.emitAck('battle:chat:current', { text });
+        const currentText = /^\[当前\]/.test(text) ? text : `[当前] ${text}`;
+        await socket.emitAck('battle:chat:current', { text: currentText });
         return;
       }
       let targetId = null;
