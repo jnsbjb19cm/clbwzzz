@@ -139,6 +139,7 @@ import { installBattleUserRules20260903 } from './battle/BattleUserRules20260903
 import { installBattleUserPresentation20260903 } from './ui/BattleUserPresentation20260903.js';
 import { installBattleChatOverlay } from './ui/BattleChatOverlay.js';
 import { installChatChannelPersistence20261213 } from './ui/ChatChannelPersistence20261213.js';
+import { installBattleUnitHaloReassertFinal } from './ui/BattleUnitHaloReassertFinal.js';
 import { installBattleCraftMaterialDrops20260905 } from './battle/BattleCraftMaterialDrops20260905.js';
 import { installBattleRuntimePerformance20260905 } from './battle/BattleRuntimePerformance20260905.js';
 // 2026-10-21：固定步长引擎的运动插值（移动单位/子弹按屏幕帧率平滑渲染）。
@@ -273,4 +274,5 @@ installBattlePerfProbe20261012();
 // 最后安装阴影，确保不会被任何旧的单位绘制补丁覆盖。
 installChatChannelPersistence20261213();
 installBattleGroundShadowFinal();
+installBattleUnitHaloReassertFinal();
 app.mount();

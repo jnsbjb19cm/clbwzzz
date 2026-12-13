@@ -322,6 +322,18 @@ function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
   const h = size * 0.88;
   const ey = footY + h * 0.05;
 
+  // A visible flat quality plate is what the unit actually stands on.
+  // The soft halo alone blends into grass and can look like empty space.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, ey, w * 0.58, h * 0.49, 0, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(${r},${g},${b},${cq === 4 ? 0.42 : 0.34})`;
+  ctx.fill();
+  ctx.lineWidth = cq === 4 ? 3 : 2.5;
+  ctx.strokeStyle = `rgba(${Math.min(255, r + 26)},${Math.min(255, g + 26)},${Math.min(255, b + 26)},0.72)`;
+  ctx.stroke();
+  ctx.restore();
+
   const sprite = getHaloSprite(cq);
   if (sprite) {
     const k = size / sprite.size;
@@ -345,7 +357,7 @@ function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
   ctx.beginPath();
   ctx.ellipse(cx, ey, w * 0.56, h * 0.46, 0, 0, Math.PI * 2);
   ctx.strokeStyle = `rgba(${r},${g},${b},${cq === 4 ? 0.9 : cq === 3 ? 0.7 : 0.5})`;
-  ctx.lineWidth = cq === 4 ? 3.2 : cq === 3 ? 2.6 : 2;
+  ctx.lineWidth = cq === 4 ? 3.6 : 3;
   ctx.stroke();
   ctx.restore();
 }
@@ -781,10 +793,13 @@ export class BattleRenderer {
   drawUnitShadow(ctx, unit, layout) {
     if (!layout) return;
     const flying = Boolean(layout.flying);
-    const x = layout.shadowX ?? layout.cx;
-    const y = (layout.shadowY ?? layout.footY) + (flying ? CELL_H * 0.02 : 0);
+    // Grid/coordinate overrides update cx/portrait/footY but may not carry the
+    // legacy shadowX/shadowY fields. Derive the contact point from the current
+    // visible layout so the shadow can never use a stale logical-grid Y.
+    const x = Number(layout.cx) + (Number(layout.shadowOffsetRatio) || 0) * Number(layout.portraitW || 0);
+    const y = Number(layout.footY) + (flying ? CELL_H * 0.02 : 0);
     const size = Math.max(12, Number(layout.circleSize) * (flying ? 0.78 : 1.02));
-    const opacity = layout.isDying ? 0.22 : (flying ? 0.16 : 0.42);
+    const opacity = layout.isDying ? 0.12 : (flying ? 0.10 : 0.20);
     // Two soft passes: a broad ambient occlusion footprint plus a tighter
     // contact shadow. This keeps the animated sprite visually planted without
     // turning the whole cell into a black bar.
@@ -794,15 +809,10 @@ export class BattleRenderer {
 
   drawUnitHalo(ctx, unit, layout) {
     if (layout.isDying) return;
+    // Keep one flat quality base. The previous qualityLightCircle overlay drew
+    // large concentric rings under small units, visually divorcing them from
+    // the ground and from their own shadow.
     drawCraftQualityHalo(ctx, layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
-    // 原版品质光环(qualityLightCircle 8帧闪烁，增强手绘椭圆为光束表现)
-    const now = performance.now() / 1000;
-    this.drawGlobalFxPack(
-      ctx, 'qualityLightCircle',
-      layout.cx, layout.footY - layout.circleSize * 0.3,
-      layout.circleSize * 1.7,
-      now,
-    );
   }
 
   drawUnitCardFace(ctx, unit, layout, engine) {
@@ -1091,7 +1101,7 @@ export class BattleRenderer {
 
     for (const unit of alive) {
       const layout = ensureLayout(unit);
-      if (layout && !isDeferredTopLayerUnit(unit) && !this._lowQuality) {
+      if (layout && !isDeferredTopLayerUnit(unit)) {
         drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
       }
     }
@@ -1129,7 +1139,7 @@ export class BattleRenderer {
     for (const unit of deferredGround) {
       const layout = layouts.get(unit);
       if (!layout) continue;
-      if (!this._lowQuality) drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
+      drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
       drawUnitPhase('renderer.unit-shadow', unit, () => this.drawUnitShadow(ctx, unit, layout));
       // 仅最终 pass 绘制一次，须推进动画时钟(advanceClock:false 会导致永远停在第 0 帧)
       drawUnitPhase('renderer.unit-sprite', unit, () => {
