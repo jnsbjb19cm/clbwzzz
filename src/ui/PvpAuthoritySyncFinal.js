@@ -220,6 +220,13 @@ export function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.__authorityUid = data.uid;
   unit.__authorityTargetCol = targetCol;
   unit.__authorityTargetLane = targetLane;
+  if (data.teleport === true) {
+    unit._teleportSnapAt = engine.time;
+    unit.__pvpSmoothExplicitDiscontinuity20260906 = true;
+    unit.__pvpSmoothForceSnap20260905 = true;
+    unit.renderX = targetCol;
+    unit.renderY = targetLane;
+  }
 
   if (immediate || Math.abs(unit.col - targetCol) > 2.5) {
     unit.col = targetCol;

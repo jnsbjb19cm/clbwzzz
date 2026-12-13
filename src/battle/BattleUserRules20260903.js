@@ -114,6 +114,16 @@ export function installBattleUserRules20260903() {
     return true;
   };
 
+  // 非自爆死亡绝不能继承自爆标记（尤其是土豆雷的 _mineDetonated）。
+  const previousOnUnitDeath = BattleEngine.prototype.onUnitDeath;
+  BattleEngine.prototype.onUnitDeath = function onUnitDeathWithoutStaleSuicideFx(unit, ...args) {
+    if (unit && unit._suicideDeathHandled !== true) {
+      unit._mineDetonated = false;
+      unit._suicideRemoved = false;
+    }
+    return previousOnUnitDeath.call(this, unit, ...args);
+  };
+
   const previousTrySuicideBomber = BattleEngine.prototype.trySuicideBomber;
   BattleEngine.prototype.trySuicideBomber = function trySuicideBomberWithPeachFx(unit, ...args) {
     if (isFlyingPeach(unit)) clearPeachLandingState(unit);

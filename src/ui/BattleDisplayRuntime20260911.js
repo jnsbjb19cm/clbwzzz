@@ -112,7 +112,9 @@ function installDamageNumbers() {
   const previousOnUnitDeath = BattleEngine.prototype.onUnitDeath;
   BattleEngine.prototype.onUnitDeath = function onUnitDeathKeepingDamageNumbers20260912(unit, ...args) {
     const result = previousOnUnitDeath.apply(this, [unit, ...args]);
-    rescueDamagePops(this, unit);
+    // 自爆单位用 HP 归零来标记死亡，不应把自己的剩余血量当成受伤数字飘出来。
+    if (unit?._suicideDeathHandled) delete unit[POP_FIELD];
+    else rescueDamagePops(this, unit);
     return result;
   };
 

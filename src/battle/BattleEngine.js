@@ -1942,10 +1942,9 @@ export class BattleEngine {
         unit.col = edge;
         unit.renderX = edge;
         unit.renderY = unit.lane;
-        unit.attackingBase = false;
-        unit.lockedTargetUid = null;
-        unit._attackAnimUntil = 0;
-        unit._jumpUntil = 0;
+        // This is a position warp, not movement: keep atkTimer, attack locks,
+        // attack animation and any active attack interval untouched.
+        unit._teleportSnapAt = this.time;
       }
     }
   }
@@ -2295,7 +2294,7 @@ export class BattleEngine {
     // 2026-09-12：死亡必须能看到"结算数字"。多数伤害路径会先调 spawnDamageFloat
     // （本帧飘过就不再补），但反射/吞噬/吞噬结算等路径是直接 takeDamage + onUnitDeath，
     // 之前这种死法完全没有数字。这里用实际扣血量补一个。
-    if (unit.__damageFloatAt !== this.time) {
+    if (!unit._suicideDeathHandled && unit.__damageFloatAt !== this.time) {
       const shown = roundBattleAmount(Number(unit.lastDamageDealt) || 0);
       if (shown > 0 && unit.isBoss !== true && unit.pvpBoss !== true && unit.bossCommanderOnly !== true) {
         this.spawnFloat(unit.lane, unit.col, -shown);
@@ -2392,9 +2391,8 @@ export class BattleEngine {
       unit.renderX = unit.col;
       unit.renderY = unit.lane;
       unit.attackingBase = false;
-      unit.lockedTargetUid = null;
-      unit._attackAnimUntil = 0;
       unit._baseLandingRequested = false;
+      unit._teleportSnapAt = this.time;
       unit._lastOverlapResolvedCol = unit.col;
       shifted++;
     }

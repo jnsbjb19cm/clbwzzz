@@ -492,6 +492,9 @@ export class PvpBattle {
       deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
       ...(unit._mineDetonated ? { mineDetonated: true } : {}),
       ...(unit._suicideDeathHandled || unit._mineDetonated ? { suicideDetonated: true } : {}),
+      ...(unit._teleportSnapAt != null && now - unit._teleportSnapAt <= 0.3
+        ? { teleport: true }
+        : {}),
       ownerUserId: unit.pvpOwnerUserId ?? null,
       state: !unit.alive
         ? 'death'
