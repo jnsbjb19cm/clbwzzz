@@ -86,6 +86,8 @@ export function installBattleUserRules20260903() {
     if (!unit || unit._suicideDeathHandled) return false;
     unit._suicideDeathHandled = true;
     unit.alive = false;
+    unit.lastDamageDealt = 0;
+    unit.__damageFloatAt = this.time;
     unit._suicideRemoved = false;
     this.onUnitDeath(unit);
     if (Number(unit.cardId) === 61) {
@@ -104,6 +106,11 @@ export function installBattleUserRules20260903() {
     if (Number(unit.cardId) === 40) {
       unit._noDeathAnim = false;
       unit._deathUntil = Math.max(Number(unit._deathUntil) || 0, Number(this.time) + 21 / 12);
+      return true;
+    }
+    if (Number(unit.cardId) === 65) {
+      unit._noDeathAnim = false;
+      unit._deathUntil = Math.max(Number(unit._deathUntil) || 0, Number(this.time) + 6 / 12);
       return true;
     }
     // 没有死亡动画的单位（markDeath 标记 _noDeathAnim）不补这 0.45 秒：直接消除，

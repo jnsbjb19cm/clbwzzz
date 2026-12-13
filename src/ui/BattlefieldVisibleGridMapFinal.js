@@ -427,17 +427,19 @@ export function installBattlefieldVisibleGridMapFinal() {
     if (!g) return;
     for (const fx of engine?.impactFx ?? []) {
       const point = gridPoint(this, fx.col, clamp(Math.round(finite(fx.lane)), 0, LANES - 1));
+      const impactRes = fx.boomRes ?? fx.res;
       let usedSourceAnimation = false;
       let unsafeSourceAnimation = false;
       if (fx.kind === 'white_slash') {
         usedSourceAnimation = drawWhiteSlash(this, ctx, fx, point.x, point.y, g.cellW);
-      } else if (Number(fx.res) === 77) {
+      } else if (Number(impactRes) === 77) {
         usedSourceAnimation = drawFrostImpact(this, ctx, fx, point.x, point.y, g.cellW);
-      } else if (fx.res != null) {
-        const pack = this.bulletAnims.get(String(fx.res));
+      } else if (impactRes != null) {
+        const pack = this.bulletAnims.get(String(impactRes));
         const hasImpact = Boolean(pack?.meta?.animations?.baoza);
-        const safe = hasImpact && safeImpactPack(pack);
-        unsafeSourceAnimation = hasImpact && !safe;
+        const explicitBoom = fx.boomRes != null;
+        const safe = hasImpact && (explicitBoom || safeImpactPack(pack));
+        unsafeSourceAnimation = hasImpact && !safe && !explicitBoom;
         if (safe) {
           const anim = pack.meta.animations.baoza;
           const rate = Number(anim.frameRate) || 12;
@@ -448,12 +450,12 @@ export function installBattlefieldVisibleGridMapFinal() {
           this.drawBulletAnimFrame(ctx, pack, 'baoza', point.x, point.y, g.cellW * 1.05, finite(fx.t), false, alpha, false, slow);
           usedSourceAnimation = true;
         } else if (!pack) {
-          void this.requestBulletAnim(fx.res);
+          void this.requestBulletAnim(impactRes);
         }
       }
       // 不再合成 fallback 光圈；缺少源爆炸动画时直接不绘制命中圈。
       this._impactSafetyAudit.push({
-        res: fx.res != null ? Number(fx.res) : null,
+        res: impactRes != null ? Number(impactRes) : null,
         col: fx.col,
         lane: fx.lane,
         usedSourceAnimation,

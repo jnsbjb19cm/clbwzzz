@@ -244,8 +244,9 @@ export function installBattlefieldCombatPresentationFinal() {
       const cy = laneFracToY(effect.lane, 0);
       let drawn = false;
 
-      if (effect.res != null) {
-        const pack = this.bulletAnims.get(String(effect.res));
+      const impactRes = effect.boomRes ?? effect.res;
+      if (impactRes != null) {
+        const pack = this.bulletAnims.get(String(impactRes));
         if (pack?.meta?.animations?.baoza) {
           const anim = pack.meta.animations.baoza;
           const rate = anim.frameRate || 12;
@@ -253,7 +254,7 @@ export function installBattlefieldCombatPresentationFinal() {
           let slow = 0.55;
           let size = CELL_W * 1.08;
           let alphaMultiplier = 1;
-          const config = tuning.get(Number(effect.res));
+          const config = tuning.get(Number(impactRes));
           if (config?.scale) size *= config.scale;
           if (config?.slow != null) slow = config.slow;
           if (config?.alpha != null) alphaMultiplier = config.alpha;
@@ -278,7 +279,7 @@ export function installBattlefieldCombatPresentationFinal() {
           });
           drawn = true;
         } else {
-          void this.requestBulletAnim(effect.res);
+          void this.requestBulletAnim(impactRes);
         }
       }
 

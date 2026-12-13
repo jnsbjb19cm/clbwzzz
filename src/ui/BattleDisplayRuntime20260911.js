@@ -87,7 +87,7 @@ function installDamageNumbers() {
     // 不影响扣血结果与 takeDamage/applyCardHit 的返回值。
     const recorded = Number(this.lastDamageDealt);
     const shown = this.lastDamageDealt != null && Number.isFinite(recorded) ? recorded : dealt;
-    if (shown > 0 && shouldShowDamageNumbers()) {
+    if (shown > 0 && !this._suicideDeathHandled && shouldShowDamageNumbers()) {
       const pops = this[POP_FIELD] ?? (this[POP_FIELD] = []);
       const time = nowMs();
       const recent = pops.at(-1);

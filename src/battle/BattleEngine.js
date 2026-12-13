@@ -1255,6 +1255,8 @@ export class BattleEngine {
 
   finishSuicideUnit(unit) {
     unit.alive = false;
+    unit.lastDamageDealt = 0;
+    unit.__damageFloatAt = this.time;
     // 自爆结算与视觉移除分离：伤害只结算一次，但单位仍进入正常/冻结死亡动画窗口。
     // `_suicideRemoved` 必须在 markDeath 之后设置，否则 UnitAnimPlayer 会直接跳过动画。
     unit._suicideRemoved = false;
@@ -2929,6 +2931,8 @@ export class BattleEngine {
    */
   spawnDamageFloat(target, fallbackAmount = 0) {
     if (!target) return;
+    // 自爆单位不显示自身扣血数字。
+    if (target._suicideDeathHandled === true) return;
     // BOSS 占位单位只同步顶部血条，不在脚下/占位格飘扣血数字。
     if (target.isBoss === true || target.pvpBoss === true || target.bossCommanderOnly === true) return;
     const recorded = Number(target.lastDamageDealt);

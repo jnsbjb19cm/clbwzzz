@@ -201,7 +201,9 @@ export function updateUnitFromSnapshot(view, unit, data, immediate) {
         ? 23 / 12
         : Number(unit.cardId) === 40
           ? 21 / 12
-          : 0.45;
+          : Number(unit.cardId) === 65
+            ? 6 / 12
+            : 0.45;
       unit._deathUntil = Math.max(unit._deathUntil, engine.time + nativeDuration);
       const authoritativeStart = finite(data.deathStartedAt, 0);
       if (authoritativeStart > 0 && authoritativeStart !== unit._lastSuicideDeathStartedAt) {

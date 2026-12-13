@@ -72,7 +72,7 @@ function installFloatBudget() {
 
 function installImpactBudget() {
   const previous = BattleEngine.prototype.spawnImpactFx;
-  BattleEngine.prototype.spawnImpactFx = function spawnImpactFxPerformance20260905(lane, col, amount, res = null) {
+  BattleEngine.prototype.spawnImpactFx = function spawnImpactFxPerformance20260905(lane, col, amount, res = null, boomRes = null) {
     this.impactFx ??= [];
     const limits = limitsFor(this);
     if (limits === HEAVY_LIMITS) {
@@ -80,6 +80,7 @@ function installImpactBudget() {
         Number(impact.lane) === Number(lane)
         && Math.abs(Number(impact.col) - Number(col)) <= 0.28
         && String(impact.res ?? '') === String(res ?? '')
+        && String(impact.boomRes ?? '') === String(boomRes ?? '')
         && Number(impact.t) <= 0.12
       ));
       if (recent) {
@@ -88,7 +89,7 @@ function installImpactBudget() {
         return;
       }
     }
-    const result = previous.call(this, lane, col, amount, res);
+    const result = previous.call(this, lane, col, amount, res, boomRes);
     trimOldest(this.impactFx, limits.impacts);
     return result;
   };

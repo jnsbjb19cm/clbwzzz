@@ -248,6 +248,7 @@ function impactSnapshot(entry, impact) {
     col: Number(impact.col),
     amount: Number(impact.amount) || 0,
     res: impact.res != null ? String(impact.res) : null,
+    boomRes: impact.boomRes != null ? String(impact.boomRes) : null,
     t: Number(impact.t) || 0,
     life: Number(impact.life) || 0,
   };
@@ -319,6 +320,7 @@ function buildWorldSnapshot(entry, seq, { includeProjectiles = true } = {}) {
   const serverTimeMs = monotonicNowMs();
   return {
     ...sharedBasic,
+    roomId: entry.room.id,
     battleReport: battle.status === 'playing' ? null : battle.battleReport,
     protocol: battle.mode === 'boss' ? 'server-authoritative-boss-v2' : 'server-authoritative-v5',
     seq,
@@ -401,6 +403,7 @@ function emitPersonalized(
   eventName,
   { excludeUserId = null, includeProjectiles = false } = {},
 ) {
+  if (roomManager.getRoom(room.id) !== entry.room || room.battleRound !== entry.round) return;
   const seq = ++entry.seq;
   const periodic = eventName === 'pvp:authority:snapshot' && !includeProjectiles && entry.battle.status === 'playing';
   const queued = entry.queuedWorldUpdates ??= new WeakSet();
@@ -428,7 +431,7 @@ function emitPersonalized(
   }
   const excluded = excludeUserId == null ? null : Number(excludeUserId);
   for (const member of room.members.values()) {
-    if (member.socketId && Number(member.userId) !== excluded) send(member.socketId, member.userId, buildSnapshot);
+    if (member.socketId && roomManager.getRoomByUser(member.userId) === room && Number(member.userId) !== excluded) send(member.socketId, member.userId, buildSnapshot);
   }
   for (const [userId, socketId] of entry.spectators ?? []) {
     if (socketId && Number(userId) !== excluded) send(socketId, userId, buildSpectatorSnapshot);
@@ -505,7 +508,9 @@ function cleanupSpectator(socket) {
 
 function scheduleFinishedCleanup(roomId, entry) {
   if (entry.cleanupTimer) return;
-  entry.cleanupTimer = setTimeout(() => stopAuthorityBattle(roomId), FINISHED_RETENTION_MS);
+  entry.cleanupTimer = setTimeout(() => {
+    if (authorityBattles.get(Number(roomId)) === entry) stopAuthorityBattle(roomId);
+  }, FINISHED_RETENTION_MS);
 }
 
 function createBattle(teams, cardDb) {
@@ -542,7 +547,9 @@ function createBattle(teams, cardDb) {
 function ensureAuthorityBattle(roomId, io, cardDb) {
   const numericRoomId = Number(roomId);
   const existing = authorityBattles.get(numericRoomId);
-  if (existing) return existing;
+  const currentRoom = roomManager.getRoom(numericRoomId);
+  if (existing && existing.room === currentRoom && existing.round === currentRoom?.battleRound) return existing;
+  if (existing) stopAuthorityBattle(numericRoomId);
 
   const teams = roomManager.getTeams(numericRoomId);
   if (!teams?.room || !['pvp', 'boss', 'pve'].includes(teams.room.mode)) {
@@ -554,6 +561,8 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
   teams.room.status = 'battling';
 
   const entry = {
+    room: teams.room,
+    round: teams.room.battleRound,
     battle: createBattle(teams, cardDb),
     announcementMembers: [...teams.room.members.values()].map((member) => ({
       userId: Number(member.userId), nickname: member.nickname,
@@ -575,7 +584,7 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
 
   entry.timer = setInterval(() => {
     const room = roomManager.getRoom(numericRoomId);
-    if (!room) {
+    if (room !== entry.room || room.battleRound !== entry.round) {
       stopAuthorityBattle(numericRoomId);
       return;
     }
@@ -653,6 +662,9 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
       try {
         const { entry } = currentRoomAndBattle(socket, io, cardDb);
         const talentProfile = await configurePlayerTalents(entry.battle, socket.user.id);
+        if (roomManager.getRoomByUser(socket.user.id) !== entry.room || entry.round !== entry.room.battleRound) {
+          throw new Error('房间已变更');
+        }
         if (Array.isArray(payload.loadout)) {
           entry.battle.setSkillLoadout(socket.user.id, payload.loadout, talentProfile.maxMp);
         }

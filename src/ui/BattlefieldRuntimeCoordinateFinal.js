@@ -310,8 +310,9 @@ function drawImpactFxPure(ctx, engine) {
   for (const fx of engine.impactFx ?? []) {
     const cx = colFracToX(finite(fx.col));
     const cy = cellCenterY(clamp(Math.round(finite(fx.lane)), 0, LANES - 1));
-    if (fx.res != null) {
-      const pack = this.bulletAnims.get(String(fx.res));
+    const impactRes = fx.boomRes ?? fx.res;
+    if (impactRes != null) {
+      const pack = this.bulletAnims.get(String(impactRes));
       if (pack?.meta?.animations?.baoza) {
         const anim = pack.meta.animations.baoza;
         const rate = Number(anim.frameRate) || 12;
@@ -336,7 +337,7 @@ function drawImpactFxPure(ctx, engine) {
         );
         continue;
       }
-      void this.requestBulletAnim(fx.res);
+      void this.requestBulletAnim(impactRes);
     }
     // 不再合成 fallback 光圈；源爆炸动画缺失/不安全时直接不绘制命中圈。
   }

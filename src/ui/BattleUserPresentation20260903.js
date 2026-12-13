@@ -26,6 +26,19 @@ function isPotatoMineSelfDestructDeath(unit) {
     && (unit?._suicideDeathHandled === true || unit?._mineDetonated === true);
 }
 
+function isNativeSuicideDeath(unit) {
+  return isPotatoMineSelfDestructDeath(unit)
+    || ((Number(unit?.cardId) === 40 || Number(unit?.cardId) === 65)
+      && unit?._suicideDeathHandled === true);
+}
+
+function suicideAttackFallback(unit) {
+  if (Number(unit?.cardId) === POTATO_MINE_CARD_ID) return 23 / 12;
+  if (Number(unit?.cardId) === 40) return 21 / 12;
+  if (Number(unit?.cardId) === 65) return 6 / 12;
+  return 0.45;
+}
+
 function isPeachBurst(fx) {
   return fx?.kind === PEACH_SUICIDE_FX || String(fx?.res ?? '') === PEACH_SUICIDE_FX;
 }
@@ -177,8 +190,7 @@ export function installBattleUserPresentation20260903() {
     // 40号源骨骼没有独立 death；原生自爆就是 attacking。
     // 死亡生命周期继续保持 requested=death，只有实际取帧状态映射到 attacking，
     // 这样既能沿用死亡窗口/时间缩放，又不会回退成静止 default。
-    const nativeSuicideDeath = (isPeach(unit) && unit?._suicideDeathHandled === true)
-      || isPotatoMineSelfDestructDeath(unit);
+    const nativeSuicideDeath = isNativeSuicideDeath(unit);
     if (!unit?.alive && nativeSuicideDeath && !unit?._deathFrozen
       && pack?.meta?.animations?.attacking?.frames?.length) {
       return { requested: 'death', state: 'attacking' };
@@ -192,20 +204,16 @@ export function installBattleUserPresentation20260903() {
   const previousMarkDeath = unitAnimPlayer.markDeath.bind(unitAnimPlayer);
   unitAnimPlayer.markDeath = function markDeathWithPeachNativeSuicide(unit, engine) {
     const result = previousMarkDeath(unit, engine);
-    const nativeSuicide = (isPeach(unit) && unit?._suicideDeathHandled === true)
-      || isPotatoMineSelfDestructDeath(unit);
+    const nativeSuicide = isNativeSuicideDeath(unit);
     if (!nativeSuicide || unit?._deathFrozen) return result;
 
     // 即使 finishSuicideUnit 已把 _suicideRemoved 置位，也必须重新建立原生自爆窗口。
-    // 正常预载时取 attacking 的真实烘焙时长；极端预载竞态用 21帧@12fps 兜底。
-    const duration = this.resolveAnimationDuration(
-      unit,
-      'attacking',
-      PEACH_NATIVE_SUICIDE_FALLBACK,
-    );
+    // 正常预载时取 attacking 的真实烘焙时长；极端预载竞态用卡牌帧数兜底。
+    const fallback = suicideAttackFallback(unit);
+    const duration = this.resolveAnimationDuration(unit, 'attacking', fallback);
     const startedAt = Number(engine?.time) || 0;
     unit._deathAnimStartedAt = startedAt;
-    unit._deathUntil = startedAt + Math.max(PEACH_NATIVE_SUICIDE_FALLBACK, duration);
+    unit._deathUntil = startedAt + Math.max(fallback, duration);
     unit._noDeathAnim = false;
     this.clocks.set(`${unit.uid}:attacking`, 0);
     this.lastDrawTimes.delete(unit.uid);

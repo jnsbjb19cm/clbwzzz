@@ -21,6 +21,7 @@ function localImpact(view, event) {
     col: String(view?.pvp?.team || 'blue') === 'red' ? COLS - 1 - col : col,
     amount: Number(event?.amount) || 0,
     res: event?.res != null ? String(event.res) : null,
+    boomRes: event?.boomRes != null ? String(event.boomRes) : null,
     t: Math.max(0, Number(event?.t) || 0),
     life: Math.max(0, Number(event?.life) || 0),
   };
@@ -49,10 +50,11 @@ function consumeSnapshotImpacts(view, snapshot) {
       // Preserve the source position/direction; generic hit merging can select a different event.
       view.engine.impactFx.push({ ...event });
     } else {
-      view.engine.spawnImpactFx(event.lane, event.col, event.amount, event.res);
+      view.engine.spawnImpactFx(event.lane, event.col, event.amount, event.res, event.boomRes);
     }
     const fx = view.engine.impactFx.at(-1);
     if (fx) {
+      if (event.boomRes != null) fx.boomRes = event.boomRes;
       fx.t = event.t;
       fx.kind = event.kind;
       fx.team = event.team;
@@ -92,8 +94,9 @@ function drawOutsideGridImpact(renderer, ctx, fx) {
   const cy = cellCenterY(Number(fx.lane));
   if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
 
-  if (fx.res != null) {
-    const pack = renderer.bulletAnims.get(String(fx.res));
+  const impactRes = fx.boomRes ?? fx.res;
+  if (impactRes != null) {
+    const pack = renderer.bulletAnims.get(String(impactRes));
     if (pack?.meta?.animations?.baoza) {
       const anim = pack.meta.animations.baoza;
       const rate = Number(anim.frameRate) || 12;
@@ -118,7 +121,7 @@ function drawOutsideGridImpact(renderer, ctx, fx) {
       );
       return;
     }
-    void renderer.requestBulletAnim(fx.res);
+    void renderer.requestBulletAnim(impactRes);
   }
 
   // No synthetic fallback ring. If the real source impact animation is not

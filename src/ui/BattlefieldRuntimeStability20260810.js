@@ -402,8 +402,10 @@ function installFinalRenderer() {
     for (const projectile of engine?.projectiles ?? []) {
       if (!projectile?.launched) continue;
       const visual = stableProjectileState(projectile);
-      const sourceUnit = engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
-      const sourceLayout = sourceUnit ? this.computeUnitLayout(engine, sourceUnit) : null;
+      const batch = this._projectileBatchEngine === engine ? this._unitDrawBatch : null;
+      const sourceUnit = batch?.projectileSources.get(projectile.sourceUid)
+        ?? engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
+      const sourceLayout = sourceUnit ? batch?.layouts.get(sourceUnit) ?? this.computeUnitLayout(engine, sourceUnit) : null;
       const source = sourceLayout
         ? projectileMuzzle(this, sourceUnit, sourceLayout, projectile)
         : {
@@ -464,21 +466,25 @@ function installFinalRenderer() {
       const x = this.battleGridX?.(fx.col);
       const y = this.battleGridY?.(clamp(finite(fx.lane), 0, 4));
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const impactRes = fx.boomRes ?? fx.res;
       let drawn = false;
       if (fx.kind === 'white_slash') {
         drawn = drawWhiteSlash(this, ctx, fx, x, y, cellW);
-      } else if (Number(fx.res) === 72) {
+      } else if (Number(impactRes) === 72) {
         drawn = drawBottleImpact(ctx, x, y, cellW, finite(fx.t));
-      } else if (Number(fx.res) === 77) {
+      } else if (Number(impactRes) === 77) {
         drawn = drawFrostImpact(this, ctx, fx, x, y, cellW);
-      } else if (fx.res != null) {
-        const pack = this.bulletAnims.get(String(fx.res));
+      } else if (impactRes != null) {
+        const pack = this.bulletAnims.get(String(impactRes));
         // Lightning is emitted directly on the farthest enemy. Its native
         // yidong strip intentionally reaches the top edge of the source frame;
         // it must not be rejected as an unsafe generic baoza explosion.
-        const directSpell = [46, 83].includes(Number(fx.res));
+        const directSpell = [46, 83].includes(Number(impactRes));
         const animation = directSpell ? 'yidong' : 'baoza';
-        if (directSpell ? pack?.meta?.animations?.[animation]?.frames?.length : impactPackIsSafe(pack)) {
+        const explicitBoom = fx.boomRes != null;
+        if (directSpell
+          ? pack?.meta?.animations?.[animation]?.frames?.length
+          : (explicitBoom || impactPackIsSafe(pack))) {
           const anim = pack.meta.animations[animation];
           const rate = Math.max(1, finite(anim.frameRate, 12));
           const duration = Math.max(0.001, finite(anim.duration, anim.frames.length / rate));
@@ -504,11 +510,11 @@ function installFinalRenderer() {
           }
           drawn = true;
         } else if (!pack) {
-          void this.requestBulletAnim(fx.res);
+          void this.requestBulletAnim(impactRes);
         }
       }
       // 不再合成 fallback 光圈；缺少源爆炸动画时直接不绘制命中圈。
-      this._impactSafetyAudit.push({res:Number(fx.res), lane:fx.lane, col:fx.col, usedSourceAnimation:drawn});
+      this._impactSafetyAudit.push({res:Number(impactRes), lane:fx.lane, col:fx.col, usedSourceAnimation:drawn});
     }
   };
 
