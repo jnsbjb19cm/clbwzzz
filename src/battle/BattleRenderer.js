@@ -280,10 +280,15 @@ function getHaloSprite(cqQuality) {
   return sprite;
 }
 
-// One shared soft contact texture. The sprite pass controls its footprint and opacity.
+/** 单色径向渐变椭圆(静态 qualityLightCircle，不叠星芒/溅射) */
+/**
+ * 2026-10-10（要求）：「给所有卡的脚下加有层次感的阴影」+「阴影是黑色的」+「按体积一小块」。
+ * 纯黑三层同心椭圆，外淡内深做出层次；尺寸按单位体积（circleSize 由脚下不透明宽度算出）。
+ * 必须 export：drawUnitHalo 的替代实现（BattlefieldRuntimeStability）要调它 —— 见那边注释。
+ */
 let groundShadow;
-export function drawUnitGroundShadow(ctx, cx, footY, bodySize, opacity = 1) {
-  if (!(opacity > 0 && bodySize > 0) || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
+export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, _sourceImage = null) {
+  if (flying || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
   if (!groundShadow) {
     const canvas = document.createElement('canvas');
     canvas.width = 192;
@@ -293,10 +298,9 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, opacity = 1) {
     paint.translate(96, 36);
     paint.scale(1, 0.34);
     const grad = paint.createRadialGradient(0, 0, 0, 0, 0, 92);
-    grad.addColorStop(0, 'rgba(0,0,0,0.88)');
-    grad.addColorStop(0.28, 'rgba(0,0,0,0.70)');
-    grad.addColorStop(0.56, 'rgba(0,0,0,0.36)');
-    grad.addColorStop(0.81, 'rgba(0,0,0,0.09)');
+    grad.addColorStop(0, 'rgba(0,0,0,0.50)');
+    grad.addColorStop(0.34, 'rgba(0,0,0,0.26)');
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.06)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     paint.fillStyle = grad;
     paint.beginPath();
@@ -306,12 +310,16 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, opacity = 1) {
     groundShadow = canvas;
   }
   // 参考原版卡图：小而扁的柔和脚影，不做整块底部轮廓的黑条。
-  const rx = bodySize * .59;
-  const ry = Math.max(2, rx * .27);
-  const alpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha * opacity;
-  ctx.drawImage(groundShadow, cx - rx, footY - ry * .94, rx * 2, ry * 2);
-  ctx.globalAlpha = alpha;
+  const rx = Math.max(10, Number(bodySize) || 0) * .34;
+  const ry = Math.max(3, rx * .25);
+  const cy = footY - Math.max(0.5, ry * .08);
+  ctx.save();
+  // 立绘绘制后可能残留 globalAlpha/composite/filter，阴影必须显式恢复源覆盖模式。
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
+  ctx.restore();
 }
 
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
@@ -778,22 +786,12 @@ export class BattleRenderer {
     };
   }
 
-  drawUnitShadow(ctx, unit, layout) {
-    if (!layout) return;
-    const flying = Boolean(layout.flying);
-    const x = layout.shadowX ?? layout.cx;
-    const y = (layout.shadowY ?? layout.footY) + (flying ? CELL_H * 0.02 : 0);
-    const size = Math.max(12, Number(layout.circleSize) * (flying ? 0.78 : 1.02));
-    const opacity = layout.isDying ? 0.22 : (flying ? 0.16 : 0.42);
-    // Two soft passes: a broad ambient occlusion footprint plus a tighter
-    // contact shadow. This keeps the animated sprite visually planted without
-    // turning the whole cell into a black bar.
-    drawUnitGroundShadow(ctx, x, y - CELL_H * 0.018, size * 1.32, opacity * 0.34);
-    drawUnitGroundShadow(ctx, x, y, size * 0.92, opacity);
-  }
-
   drawUnitHalo(ctx, unit, layout) {
     if (layout.isDying) return;
+    //给所有卡的脚下加有层次感的阴影」+「按对应体积一小块就行」。
+    // 三层同心椭圆（外淡内深）做出软阴影的层次；尺寸直接取单位脚下的体积（circleSize 由
+    // 脚下不透明宽度算出），飞行单位不画（离地）。成本 3 次椭圆填充，无渐变无离屏。
+    drawUnitGroundShadow(ctx, layout.cx, layout.footY, layout.circleSize, layout.flying);
     drawCraftQualityHalo(ctx, layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
     // 原版品质光环(qualityLightCircle 8帧闪烁，增强手绘椭圆为光束表现)
     const now = performance.now() / 1000;
@@ -1095,12 +1093,6 @@ export class BattleRenderer {
         drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
       }
     }
-    // All normal shadows are one explicit layer below every normal sprite.
-    for (const unit of alive) {
-      if (isDeferredTopLayerUnit(unit)) continue;
-      const layout = layouts.get(unit);
-      if (layout) drawUnitPhase('renderer.unit-shadow', unit, () => this.drawUnitShadow(ctx, unit, layout));
-    }
     for (const unit of ground) {
       const layout = layouts.get(unit);
       if (layout) drawUnitPhase('renderer.unit-sprite', unit, () => {
@@ -1130,7 +1122,6 @@ export class BattleRenderer {
       const layout = layouts.get(unit);
       if (!layout) continue;
       if (!this._lowQuality) drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
-      drawUnitPhase('renderer.unit-shadow', unit, () => this.drawUnitShadow(ctx, unit, layout));
       // 仅最终 pass 绘制一次，须推进动画时钟(advanceClock:false 会导致永远停在第 0 帧)
       drawUnitPhase('renderer.unit-sprite', unit, () => {
         this.drawUnitSprite(ctx, engine, unit, layout);
