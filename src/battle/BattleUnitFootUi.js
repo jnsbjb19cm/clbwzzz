@@ -20,7 +20,16 @@ export function unitFootUiGeometry(unit, cx, footY, circleSize) {
 export function drawUnitFootStars(renderer, ctx, unit, cx, footY, circleSize) {
   if (!(Number(unit.strengthLv ?? unit.star) >= 1)) return;
   const {stars} = unitFootUiGeometry(unit, cx, footY, circleSize);
+  const cardStar = renderer.cardStarImage;
   for (const row of stars) {
+    if (cardStar) {
+      const starH = row.size * (cardStar.height / Math.max(1, cardStar.width));
+      for (let i = 0; i < row.count; i += 1) {
+        ctx.drawImage(cardStar, row.x + i * row.size, row.y, row.size, starH);
+      }
+      continue;
+    }
+    // Fallback only while /ui/card-star.png is loading.
     let remaining = row.count, x = row.x;
     while (remaining > 0) {
       const chunk = Math.min(6, remaining), image = renderer.partsCache.get(`single_star_${chunk}`);

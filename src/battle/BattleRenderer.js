@@ -428,6 +428,7 @@ export class BattleRenderer {
     this.cardCache = new Map();
     this.bulletCache = new Map();
     this.partsCache = new Map();
+    this.cardStarImage = null;
     this.loadingRes = new Set();
     this.loadingBullets = new Set();
     this.effectAtlasImage = null;
@@ -619,14 +620,19 @@ export class BattleRenderer {
   }
 
   async preloadParts() {
-    await Promise.all(
-      PART_SPRITES.map(async (name) => {
+    await Promise.all([
+      ...PART_SPRITES.map(async (name) => {
         if (!this.partsCache.has(name)) {
           const image = await SpriteAtlas.loadPart(name);
           if (image) this.partsCache.set(name, image);
         }
       }),
-    );
+      (async () => {
+        if (!this.cardStarImage) {
+          this.cardStarImage = await loadSharedImage('/ui/card-star.png');
+        }
+      })(),
+    ]);
   }
 
   async preloadForEngine(engine) {
