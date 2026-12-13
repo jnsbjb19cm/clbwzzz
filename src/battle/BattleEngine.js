@@ -1934,20 +1934,32 @@ export class BattleEngine {
       const bucket = unit.team === 'player' ? 'player' : unit.team === 'enemy' ? 'enemy' : null;
       if (bucket) group[bucket].push(unit);
     }
-    for (const group of groups.values()) {
+
+    const mixedKeys = new Set();
+    for (const [key, group] of groups) {
       if (!group.player.length || !group.enemy.length) continue;
+      mixedKeys.add(key);
       for (const unit of [...group.player, ...group.enemy]) {
         if (unit.isMovable?.() !== true) continue;
+        // 同一格内只瞬移一次；之后必须允许近战继续靠近到真实接触距离，
+        // 否则双方会被反复推回格子两端，永远差 0.01~0.23 格而原地踏步。
+        if (unit._groundTeleportLockKey === key) continue;
         const edge = unit.team === 'player'
           ? group.gridCol - 0.49
           : group.gridCol + 0.49;
         unit.col = edge;
         unit.renderX = edge;
         unit.renderY = unit.lane;
-        // This is a position warp, not movement: keep atkTimer, attack locks,
-        // attack animation and any active attack interval untouched.
         unit._teleportSnapAt = this.time;
+        unit._groundTeleportLockKey = key;
       }
+    }
+
+    // 离开混战格后解除锁定，下一次进入新的混战格可以再次瞬移。
+    for (const unit of this.units) {
+      if (!unit?._groundTeleportLockKey) continue;
+      const key = `${unit.lane}:${this.getUnitGridCol(unit)}`;
+      if (!mixedKeys.has(key)) unit._groundTeleportLockKey = null;
     }
   }
 
