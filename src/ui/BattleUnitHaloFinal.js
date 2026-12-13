@@ -33,7 +33,7 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
   // 现在在这里先把真图画上（居中于 (cx, footY+1)，尺寸 112x84），下面的几何图形退化为底层光晕。
   // 2026-10-13 ：开关默认关闭 -> 劣质(1)/普通(2) 不画品质底座；精品及以上照常。
   const _qualityForPedestal = Number(unit?.craftQuality) || 1;
-  const _showLowPedestal = true;
+  const _showLowPedestal = gameSettings.get('showLowQualityPedestal') === true;
   if (_showLowPedestal || _qualityForPedestal > 2) {
     try {
       paintQualityDisc(ctx, Number(layout.cx) || 0, (Number(layout.footY) || 0) + 1, _qualityForPedestal);
@@ -77,7 +77,7 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
   ctx.translate(0, -y);
   // 大军团场景停用逐单位骨骼光圈，只保留下方的廉价品质底座。
   // 这样品质仍可辨认，同时避免几十个单位每帧各跑一套动画包。
-  const allowAnimatedPack = false;
+  const allowAnimatedPack = !this._lowQuality && Number(this._visibleUnitCount ?? 0) < 60;
   const originalPackRendered = allowAnimatedPack && this.drawGlobalFxPack?.(
     ctx,
     'qualityLightCircle',
