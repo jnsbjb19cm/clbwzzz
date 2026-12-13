@@ -1,8 +1,10 @@
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
+import { unitSlowRate } from './BattleConfig.js';
+
 export const COLD_BREW_CARD_ID = 126;
 export const COLD_BREW_ATTACK_INTERVAL = 10;
 export function attackColdBrew(engine, unit, dt) {
-  unit.atkTimer -= dt * (((unit.slowedUntil || 0) > engine.time || (unit.resetTorrentUntil || 0) > engine.time) ? .5 : 1);
+  unit.atkTimer -= dt * unitSlowRate(unit, engine.time);
   if(unit.atkTimer>0)return false;
   const hits=new Map();
   let fired=0;

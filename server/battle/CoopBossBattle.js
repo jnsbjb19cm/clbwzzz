@@ -1135,6 +1135,7 @@ export class CoopBossBattle {
       ...(unit._rebirthUntil != null ? { rebirthUntil: round2(unit._rebirthUntil) } : {}),
       deathStartedAt: unit._deathAnimStartedAt == null ? null : round2(unit._deathAnimStartedAt),
       deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
+      ...(unit._mineDetonated ? { mineDetonated: true } : {}),
       ownerUserId: unit.pvpOwnerUserId ?? null,
       state,
       animState: state,

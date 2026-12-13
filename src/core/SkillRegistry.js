@@ -125,11 +125,18 @@ export function getSkillCooldownSec(card) {
   return Math.max(8, Math.round((card.cooldown || 40) * 0.5));
 }
 
+export function skillIconUrl(card) {
+  const id = Number(card?.id ?? card?.card_id);
+  if (id === 518) return '/sprites/cards/圣盾术.png';
+  const res = id === 539 ? 518 : Number(card?.spriteRes ?? card?.res ?? id);
+  return res ? `/sprites/cards/${res}.png` : '';
+}
+
 export function getSkillIcon(card) {
   if (!card) return '✦';
   // 技能卡有卡图（sprites/cards/{res}.png）：优先用图片，回退 emoji
-  const res = Number(card.spriteRes ?? card.res ?? card.card_id);
-  if (res) return `<img class="skill-card-icon" src="/sprites/cards/${res}.png" alt="" draggable="false" />`;
+  const url = skillIconUrl(card);
+  if (url) return `<img class="skill-card-icon" src="${url}" alt="" draggable="false" />`;
   const name = card.name ?? '';
   if (name.includes('治疗') || name.includes('医疗') || name.includes('圣光') || name.includes('复苏')) return '💚';
   if (name.includes('冻结') || name.includes('暴风') || name.includes('冰')) return '❄';

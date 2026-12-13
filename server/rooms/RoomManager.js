@@ -400,6 +400,7 @@ export class RoomManager {
     //   · 玩家在房间 roll 过的地图必须被尊重 ✔
     //   · 这样即使客户端/服务端版本不一致，也不会再出现「选了一张、进战场是另一张」✗
     // if (room.mode === 'pvp' && room._hasStarted && !room.mapChosen) room.mapId = rollPvpMap(room.mapId);
+    room.battleRound = (room.battleRound ?? 0) + 1;
     room._hasStarted = true;
     room.status = 'starting';
     return cloneRoom(room);

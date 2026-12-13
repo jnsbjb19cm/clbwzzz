@@ -88,7 +88,7 @@ try {
     const ctx = document.querySelector('canvas').getContext('2d');
     ctx.canvas.width=160; ctx.canvas.height=180;
     let requested=0, submitted=0, frames=0, largestDifference=0;
-    for (const id of [2,58,60,66,67]) {
+    for (const id of [2,6,58,60,66,67]) {
       const url='/sprites/unit_anim/'+id;
       const [meta,sheet]=await Promise.all([loadSharedAssetJson(url+'.json'),loadSharedImage(url+'.png')]);
       // The independent source has the old full cells in their logical positions.

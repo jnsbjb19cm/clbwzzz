@@ -12,6 +12,7 @@ import { DeckSelectView } from './DeckSelectView.js';
 import { cardFunctionIcon } from '../data/cardFunctionIcon.js';
 import { RoomView } from './RoomView.js';
 import { cardStarRows } from './CardStarRows.js';
+import { cardCategoryUrl } from './CardCategoryVisual.js';
 import { BattleView } from './BattleView.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
 import { roomDeckGroup20260912, selectedBattleDeck20260912 } from './DeckGroupPreference20260911.js';
@@ -189,7 +190,7 @@ function renderDeckCard(view, bagIndex, slotIndex) {
         <span class="pvp-room-card-resource"><img src="${costIcon}" alt="" /><b>${Number(card.cost) || 0}</b></span>
         <span class="pvp-room-card-craft" style="--craft:${craft.color}">${escapeHtml(craft.baseLabel)}</span>
         <span class="pvp-room-card-function" title="${functionInfo.label}">
-          <i style="${atlasStyle(functionInfo.frame)}"></i><em>${functionInfo.label}</em>
+          <i data-category-visual="colored" style="--category-icon:url('${cardCategoryUrl(card, functionInfo.frame)}')"></i><em>${functionInfo.label}</em>
         </span>
       </span>
     </div>`;

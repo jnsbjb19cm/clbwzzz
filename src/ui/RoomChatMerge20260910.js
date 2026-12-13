@@ -134,19 +134,16 @@ function createRoomChatRow(entry) {
   return row;
 }
 
+const pendingScroll = new WeakSet();
 function scrollRoomChatToBottom(log = null) {
   const target = log ?? chatLog({ root: document });
   if (!target) return false;
-  const apply = () => {
-    if (target.dataset.followLatest === '0') return;
-    try {
-      target.scrollTop = target.scrollHeight;
-    } catch {
-      // 隐藏中或已卸载：忽略，下一次 mutation/可见性变化会再来一次
-    }
-  };
-  apply();
-  requestAnimationFrame(apply);
+  if (pendingScroll.has(target)) return true;
+  pendingScroll.add(target);
+  requestAnimationFrame(() => {
+    pendingScroll.delete(target);
+    if (target.isConnected && target.dataset.followLatest !== '0') target.scrollTop = target.scrollHeight;
+  });
   return true;
 }
 
@@ -160,7 +157,7 @@ function renderRoomChat(view) {
   const entries = chatState(view).entries;
   const signature = entries.map((entry) => `${entry.id}|${entry.channel}|${entry.text}`).join('\n');
   if (log.dataset.chatSignature20260911 === signature
-    && log.childElementCount === entries.length && entries.length > 0) {
+    && log.childElementCount === entries.length) {
     return true;
   }
   const previousScroll = log.scrollTop;
@@ -385,11 +382,13 @@ function watchRoomChatScroll(root) {
 
   let watched = null;
   let observer = null;
+  let resizeObserver = null;
   const attach = () => {
     const log = room.querySelector('.exact-room-chat-log');
     if (!log || log === watched) return;
     watched = log;
     observer?.disconnect();
+    resizeObserver?.disconnect();
     log.dataset.followLatest = '1';
     log.addEventListener('scroll', () => {
       log.dataset.followLatest = log.scrollHeight - log.clientHeight - log.scrollTop < 24 ? '1' : '0';
@@ -399,7 +398,10 @@ function watchRoomChatScroll(root) {
     });
     observer.observe(log, { childList: true });
     // 面板可能一开始是隐藏的：显示出来时补一次置底
-    observer.observe(log.closest('.exact-room-chat') ?? room, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => scrollRoomChatToBottom(log));
+      resizeObserver.observe(log);
+    }
     scrollRoomChatToBottom(log);
   };
 

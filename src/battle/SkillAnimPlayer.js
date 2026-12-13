@@ -130,6 +130,16 @@ export function resolveRepeatEarlySeconds(meta, duration, repeat, tailHold = 0) 
   return total * (weight / Math.max(1, weight + frames.length));
 }
 
+const holyLeafSheet = new URL('./holy-leaves.webp', import.meta.url).href;
+function requestHolyLeaves() {
+  return loadSharedImage(holyLeafSheet).then(sheet => sheet && ({
+    sheet,
+    meta: { frameW: 229, frameH: 229, frames: Array.from({length: 30}, (_, i) => ({
+      x: i % 6 * 229, y: Math.floor(i / 6) * 229, w: 229, h: 229,
+    })) },
+  }));
+}
+
 class SkillAnimPlayer {
   constructor() {
     this.packs = new Map();
@@ -140,7 +150,7 @@ class SkillAnimPlayer {
     const id = resolveSkillResourceId(skillId);
     if (this.packs.has(id)) return Promise.resolve(this.packs.get(id));
     if (this.loading.has(id)) return this.loading.get(id);
-    const assets = id === 544 ? requestOriginalSongPack() : Promise.all([
+    const assets = id === 504 || id === 559 ? requestHolyLeaves() : id === 544 ? requestOriginalSongPack() : Promise.all([
       loadSharedAssetJson(`/sprites/skill_anim/${id}.json?v=${SKILL_ANIM_CACHE_BUST}`),
       loadSharedImage(`/sprites/skill_anim/${id}.png?v=${SKILL_ANIM_CACHE_BUST}`),
     ]).then(([meta, sheet]) => meta && sheet ? { meta, sheet } : null);
@@ -312,6 +322,51 @@ export function drawFullScreenSkillFx(ctx, effect, rect, elapsed, duration) {
     : Math.min(1, remain * 4);
   const alpha = Math.max(0, Math.min(1, fadeIn)) * Math.max(0, Math.min(1, fadeOut)) * 0.92;
 
+  if (skillId === 504 || skillId === 559) {
+    const pack = skillAnimPlayer.packs.get(skillId);
+    if (!pack) { void skillAnimPlayer.request(skillId); return false; }
+    const frame = pack.meta.frames[Math.min(29, Math.floor(30 * time / total))];
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    const progress = Math.min(1, time / total);
+    const revival = skillId === 559;
+    const glow = Math.sin(Math.PI * progress);
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * (revival ? 0.83 : 0.08);
+    const radius = rect.height * (0.42 + 0.44 * progress);
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    halo.addColorStop(0, revival ? 'rgba(211,255,185,0.40)' : 'rgba(255,244,184,0.48)');
+    halo.addColorStop(1, 'rgba(255,246,200,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
+    ctx.fillStyle = revival ? '#d7ffb4' : '#ffedb0';
+    ctx.save();
+    ctx.globalAlpha *= glow * 0.12;
+    for (let i = 0; i < 5; i++) {
+      const x = rect.left + rect.width * (0.09 + i * 0.2);
+      const drift = rect.width * (0.08 + 0.025 * progress);
+      ctx.beginPath();
+      ctx.moveTo(x, rect.top);
+      ctx.lineTo(x + rect.width * 0.025, rect.top);
+      ctx.lineTo(x - drift + rect.width * 0.07, rect.top + rect.height);
+      ctx.lineTo(x - drift, rect.top + rect.height);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = revival ? '#e8ffbc' : '#fff3c1';
+    for (let i = 0; i < 18; i++) {
+      const phase = (progress + i * 0.618) % 1;
+      const x = rect.left + rect.width * ((i * 0.382 + 0.03 * Math.sin(phase * Math.PI)) % 1);
+      const y = rect.top + rect.height * (revival ? 1 - phase : phase);
+      const r = rect.height * 0.007 * Math.sin(Math.PI * phase) * glow;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 2*r); ctx.lineTo(x+r, y); ctx.lineTo(x, y+2*r); ctx.lineTo(x-r, y);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.drawImage(pack.sheet, frame.x, frame.y, frame.w, frame.h, rect.left, rect.top, rect.width, rect.height);
+    ctx.restore();
+    return true;
+  }
   const crater = getCraterOverlay(skillId);
   const drawSkillId = crater ? crater.sourceSkillId : skillId;
   const frameRange = crater ? { frameStart: crater.frameStart, frameEnd: crater.frameEnd } : null;

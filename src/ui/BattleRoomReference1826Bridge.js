@@ -42,7 +42,7 @@ function removeInline(element, properties) {
 }
 
 function releaseLegacyRoomGeometry(room) {
-  if (!(room instanceof HTMLElement)) return;
+  if (!(room instanceof HTMLElement) || room.classList.contains('room-reference-authority')) return;
   removeInline(room, ['font-size', 'overflow', 'isolation', 'background', 'background-image']);
   removeInline(room.querySelector('.room-left-side'), [
     'position', 'left', 'right', 'top', 'bottom', 'width', 'height', 'transform', 'z-index',
@@ -135,7 +135,8 @@ function syncMapType(room, forcedMap = null) {
     button.dataset.mapType = map.scene;
     button.title = `随机地图（当前：${map.label}地图）`;
   }
-  if (badge) badge.textContent = `当前地图：${map.label}`;
+  const label = `当前地图：${map.label}`;
+  if (badge && badge.textContent !== label) badge.textContent = label;
   if (room) {
     room.dataset.currentMapId = map.id;
     room.dataset.currentMapType = map.scene;
@@ -188,8 +189,7 @@ async function randomizeMap(room) {
 
 function decorateRoom(room) {
   if (!(room instanceof HTMLElement)) return;
-  room.classList.remove('room-reference-1826');
-  room.classList.add(REFERENCE_CLASS);
+  if (!room.classList.contains(REFERENCE_CLASS)) room.classList.add(REFERENCE_CLASS);
 
   window.__applyBattleRoomStateGuard?.();
   window.__applyBattleRoomEnemyGeometry?.();

@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites'
-GROUPS = {'unit_anim': ['2', '20', '21', '25', '28', '32', '36', '41', '51', '58', '60', '66', '67', '70', '75', 'qualityLightCircle'], 'skill_anim': ['503', '517']}
+GROUPS = {'unit_anim': ['2', '6', '20', '21', '25', '28', '32', '36', '41', '51', '58', '60', '66', '67', '70', '75', 'qualityLightCircle'], 'skill_anim': ['503', '517']}
 
 
 def write_tight_atlas(directory, name, metadata, cells, frames, references, *, write_metadata=True):

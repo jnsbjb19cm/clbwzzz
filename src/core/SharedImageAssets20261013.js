@@ -10,11 +10,12 @@ export function spriteAssetUrl(input) {
   // Metadata and pixels must switch together: the grid contains the same
   // animation frames in a GPU-sized texture with different source coordinates.
   let url = String(input).replace(
-    /^(\/sprites\/(?:unit_anim\/(?:2|20|21|25|28|32|36|41|51|58|60|66|67|qualityLightCircle)|skill_anim\/(?:503|517)))\.(json|png)(?=\?|$)/,
+    /^(\/sprites\/(?:unit_anim\/(?:2|6|20|21|25|28|32|36|41|51|58|60|66|67|qualityLightCircle)|skill_anim\/(?:503|517)))\.(json|png)(?=\?|$)/,
     (_, path, extension) => path.endsWith('/qualityLightCircle')
       ? path + '.grid.' + extension : path + (extension === 'png' ? '.tight.webp' : '.tight.json'),
   );
   url = url.replace(/^\/sprites\/unit_anim\/(70|75)\.json(?=\?|$)/, '/sprites/unit_anim/$1.tight.json');
+  if (url === '/sprites/unit_anim/58.tight.webp') return url + '?v=mushroom-idle-2';
   if (/\.grid\.json(?:\?|$)/.test(url) && !/[?&]ink=/.test(url)) {
     url += (url.includes('?') ? '&' : '?') + 'ink=1';
   }

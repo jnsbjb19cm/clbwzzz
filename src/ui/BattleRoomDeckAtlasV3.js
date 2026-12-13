@@ -1,5 +1,7 @@
 import cardPartsUrl from '../../resources/img/cardParts.png?url';
 import { DeckSelectView } from './DeckSelectView.js';
+import { cardCategoryUrl } from './CardCategoryVisual.js';
+import { fitCardPortraits } from './BattleHandPortrait.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRoomDeckAtlasV3');
 // 交给 Vite 管理这张图集：生产构建时会自动复制到 dist/assets 并生成正确 URL，
@@ -114,18 +116,24 @@ function decorateFunctionIcons(view, root) {
     const frameName = FRAME_BY_LABEL[label] ?? 'cardType_1';
     const icon = footer.querySelector('i');
     if (!(icon instanceof HTMLElement)) return;
-    const style = atlasStyle(view, frameName);
-    if (!style) return;
+    const button = footer.closest('[data-bag-idx], [data-idx]');
+    const bagIndex = Number(button?.dataset.bagIdx ?? button?.dataset.idx);
+    const slot = Number.isInteger(bagIndex) ? view._cardInventory?.getSlots?.()?.[bagIndex] : null;
+    const card = slot ? view._db?.getById(slot.cardId) : null;
+    const iconUrl = cardCategoryUrl(card, frameName);
     icon.className = 'v3-card-function-icon v3-atlas-function-icon';
     icon.textContent = '';
     icon.setAttribute('aria-hidden', 'true');
-    icon.style.cssText = style;
+    icon.dataset.categoryVisual = 'colored';
+    icon.style.cssText = `--category-icon:url('${iconUrl}')`;
   });
 }
 
 function decorateAll(view, root) {
+  if (!root) return;
   decorateCardBackgrounds(view, root);
   decorateFunctionIcons(view, root);
+  fitCardPortraits(root, '.room-deck-ui-v3 img.v3-card-art');
 }
 
 export function installBattleRoomDeckAtlasV3() {
@@ -138,14 +146,14 @@ export function installBattleRoomDeckAtlasV3() {
   const previousDeck = DeckSelectView.prototype._renderDeckSlots;
   DeckSelectView.prototype._renderDeckSlots = function renderDeckSlotsWithAtlas(root) {
     const result = previousDeck.call(this, root);
-    decorateAll(this, root);
+    decorateAll(this, root.querySelector('#deck-slots-row'));
     return result;
   };
 
   const previousDrawer = DeckSelectView.prototype._renderDrawer;
   DeckSelectView.prototype._renderDrawer = function renderDrawerWithAtlas(root) {
     const result = previousDrawer.call(this, root);
-    decorateAll(this, root);
+    decorateAll(this, root.querySelector('#drawer-cards'));
     return result;
   };
 

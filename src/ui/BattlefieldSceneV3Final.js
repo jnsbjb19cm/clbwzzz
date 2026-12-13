@@ -158,6 +158,8 @@ function drawUnitsV3(ctx, engine) {
   this._v3VisualAudit.length = 0;
   const batch = this._unitDrawBatch ??= {alive: [], ground: [], foreground: [], aerial: [], layouts: new Map()};
   const {alive, ground, aerial, foreground, layouts} = batch;
+  const projectileSources = batch.projectileSources ??= new Map();
+  projectileSources.clear();
   alive.length = ground.length = aerial.length = foreground.length = 0;
   layouts.clear();
   for (const unit of engine.units) {
@@ -166,6 +168,7 @@ function drawUnitsV3(ctx, engine) {
     const layout = this.computeUnitLayout(engine, unit);
     if (!layout) continue;
     layouts.set(unit, layout);
+    if (engine.projectiles?.length) projectileSources.set(unit.uid, unit);
     if (isEffectivelyFlying(unit)) aerial.push(unit);
     else if (isDeferredTopLayerUnit(unit)) foreground.push(unit);
     else ground.push(unit);
@@ -182,7 +185,12 @@ function drawUnitsV3(ctx, engine) {
     if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
   }
 
-  this.drawProjectiles(ctx, engine);
+  this._projectileBatchEngine = engine;
+  try {
+    this.drawProjectiles(ctx, engine);
+  } finally {
+    this._projectileBatchEngine = null;
+  }
 
   for (const unit of aerial) {
     const layout = layouts.get(unit);

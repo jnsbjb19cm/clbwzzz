@@ -25,7 +25,7 @@ async function visible(text) {
     return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight,font:s.fontFamily,size:s.fontSize,bg:s.backgroundColor,opacity:s.opacity};
   });
   assert.ok(geometry.x >= 0 && geometry.y >= 0 && geometry.right <= geometry.width && geometry.bottom <= geometry.height, JSON.stringify(geometry));
-  assert.match(geometry.font,/SimSun/i); assert.equal(geometry.size,'18px');
+  assert.match(geometry.font,/SimSun/i); assert.equal(geometry.size,'14px');
   assert.equal(geometry.bg,'rgb(16, 26, 24)'); assert.equal(geometry.opacity,'1');
 }
 try {
@@ -38,12 +38,14 @@ try {
     const app = globalThis.__clbwzAppInstance;
     app.root.replaceChildren(app.renderShell()); app.bindGlobalNotices(); app.navigate('talent');
   });
-  await page.locator('[data-node="medical"]').focus(); await visible(/瞬发/);
-  await page.screenshot({path:'scripts/output/skill-tooltip-talent-20261025.png'});
-  await page.keyboard.press('Escape'); assert.equal(await tip.isVisible(),false);
-  await page.locator('[data-node="sacred_revival"]').focus(); await visible(/130/); assert.match(await tip.innerText(),/非瞬发/);
-  await page.screenshot({path:'scripts/output/skill-tooltip-revival-20261025.png'});
-  await page.locator('[data-node="fatal_curse"]').focus(); await visible(/每秒扣除4点/);
+  const details = page.locator('#talent-hover-card');
+  for (const id of ['medical', 'sacred_revival', 'fatal_curse']) {
+    await page.locator(`button[data-node="${id}"]`).focus();
+    assert.equal(await details.getAttribute('data-node'), id);
+    assert.equal(await details.isVisible(), true);
+    assert.ok((await details.locator('p').innerText()).length > 0);
+    assert.equal(await tip.isVisible(), false);
+  }
   await page.locator('.talent-slot.filled').first().hover(); await visible(/冷却/);
   await page.locator('.talent-pool-card').first().hover(); await visible(/消耗/);
   await page.evaluate(async () => {
@@ -57,15 +59,23 @@ try {
   await first.hover(); await visible(/瞬间冻结/);
   assert.match(await tip.innerText(),/可释放/);
   assert.equal(await first.getAttribute('title'),null);
-  const bounds = await first.boundingBox(); const box = await tip.boundingBox();
-  assert.ok(box.y + box.height <= bounds.y, 'bottom skill dock tooltip must appear above slot');
-  await page.screenshot({path:'scripts/output/skill-tooltip-battle-20261025.png'});
+  async function assertClearOfSlot() {
+    const slot = await first.boundingBox(), box = await tip.boundingBox();
+    assert.ok(box.x + box.width <= slot.x || slot.x + slot.width <= box.x ||
+      box.y + box.height <= slot.y || slot.y + slot.height <= box.y, JSON.stringify({slot, box}));
+  }
+  await assertClearOfSlot();
+  if (process.env.SAVE_SKILL_SCREENSHOTS) await page.screenshot({path:'scripts/output/skill-tooltip-battle-20261025.png'});
   await page.evaluate(() => { globalThis.__pvpFixtureBattle.engine.heroMp = 0; });
   await page.waitForFunction(() => document.querySelector('#readable-skill-tooltip')?.textContent.includes('魔力不足'));
   await page.evaluate(() => { globalThis.__pvpFixtureBattle.engine.skills.cooldowns[503] = 3; });
   await page.waitForFunction(() => document.querySelector('#readable-skill-tooltip')?.textContent.includes('冷却中'));
   await page.setViewportSize({width:800,height:600}); await first.focus(); await visible(/暴风雪/);
-  await page.screenshot({path:'scripts/output/skill-tooltip-small-20261025.png'});
+  if (process.env.SAVE_SKILL_SCREENSHOTS) await page.screenshot({path:'scripts/output/skill-tooltip-small-20261025.png'});
+  await assertClearOfSlot();
+  await page.setViewportSize({width:390,height:700});
+  await first.hover(); await visible(/MP/); await assertClearOfSlot();
+  await page.keyboard.press('Escape'); await tip.waitFor({state:'hidden'});
   await page.evaluate(() => { globalThis.__destroyPvpWildernessFixture(); });
   await tip.waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);

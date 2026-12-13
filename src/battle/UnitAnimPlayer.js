@@ -431,7 +431,10 @@ function resolveAerialAnimState(unit, pack) {
 }
 
 export function resolveUnitAnimState(unit, engine) {
+  if (!unit.alive && unit._mineDetonated && engine.time < unit._deathUntil) return 'attacking';
   if (!unit.alive) return 'death';
+  // A mine never performs repeat normal attacks while waiting for contact.
+  if (Number(unit.cardId) === 61) return 'default';
   // 优先使用由引擎临时强制的动画状态(比如首触眩晕动画)
   if (unit._forcedAnimState && engine.time < (unit._forcedAnimUntil ?? 0)) {
     return unit._forcedAnimState;
@@ -911,6 +914,7 @@ export class UnitAnimPlayer {
   draw(ctx, unit, engine, boxX, boxY, boxW, boxH, {
     flipX = false, footY = null, advanceClock = true,
   } = {}) {
+    if (unit._mineDetonated && !unit.alive && engine.time >= unit._deathUntil) return false;
     const key = String(unit.res);
     if (skipAnimRes?.has(key)) return false;
     let pack = this.ready.get(key) ?? resolvedPacks.get(key);
@@ -932,6 +936,9 @@ export class UnitAnimPlayer {
 
     const clockKey = `${unit.uid}:${state}`;
     let clock = this.clocks.get(clockKey) ?? 0;
+    if (unit._mineDetonated && !unit.alive) {
+      clock = Math.max(0, engine.time - unit._deathAnimStartedAt);
+    }
     let frameDelta = 0;
     if (advanceClock) {
       const now = unitAnimationTime(engine);

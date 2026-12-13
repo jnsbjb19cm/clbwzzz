@@ -165,7 +165,7 @@ function decorateSnapshot(battle, snapshot) {
     data.neutral = Boolean(unit?.pvpNeutral || data.team === 'neutral');
     data.animState = unit ? resolveAnimState(battle, unit) : (data.state || 'default');
     data.animUntil = unit ? round2(activeAnimUntil(battle, unit, data.animState)) : now;
-    data.attackToken = unit ? Math.round(Number(unit._attackAnimUntil || 0) * 1000) : 0;
+    data.attackToken = unit ? Math.round(Number(unit._attackInstanceTokenTime ?? unit._attackAnimUntil ?? 0) * 1000) : 0;
     data.jumpToken = unit ? Math.round(Number(unit._jumpUntil || 0) * 1000) : 0;
     data.forcedToken = unit ? Math.round(Number(unit._forcedAnimUntil || 0) * 1000) : 0;
     data.burrowTargetCol = unit?._burrowTargetCol ?? null;
@@ -277,7 +277,7 @@ export function installPvpCombatPolishFinal() {
       neutral: Boolean(unit.pvpNeutral || unit.team === 'neutral'),
       animState,
       animUntil: round2(activeAnimUntil(this, unit, animState)),
-      attackToken: Math.round(Number(unit._attackAnimUntil || 0) * 1000),
+      attackToken: Math.round(Number(unit._attackInstanceTokenTime ?? unit._attackAnimUntil ?? 0) * 1000),
       jumpToken: Math.round(Number(unit._jumpUntil || 0) * 1000),
       forcedToken: Math.round(Number(unit._forcedAnimUntil || 0) * 1000),
       burrowTargetCol: unit._burrowTargetCol ?? null,

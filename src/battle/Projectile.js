@@ -193,6 +193,11 @@ export class Projectile {
 }
 
 /* ── splash helper ── */
+export function skipsNeutralPrimary(trajectory, sourceRes, target) {
+  return (target?.pvpNeutral === true || target?.team === 'neutral')
+    && (trajectory === 'parabola' || Number(sourceRes) === 54);
+}
+
 function isProjectileTarget(proj, unit, engine) {
   if (typeof engine?.isProjectileCollisionTarget === 'function') {
     return engine.isProjectileCollisionTarget(proj, unit);
@@ -201,7 +206,7 @@ function isProjectileTarget(proj, unit, engine) {
     && unit.team !== proj.owner
     && !unit.isLowTarget?.()
     && !unit.isTunnelProtected?.()
-    && !(proj.trajectory === 'parabola' && unit.pvpNeutral === true)
+    && !skipsNeutralPrimary(proj.trajectory, proj.sourceRes, unit)
     && projectileCanHitTargetLayer(proj, unit);
 }
 
@@ -214,7 +219,7 @@ function splashVictims(proj, primary, engine) {
   const es = engine.units.filter(u => {
     if (!u?.alive || u.team === proj.owner || u.isLowTarget?.() || u.isTunnelProtected?.()) return false;
     // 溅射可以命中中立障碍；主动弹道仍然由 isProjectileTarget 决定。
-    if (proj.trajectory === 'parabola' && u.pvpNeutral === true) return projectileCanHitTargetLayer(proj, u);
+    if (skipsNeutralPrimary(proj.trajectory, proj.sourceRes, u)) return projectileCanHitTargetLayer(proj, u);
     return isProjectileTarget(proj, u, engine);
   });
   const check = (u) => {

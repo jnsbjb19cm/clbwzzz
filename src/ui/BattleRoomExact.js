@@ -39,7 +39,7 @@ function syncRoomLabels(room) {
   // Reference UI shows one fixed title only. Room id remains available in
   // #room-id-display for chat/socket logic but must not leak into the visible title.
   const title = room.querySelector('.room-title-text');
-  if (title) title.textContent = '房间';
+  if (title && title.textContent !== '房间') title.textContent = '房间';
 
   // 2026-09-11：原来会给非 PVP/PVE 房间硬拼一个「[简单]」，与真实难度无关
   // （BOSS 房间标题已经是「BOSS名：难度」，PVE 又没有真实难度字段），所以不再追加。

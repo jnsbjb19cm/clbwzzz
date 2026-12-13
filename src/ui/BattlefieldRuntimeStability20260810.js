@@ -402,8 +402,10 @@ function installFinalRenderer() {
     for (const projectile of engine?.projectiles ?? []) {
       if (!projectile?.launched) continue;
       const visual = stableProjectileState(projectile);
-      const sourceUnit = engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
-      const sourceLayout = sourceUnit ? this.computeUnitLayout(engine, sourceUnit) : null;
+      const batch = this._projectileBatchEngine === engine ? this._unitDrawBatch : null;
+      const sourceUnit = batch?.projectileSources.get(projectile.sourceUid)
+        ?? engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
+      const sourceLayout = sourceUnit ? batch?.layouts.get(sourceUnit) ?? this.computeUnitLayout(engine, sourceUnit) : null;
       const source = sourceLayout
         ? projectileMuzzle(this, sourceUnit, sourceLayout, projectile)
         : {
