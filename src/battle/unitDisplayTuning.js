@@ -1,4 +1,5 @@
-import { SpriteAtlas } from '../core/SpriteAtlas.js';
+﻿import { SpriteAtlas } from '../core/SpriteAtlas.js';
+import { CELL_W } from './BattleConfig.js';
 
 /** unit.res 来自卡牌为字符串，统一成数字再查表/Set */
 export function resNum(resOrUnit) {
@@ -34,7 +35,7 @@ export const RES_DRAW_SCALE = {
   19: 1.40,
   20: 0.72,
   21: 1.14,
-  22: 0.88,
+  22: 1.0,
   23: 0.82,
   24: 0.86,
   25: 1.14,
@@ -302,40 +303,27 @@ if (typeof window !== 'undefined') {
     return { res: Number(res), value: applied ?? RES_DRAW_SCALE[Number(res)] };
   };
 }
-/**
- * 2026-10-10（指定）：「品质圆盘就是 resources/img/quality-common.png 这类 quality_xxx 图片」，
- * 并且「星星位于品质底盘的 2/3 圆圈处，血条要在品质圆盘切线的位置」—— 按**真图**对齐。
- *
- * 真图由 BattleQualityHaloFix20260908 的 paintQualityDisc() 绘制：
- *   · quality-{poor,common,fine,excellent,perfect}.png 实测都是 1448x1086（比例 0.75）
- *   · DISPLAY_WIDTH = 112 → 画出来是 112 x 84
- *   · 绘制方式：以 (cx, footY + 1) 为**中心**居中绘制
- * 图片有透明留白，切线与星星必须按下方记录的可见圆盘边界计算，不能直接使用图片外框。
- *
- * 说明：这里**不再**用 circleSize 去近似（那是我早期按几何猜的，跟真图对不上），
- * circleSize 参数保留兼容；craftQuality 用于匹配对应原图的可见边界。
- */
-export const QUALITY_DISC_WIDTH = 112 * 0.85; // 品质图缩小 15%；星星与相切血条同步使用这份几何。
-export const QUALITY_DISC_ASPECT = 0.75;    // 五张 quality-*.png 实测 1448x1086
-
-// Visible alpha bounds (alpha >= 32) of the five original 1448x1086 textures.
-// Transparent padding is not part of the oval and must not move the HP bar.
+// Alpha bounds of the original ordinary textures and the tightly cropped 154 × 76 discs.
+export const QUALITY_DISC_WIDTH = CELL_W * 1.2; // One circle larger than the card tangent, fixed for every card.
+export const PEDESTAL_SCREEN_TILT_Y = 0.95; // Screen-facing tilt; keep enough height to read as a disc.
+const EXTRACTED_BOUNDS = [5 / 154, 149 / 154, 4 / 76, 72 / 76];
 const QUALITY_DISC_VISIBLE_BOUNDS = {
   1: [.0939, .9275, .2357, .8066],
   2: [.0981, .9268, .2320, .8029],
-  3: [.0994, .9088, .2284, .7772],
-  4: [.0988, .9254, .2256, .7956],
-  5: [.1008, .9157, .2265, .7864],
 };
 
-export function qualityPedestalGeometry(cx, footY, _circleSize, craftQuality = 1) {
+export function qualityPedestalGeometry(cx, footY, circleSize, craftQuality = 1) {
+  const extracted = Number(craftQuality) >= 3;
+  // One fixed pedestal width for every card. Never scale it from unit artwork size.
   const width = QUALITY_DISC_WIDTH;
-  const height = width * QUALITY_DISC_ASPECT;
-  const [left, right, top, bottom] = QUALITY_DISC_VISIBLE_BOUNDS[craftQuality] ?? QUALITY_DISC_VISIBLE_BOUNDS[1];
+  const height = width * (extracted ? 76 / 154 : .75) * PEDESTAL_SCREEN_TILT_Y;
+  const [left, right, top, bottom] = extracted
+    ? EXTRACTED_BOUNDS : QUALITY_DISC_VISIBLE_BOUNDS[craftQuality] ?? QUALITY_DISC_VISIBLE_BOUNDS[2];
   const imageCenterY = (Number(footY) || 0) + 1;
   const centerY = imageCenterY + height * ((top + bottom) / 2 - .5);
   const ry = height * (bottom - top) / 2;
   return {
+    width, height,
     cx: cx + width * ((left + right) / 2 - .5),
     centerY,
     rx: width * (right - left) / 2,

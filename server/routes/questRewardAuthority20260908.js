@@ -114,6 +114,29 @@ async function readProfile(userId) {
   `, [userId]);
 }
 
+questRewardAuthorityRouter20260908.get('/quests/claimed', async (req, res) => {
+  try {
+    await ensureClaimTable();
+    const rows = await db.all(
+      'SELECT category, quest_id AS storageId, claimed_at AS claimedAt FROM player_quest_reward_claims WHERE user_id=?',
+      [Number(req.user.id)],
+    );
+    const claims = rows.map((row) => {
+      const raw = String(row.storageId || '');
+      const at = raw.lastIndexOf('@');
+      return {
+        category: String(row.category || ''),
+        questId: at > 0 ? raw.slice(0, at) : raw,
+        period: at > 0 ? raw.slice(at + 1) : 'permanent',
+        claimedAt: row.claimedAt,
+      };
+    });
+    return res.json({ ok: true, claims });
+  } catch (error) {
+    return res.status(400).json({ message: error?.message || '读取领取记录失败' });
+  }
+});
+
 questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res) => {
   const userId = Number(req.user.id);
   try {

@@ -68,6 +68,19 @@ function emitTeamChat(io, room, team, event, entry) {
  * - team：仅同队玩家，不进入公开 room.chat，避免后续 room:snapshot 泄漏给敌方
  * - system：只读，客户端不得伪造系统消息
  */
+
+const CHAT_COOLDOWN_MS = 1000;
+function chatCooldownBlocked(socket, ack) {
+  const now = Date.now();
+  const last = Number(socket.__lastChatAt) || 0;
+  if (now - last < CHAT_COOLDOWN_MS) {
+    ackError(ack, new Error('发言太频繁，请稍后再试'));
+    return true;
+  }
+  socket.__lastChatAt = now;
+  return false;
+}
+
 export function installBattleChatService(io) {
   io.on('connection', (socket) => {
     socket.on('room:chat:v2', (payload = {}, ack) => {
@@ -80,6 +93,7 @@ export function installBattleChatService(io) {
         if (!text) throw new Error('消息不能为空');
         // 2026-09-11：服务端权威过滤，客户端被绕过也发不出违规词。
         if (containsBlockedWord(text)) throw new Error('消息包含违规词汇，已拦截');
+        if (chatCooldownBlocked(socket, ack)) return;
 
         const channel = String(payload.channel || 'current').toLowerCase();
         if (channel === 'system') throw new Error('系统频道为只读频道');
@@ -113,6 +127,7 @@ export function installBattleChatService(io) {
         const text = String(payload.text || '').trim().slice(0, 200);
         if (!text) throw new Error('消息不能为空');
         if (containsBlockedWord(text)) throw new Error('消息包含违规词汇，已拦截');
+        if (chatCooldownBlocked(socket, ack)) return;
 
         const { room, spectator } = resolved;
         const entry = roomChatEntry(socket, room, text, { channel: 'current', spectator });

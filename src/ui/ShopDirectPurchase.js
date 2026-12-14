@@ -58,7 +58,7 @@ export function openShopDirectPurchase(view, root, product, trigger) {
       if (result.purchased === requested) {
         submitting = false;
         dialog.close();
-        view.toast(root, `已购买：${product.name} ×${result.purchased} 份`);
+        view.toast(root, `已购买：${product.name} ×${result.purchased} 份${result.lastCardName ? ` · 获得「${result.lastCardName}」` : ''}`);
         return;
       }
       input.value = String(requested - result.purchased);

@@ -40,6 +40,7 @@ export function resolveSkillResourceId(skillId) {
 }
 
 export const SKILL_PLAYBACK_RATE = 0.72;
+export const FIREBIRD_VISUAL_SECONDS = 6.85;
 export const ICE_WHEEL_TRAIL_SECONDS = 2;
 
 // Coordinates inside the exported frame, not an offset in battlefield cells.
@@ -63,6 +64,7 @@ export function getElementArrowImpactTime(skillId) {
 
 export function getSkillVisualDuration(skillId, fallback = 0.9) {
   const id = Number(skillId);
+  if (id === 537) return FIREBIRD_VISUAL_SECONDS;
   if (id === 526) return 0.52;
   if (id === 527) return 2.40;
   if (id === 528) return 0.68;
@@ -88,14 +90,6 @@ export const FULLSCREEN_MIRROR_ENEMY = true;
 /** 尾段「播完直接消失」的全屏技能（陨石雨的陨石坑不能跟着淡出）。 */
 export const SKILL_HARD_CUT_TAIL = Object.freeze([517]);
 
-/**
- * 幻火鸟(537) 没有自己的素材（没有 537.png），按需求用**陨石雨的陨石坑**表现：
- * 只取 517 的陨石坑尾段帧（27~50），不带陨石，并沿用陨石雨原来的坑淡出。
- */
-export const SKILL_CRATER_OVERLAY = Object.freeze({
-  537: { sourceSkillId: 517, frameStart: 27, frameEnd: 50 },
-});
-
 export function fullScreenMirrorEnemy() {
   const override = globalThis.__clbwzFullScreenMirrorEnemy;
   return typeof override === 'boolean' ? override : FULLSCREEN_MIRROR_ENEMY;
@@ -115,11 +109,8 @@ export function fullScreenHardCutTail(skillId) {
   return SKILL_HARD_CUT_TAIL.includes(Number(skillId));
 }
 
-/** 幻火鸟这类「借别的技能尾段当本体」的技能配置，没有就返回 null。 */
-export function getCraterOverlay(skillId) {
-  const found = SKILL_CRATER_OVERLAY[Number(skillId)];
-  return found ? { ...found } : null;
-}
+// Retained for the skill asset inspection tool. No skill currently borrows a crater.
+export function getCraterOverlay() { return null; }
 
 /**
  * 重复播放类技能：非最后一轮要跳过的尾帧数。
@@ -149,7 +140,7 @@ export const FULLSCREEN_COVER_SCALE = 0.72;
 
 /**
  * 个别技能的相对比例（乘在基准值上）。陨石雨(517) 反馈仍偏大，再小一档：
- * 0.8333 × 0.72 ≈ 0.6。幻火鸟(537) 借的是 517 的素材，会跟随同一缩放。
+ * 0.8333 × 0.72 ≈ 0.6。
  *
  * 用相对比例而不是绝对值，是为了让设置页的滑条仍然能整体缩放（否则单独写死的技能不会跟着动）。
  */
@@ -212,6 +203,7 @@ export function getSkillResolutionDelay(skillId, fallback = 0.9) {
   const id = Number(skillId);
   // 圣盾术改为 1 秒吟唱，不再走即时技能分支。
   if (id === 518) return 1.0;
+  if (id === 537) return getSkillAnimationDuration(id, fallback);
   if (INSTANT_SKILL_IDS.includes(id)) return 0;
   if (id === 527 || id === 528) return getElementArrowImpactTime(id);
   // 神圣复苏不是瞬发；缺少独立素材时也保留完整的施法等待。

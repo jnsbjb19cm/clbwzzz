@@ -1,5 +1,6 @@
 import { BattleView } from './BattleView.js';
 import { cardFunctionIcon } from '../data/cardFunctionIcon.js';
+import { cardCategoryUrl } from './CardCategoryVisual.js';
 import { cardStarRows } from './CardStarRows.js';
 import { bindBattleHandTooltip } from './BattleHandTooltip.js';
 import {
@@ -16,48 +17,6 @@ import {
 
 const PATCH_FLAG = Symbol.for('clbwzzz.exactBattleHandInstalled');
 
-/* ---- 手牌卡牌闪烁(card-flicker，对应 AS BattleCard.updateFlicker)----
- * AS 原版：卡牌可出(不在 CD、可部署)时在卡面上循环播放 card1 图集
- * card-flicker0001~0060 共 16 帧(12fps)；不可出时移除覆盖层。
- * 这里用 .slot-flicker 覆盖层 + rAF 按帧切换 background-position 复刻。 */
-const FLICKER_URL = '/atlas/card1.png';
-const FLICKER_FPS = 12;
-let flickerRafId = null;
-
-function flickerFrameStyle(frame, atlasSize = 2048) {
-  const xRange = Math.max(1, atlasSize - frame.width);
-  const yRange = Math.max(1, atlasSize - frame.height);
-  return {
-    backgroundImage: `url('${FLICKER_URL}')`,
-    backgroundSize: `${((atlasSize / frame.width) * 100).toFixed(5)}% ${((atlasSize / frame.height) * 100).toFixed(5)}%`,
-    backgroundPosition: `${((frame.x / xRange) * 100).toFixed(5)}% ${((frame.y / yRange) * 100).toFixed(5)}%`,
-  };
-}
-
-function ensureHandFlickerLoop(view) {
-  if (flickerRafId != null) return;
-  const frames = (view.db?.atlases?.card1?.sprites ?? [])
-    .filter((s) => String(s.name).startsWith('card-flicker'))
-    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  if (!frames.length) return;
-  const styles = frames.map(frame => flickerFrameStyle(frame));
-  let previousIndex = -1;
-  const start = performance.now();
-  const tick = (now) => {
-    const idx = Math.floor((now - start) / (1000 / FLICKER_FPS)) % frames.length;
-    if (idx !== previousIndex) {
-      previousIndex = idx;
-      const st = styles[idx];
-      for (const el of document.querySelectorAll('#hand .slot-flicker')) {
-        el.style.backgroundImage = st.backgroundImage;
-        el.style.backgroundSize = st.backgroundSize;
-        el.style.backgroundPosition = st.backgroundPosition;
-      }
-    }
-    flickerRafId = requestAnimationFrame(tick);
-  };
-  flickerRafId = requestAnimationFrame(tick);
-}
 
 function escapeAttr(value) {
   return String(value ?? '')
@@ -125,7 +84,7 @@ function renderCardSlot(view, entry, handIndex) {
         <span class="slot-bg" aria-hidden="true"></span>
         <img class="slot-portrait" src="/sprites/cards/${card.spriteRes}.png" alt="${escapeAttr(label)}" draggable="false" />
         ${cardStarRows(stars, 'slot-stars')}
-        ${canDrag ? '<span class="slot-flicker" aria-hidden="true"></span>' : ''}
+        <span class="slot-flicker" aria-hidden="true"></span>
       </span>
       <span class="slot-meta">
         <span class="slot-cost" aria-label="消耗${Number(card.cost) || 0}">
@@ -133,7 +92,7 @@ function renderCardSlot(view, entry, handIndex) {
           <b>${Number(card.cost) || 0}</b>
         </span>
         <span class="slot-function" aria-label="${functionMeta.label}">
-          <img src="/sprites/parts/${functionMeta.part}.png" alt="" draggable="false" />
+          <img src="${cardCategoryUrl(card, functionMeta.part)}" alt="" draggable="false" />
         </span>
       </span>
     </button>
@@ -148,7 +107,6 @@ export function installExactBattleHand() {
     const key = this.getHandKey();
     if (key === this.lastHandKey) return;
     this.lastHandKey = key;
-    ensureHandFlickerLoop(this);
 
     const hand = root?.querySelector?.('#hand');
     if (!hand || !this.engine) return;

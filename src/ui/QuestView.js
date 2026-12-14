@@ -62,19 +62,57 @@ function applyBackfillOnce(state){
   state._extra=state._extra||{};state._extra.questBackfillV13=true;
   return state;
 }
+
+const NEW_TASK_BACKFILL = Object.freeze({
+  dq8:'totalSkillCasts',dq9:'totalShopBuys',dq10:'totalWheelSpins',dq11:'totalMaterialCombines',
+  dq12:'totalCrafts',dq14:'totalWorldChats',dq15:'totalAdventureAttempts',
+  wq7:'totalSkillCasts',wq8:'totalShopBuys',wq9:'totalWheelSpins',wq10:'totalMaterialCombines',
+  wq11:'totalFriendAdds',wq12:'totalWorldChats',
+});
+function backfillNewTasksOnce(state){
+  const markerKey='newQuestBackfill20261214b';
+  if(state._extra?.[markerKey])return state;
+  const extra=state._extra||{};
+  const hasHistory=Object.values(NEW_TASK_BACKFILL).some((key)=>Number(extra[key])>0);
+  if(!hasHistory)return state;
+  for(const [category,group] of [['daily',QUEST_GROUPS.daily],['weekly',QUEST_GROUPS.weekly]]){
+    const progress=state[category+'Progress']||{};
+    const claimed=state[category+'Claimed']||[];
+    for(const quest of group||[]){
+      const counter=NEW_TASK_BACKFILL[quest.id];
+      if(!counter||claimed.includes(quest.id))continue;
+      const total=Math.max(0,Number(extra[counter])||0);
+      if(total>Number(progress[quest.id]||0))progress[quest.id]=Math.min(Number(quest.goal||0),total);
+    }
+    state[category+'Progress']=progress;
+  }
+  state._extra=extra;state._extra[markerKey]=true;
+  return state;
+}
+
+function finalizeLoadedState(state){
+  const markerKey='newQuestBackfill20261214b';
+  const needsBackfill=!state._extra?.[markerKey];
+  const filled=backfillNewTasksOnce(state);
+  if(needsBackfill && filled._extra?.[markerKey]){
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(filled));}catch{}
+  }
+  return filled;
+}
+
 function loadState(){
   try{
     const current=localStorage.getItem(STORAGE_KEY);
-    if(current)return applyBackfillOnce(normalizeState(JSON.parse(current)));
+    if(current)return finalizeLoadedState(applyBackfillOnce(normalizeState(JSON.parse(current))));
     for(const key of OLD_STORAGE_KEYS){
       const raw=localStorage.getItem(key);
       if(!raw)continue;
       const migrated=migrateLegacyState(JSON.parse(raw));
       localStorage.setItem(STORAGE_KEY,JSON.stringify(migrated));
-      return applyBackfillOnce(migrated);
+      return finalizeLoadedState(applyBackfillOnce(migrated));
     }
   }catch{}
-  return applyBackfillOnce(defaultState());
+  return finalizeLoadedState(applyBackfillOnce(defaultState()));
 }
 function saveState(state){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mergeQuestState(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'), normalizeState(state))));window.dispatchEvent(new CustomEvent('clbwz:quest-state'));}catch{}}
 function escaped(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -309,6 +347,45 @@ export class QuestView{
     root.querySelector('#quest-category-rail').innerHTML=CATEGORIES.map((c)=>'<button type="button" class="quest-category-btn" data-category="'+c.id+'"><strong>'+c.label+'</strong><small>'+c.subtitle+'</small></button>').join('');
     root.querySelectorAll('.quest-category-btn').forEach((b)=>b.addEventListener('click',()=>{audio.playSfx('click');this.category=b.dataset.category;this.renderContent(root);}));
     this.renderContent(root);
+    void this.hydrateQuestProgressFromDatabase(root);
+    void this.syncQuestClaimsFromDatabase(root);
+  }
+
+  async hydrateQuestProgressFromDatabase(root){
+    const token=authStore.token;
+    if(!token||!authStore.isLoggedIn?.())return;
+    try{
+      const remote=await authStore.api.get('/player/state/quest');
+      if(token!==authStore.token||!remote?.state||typeof remote.state!=='object')return;
+      const local=(()=>{try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');}catch{return{};}})();
+      const merged=mergeQuestState(remote.state,local);
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(normalizeState(merged)));
+      if(root?.isConnected&&root.querySelector('.quest-page'))this.renderContent(root);
+    }catch{}
+  }
+
+  async syncQuestClaimsFromDatabase(root){
+    const token=authStore.token;
+    if(!token||!authStore.isLoggedIn?.())return;
+    try{
+      const data=await authStore.api.get('/player/quests/claimed');
+      if(token!==authStore.token||!Array.isArray(data?.claims))return;
+      const state=loadState();
+      let changed=false;
+      for(const claim of data.claims){
+        const category=String(claim?.category||'');
+        const key=category+'Claimed';
+        if(!Array.isArray(state[key]))state[key]=[];
+        if(claim?.period&&claim.period!=='permanent'&&claim.period!==questPeriodKey(category))continue;
+        const id=String(claim?.questId||'');
+        if(!id||state[key].some(value=>String(value)===id))continue;
+        state[key].push(id);changed=true;
+      }
+      if(changed){
+        saveState(state);
+        if(root?.isConnected&&root.querySelector('.quest-page'))this.renderContent(root);
+      }
+    }catch{}
   }
 
   entries(){
@@ -317,7 +394,25 @@ export class QuestView{
     if(['daily','weekly','achievement','challenge'].includes(this.category))return raw;
     return visibleQuests(this.category,this.state,raw);
   }
+  static claimableRewardCount(playerLevel = 1) {
+    const state = loadState();
+    const level = Math.max(1, Math.floor(Number(playerLevel) || 1));
+    if (level > Number(state._lastPlayerLevel || 0)) state._lastPlayerLevel = level;
+    syncCumulativeProgress(state, ownedItemCount);
+    let count = 0;
+    for (const [category, quests] of Object.entries(QUEST_GROUPS)) {
+      count += quests.filter(q => requirementsMet(state, category, q)
+        && !(state[category + 'Claimed'] || []).includes(q.id)
+        && Number(state[category + 'Progress']?.[q.id] || 0) >= q.goal).length;
+    }
+    return count;
+  }
+
   static hasClaimableReward(playerLevel = 1) {
+    return this.claimableRewardCount(playerLevel) > 0;
+  }
+
+  static legacyHasClaimableReward(playerLevel = 1) {
     const state = loadState();
     // 2026-10-23：徽章轮询时也把玩家等级同步进来，避免升级后要打开任务面板才刷新等级类任务。
     const level = Math.max(1, Math.floor(Number(playerLevel) || 1));
@@ -325,12 +420,14 @@ export class QuestView{
       state._lastPlayerLevel = level;
     }
     syncCumulativeProgress(state, ownedItemCount);
+    // 主城「任务」角标只反映普通任务是否完成可领；等级奖励有独立的等级页，
+    // 不能因为一批未领取的等级奖励让角标永久亮着。
     for (const [category, quests] of Object.entries(QUEST_GROUPS)) {
       if (quests.some(q => requirementsMet(state, category, q)
         && !(state[category + 'Claimed'] || []).includes(q.id)
         && Number(state[category + 'Progress']?.[q.id] || 0) >= q.goal)) return true;
     }
-    return LEVEL_REWARDS.some(q => Number(playerLevel) >= q.lv && !state.levelClaimed.includes(q.lv));
+    return false;
   }
   stateFor(entry){
     if(this.category==='level'){

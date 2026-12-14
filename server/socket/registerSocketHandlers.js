@@ -245,6 +245,19 @@ export function registerSocketHandlers(io) {
       } catch (error) { ackError(ack, error); }
     });
 
+    
+const CHAT_COOLDOWN_MS = 1000;
+function chatCooldownBlocked(socket, ack) {
+  const now = Date.now();
+  const last = Number(socket.__lastChatAt) || 0;
+  if (now - last < CHAT_COOLDOWN_MS) {
+    ackError(ack, new Error('发言太频繁，请稍后再试'));
+    return true;
+  }
+  socket.__lastChatAt = now;
+  return false;
+}
+
     socket.on('lobby:chat', async (payload = {}, ack) => {
       const text = String(payload.text || '').trim().slice(0, 200);
       const channel = ['current', 'world', 'guild', 'private'].includes(payload.channel)
@@ -253,6 +266,7 @@ export function registerSocketHandlers(io) {
       if (!text) return ackError(ack, new Error('消息不能为空'));
       // 2026-09-11：服务端权威过滤（大厅/世界/公会/私聊共用）。
       if (containsBlockedWord(text)) return ackError(ack, new Error('消息包含违规词汇，已拦截'));
+      if (chatCooldownBlocked(socket, ack)) return;
       const senderId = Number(socket.user.id);
       const message = {
         nickname: socket.user.nickname || socket.user.username,
@@ -296,6 +310,7 @@ export function registerSocketHandlers(io) {
         if (containsBlockedWord(String(payload.text || ''))) {
           return ackError(ack, new Error('消息包含违规词汇，已拦截'));
         }
+        if (chatCooldownBlocked(socket, ack)) return;
         const result = roomManager.addChat(userId, payload.text);
         io.to(`room:${result.room.id}`).emit('room:chat', result.message);
         ackOk(ack, { message: result.message });

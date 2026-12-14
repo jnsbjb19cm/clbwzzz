@@ -15,10 +15,9 @@ const SAMPLE_MS = 500;
 
 function battleView() {
   try {
-    const view = document.querySelector('.battlefield-wrap')?.__battleView
-      ?? globalThis.__activeBattleWorldView
-      ?? null;
-    return view;
+    const field = document.querySelector('.battlefield-wrap');
+    if (!field || !field.getClientRects().length) return null;
+    return field.__battleView ?? field.closest('.game-container')?.__battleView ?? null;
   } catch {
     return null;
   }

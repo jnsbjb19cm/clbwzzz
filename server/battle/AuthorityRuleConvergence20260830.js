@@ -38,9 +38,11 @@ function installForBattleClass(BattleClass) {
   if (!BattleClass?.prototype) return;
 
   const previousSetSkillLoadout = BattleClass.prototype.setSkillLoadout;
-  BattleClass.prototype.setSkillLoadout = function setSkillLoadoutServerOwned(userId, loadout, _clientMaxMp) {
-    // 服务器没有持久化天赋资料前，客户端不得自行声明 maxMp。
-    return previousSetSkillLoadout.call(this, userId, loadout, HERO_MP_MAX);
+  BattleClass.prototype.setSkillLoadout = function setSkillLoadoutServerOwned(userId, loadout, serverMaxMp) {
+    // The PVP/COOP handler supplies maxMp from the persisted hero_skills document.
+    // Never take this number directly from the browser payload.
+    const trustedMaxMp = Math.max(HERO_MP_MAX, Math.min(500, Math.round(Number(serverMaxMp) || HERO_MP_MAX)));
+    return previousSetSkillLoadout.call(this, userId, loadout, trustedMaxMp);
   };
 
   BattleClass.prototype.publicDeployCooldowns = function publicDeployCooldownsForUser(userId) {

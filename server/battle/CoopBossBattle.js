@@ -630,9 +630,10 @@ export class CoopBossBattle {
   setSkillLoadout(userId, loadout, maxMp = HERO_MP_MAX) {
     if (!this.teamOf(userId)) throw new Error('你不是本房间玩家');
     const state = this.skillStateOf(userId);
+    const wasFull = state.mp >= Number(state.maxMp || HERO_MP_MAX) - 0.001;
     state.loadout = normalizeSkillLoadout(this.db, loadout);
     state.maxMp = Math.max(HERO_MP_MAX, Math.min(500, Math.round(Number(maxMp) || HERO_MP_MAX)));
-    state.mp = Math.min(state.maxMp, state.mp);
+    state.mp = wasFull ? state.maxMp : Math.min(state.maxMp, state.mp);
     return this.publicSkillState(userId);
   }
 
@@ -1135,6 +1136,7 @@ export class CoopBossBattle {
       ...(unit._rebirthUntil != null ? { rebirthUntil: round2(unit._rebirthUntil) } : {}),
       deathStartedAt: unit._deathAnimStartedAt == null ? null : round2(unit._deathAnimStartedAt),
       deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
+      ...(unit._mineDetonated ? { mineDetonated: true } : {}),
       ownerUserId: unit.pvpOwnerUserId ?? null,
       state,
       animState: state,

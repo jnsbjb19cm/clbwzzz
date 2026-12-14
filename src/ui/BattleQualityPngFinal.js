@@ -1,12 +1,13 @@
-import { BattleRenderer } from '../battle/BattleRenderer.js';
+﻿import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { paintQualityDisc } from './BattleQualityHaloFix20260908.js';
 
 const FLAG = Symbol.for('clbwzzz.battleQualityPngFinal');
 
-function drawPngPedestal(ctx, unit, layout) {
+function drawPngPedestal(ctx, unit, layout, engine) {
   if (!ctx || !layout || layout.isDying) return;
-  paintQualityDisc(ctx, Number(layout.cx) || 0, (Number(layout.footY) || 0) + 1,
-    unit?.craftQuality ?? 1);
+  const x = Number(layout.cx) || 0;
+  const y = (Number(layout.footY) || 0) + 1;
+  paintQualityDisc(ctx, x, y, unit?.craftQuality ?? 1, layout.circleSize);
 }
 
 export function installBattleQualityPngFinal() {

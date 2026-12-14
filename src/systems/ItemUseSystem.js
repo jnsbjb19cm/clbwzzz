@@ -134,7 +134,7 @@ export class ItemUseSystem {
   }
 
   parseDescRewards(item) {
-    const d = item.desc ?? '', g = d.match(/(\d+)\s*金币/), gm = d.match(/(\d+)\s*红钻/), h = d.match(/(\d+)\s*点?荣誉/);
+    const d = item.desc ?? '', g = d.match(/(\d+)\s*金币/), gm = d.match(/(\d+)\s*钻石/), h = d.match(/(\d+)\s*点?荣誉/);
     const out = {}; if (g) out.gold = Number(g[1]); if (gm) out.gem = Number(gm[1]); if (h) out.honor = Number(h[1]);
     return Object.keys(out).length ? out : null;
   }

@@ -52,3 +52,38 @@ body .talent-tree-v2 #talent-slots .talent-unequip {min-width:18px;min-height:18
 body .talent-tree-v2 :is(#talent-slots,#talent-pool) .talent-skill-icon,
 body .talent-tree-v2 :is(#talent-slots,#talent-pool) .talent-skill-icon img {display:block;width:30px;height:30px;object-fit:contain}
 body .talent-tree-v2 #talent-slots strong {font-size:12px;line-height:1.2}
+
+
+/* 天赋页标题：去掉说明，标题居中加粗。 */
+body .talent-tree-v2 .talent-header .talent-title {
+  flex: 1;
+  text-align: center;
+}
+body .talent-tree-v2 .talent-header .talent-title h1 {
+  margin: 0;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+
+/* 四境天赋标题固定在页头正中。 */
+body .talent-tree-v2 .talent-header {
+  position: relative;
+}
+body .talent-tree-v2 .talent-header .talent-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+@media (max-width: 900px) {
+  body .talent-tree-v2 .talent-header .talent-title {
+    position: static;
+    width: auto;
+    transform: none;
+    flex: 1;
+  }
+}

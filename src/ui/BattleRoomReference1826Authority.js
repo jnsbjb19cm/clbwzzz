@@ -220,7 +220,9 @@ function stabilizeDeck(room, stage) {
 function apply(room) {
   if (!(room instanceof HTMLElement)) return;
 
-  room.classList.add('room-reference-1826', 'room-reference-1536', 'room-reference-authority');
+  if (!room.classList.contains('room-reference-authority')) {
+    room.classList.add('room-reference-1826', 'room-reference-1536', 'room-reference-authority');
+  }
   resetViewportShell(room);
 
   const stage = stageMetrics();
@@ -408,7 +410,18 @@ export function installBattleRoomReference1826Authority() {
   };
 
   const observer = new MutationObserver((records) => {
-    if (records.some((record) => record.type === 'childList' || record.attributeName === 'class')) schedule();
+    if (records.some(record => {
+      if (record.type === 'attributes') {
+        return record.target.matches(ROOM_SELECTOR) && !record.target.classList.contains('room-reference-authority');
+      }
+      if (!record.addedNodes.length) return false;
+      if (record.target.closest?.(ROOM_SELECTOR)) {
+        if (record.target.closest('#drawer-cards,#deck-slots-row,.room-card-tooltip,.exact-room-chat-log')) return false;
+        return Array.from(record.addedNodes).some(node => node.nodeType === 1);
+      }
+      return Array.from(record.addedNodes).some(node => node.nodeType === 1 &&
+        (node.matches(ROOM_SELECTOR) || node.querySelector(ROOM_SELECTOR)));
+    })) schedule();
   });
 
   const start = () => {

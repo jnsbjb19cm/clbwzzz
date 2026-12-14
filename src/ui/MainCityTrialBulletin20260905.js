@@ -1,21 +1,20 @@
-import './MainCityTrialBulletin20260905.css';
+﻿import './MainCityTrialBulletin20260905.css';
 import { MainCityView } from './MainCityView.js';
 import { RoomView } from './RoomView.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.mainCityTrialBulletin20260905');
-const NOTICE_TEXT = '完成日常任务「强化能手」后领取奖励即可满级';
-const REFILL_NOTICE_TEXT = '补卡：背包 → 卡牌 → 补全卡；补强化粉和制作材料：铁匠铺 → 强化 → 补发道具';
+const NOTICE_TEXT = '活动中心已开放：签到、测试服奖励、满级经验、补全卡';
+const REFILL_NOTICE_TEXT = '活动入口：大转盘旁边的奖杯图标';
 const QQ_GROUP_TEXT = '玩家交流群：QQ群 1060910192';
 const LOBBY_NOTICE_TEXT = `公告提示：${NOTICE_TEXT}`;
 
 const FEATURE_GROUPS = Object.freeze([
   {
-    title: '试玩福利 · 补发入口',
+    title: '活动中心 · 试玩福利',
     items: [
-      { route: 'bag', label: '补卡位置', desc: '主城 → 背包 → 卡牌 → 点击「补全卡」' },
+      { route: 'activity', label: '森林活动中心', desc: '签到、测试服奖励、满级经验、补全卡' },
       { route: 'smithy', label: '补强化粉和材料', desc: '主城 → 铁匠铺 → 强化 → 点击「补发道具」' },
       { route: 'gallery', label: '全卡体验', desc: '补全后可在图鉴查看全部可收藏卡牌' },
-      { route: 'quest', label: '满级捷径', desc: '任务 → 日常 → 强化能手 → 强化1次 → 领取奖励' },
     ],
   },
   {
@@ -89,10 +88,10 @@ function bulletinMarkup() {
         <button type="button" class="trial-bulletin-toggle" data-trial-bulletin-toggle aria-label="收起公告板">−</button>
       </div>
       <div class="trial-bulletin-body">
-        <button type="button" class="trial-bulletin-important" data-trial-route="quest">
+        <button type="button" class="trial-bulletin-important" data-trial-route="activity">
           <span>公告提示</span>
           <b>${NOTICE_TEXT}</b>
-          <small>点击前往任务</small>
+          <small>点击前往活动中心</small>
         </button>
         <div class="trial-bulletin-important trial-bulletin-qq" aria-label="玩家交流群">
           <span>玩家交流</span>
@@ -100,14 +99,10 @@ function bulletinMarkup() {
           <small>问题反馈、联机交流与试玩讨论可加入该群</small>
         </div>
         <div class="trial-bulletin-refill-guide" aria-label="试玩补发位置">
-          <button type="button" data-trial-route="bag">
-            <b>补卡位置</b>
-            <span>主城 → 背包 → <em>卡牌</em> → 点击「<strong>补全卡</strong>」</span>
-          </button>
-          <button type="button" data-trial-route="smithy">
-            <b>补强化粉和制作材料位置</b>
-            <span>主城 → <em>铁匠铺</em> → <em>强化</em> → 点击「<strong>补发道具</strong>」</span>
-            <small>包含强化粉1~5级、羊皮纸、宝石、保护符、DNA等；每次各100个，每天最多500次，全部绑定</small>
+          <button type="button" data-trial-route="activity">
+            <b>试玩福利已迁入活动中心</b>
+            <span>签到、测试服奖励、满级经验、<strong>补全卡</strong></span>
+            <small>点击大转盘旁边的奖杯活动图标进入；补强化粉和材料仍在铁匠铺 → 强化 →「补发道具」</small>
           </button>
         </div>
         ${FEATURE_GROUPS.map((group) => `
@@ -150,7 +145,7 @@ function injectMainCityBulletin(view, root) {
 function updateLobbyAnnouncement(view) {
   const track = view.root?.querySelector?.('.classic-game-hall .lobby-announcement-track');
   if (!track) return;
-  const nextText = `${LOBBY_NOTICE_TEXT}　｜　补卡：主城 → 背包 → 卡牌 →「补全卡」　｜　补强化粉和制作材料：主城 → 铁匠铺 → 强化 →「补发道具」（每次各100个，每日最多500次，全部绑定）　｜　玩家交流群：QQ群 1060910192　｜　房间最长保留2小时，无真人玩家的房间会自动回收　｜　绑定材料制作出的产物一定绑定`;
+  const nextText = `${LOBBY_NOTICE_TEXT}　｜　活动入口：大转盘旁边的奖杯图标 → 活动中心　｜　补全卡/测试服奖励/签到均在活动中心　｜　补强化粉和制作材料：主城 → 铁匠铺 → 强化 →「补发道具」　｜　玩家交流群：QQ群 1060910192　｜　房间最长保留2小时，无真人玩家的房间会自动回收`;
   // 2026-10-06：内容一致就不写 —— 每次回到大厅都写一遍会让公告栏闪一下（文字被重排、动画重开）。
   if (track.textContent === nextText) return;
   track.textContent = nextText;

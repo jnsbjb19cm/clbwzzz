@@ -318,7 +318,7 @@ function installShopAuthority() {
       return { purchased: 0, message: '购买数量或商品无效' };
     }
     this._shopPurchasePending = true;
-    let purchased = 0, message = '';
+    let purchased = 0, message = '', lastCardName = '';
     try {
       const cost = this.resolveClassicCartCost([{ product, quantity }]);
       if ((Number(this.player.gold) || 0) < cost.gold || (Number(this.player.gem) || 0) < cost.gem) {
@@ -327,6 +327,7 @@ function installShopAuthority() {
       for (let index = 0; index < quantity; index += 1) {
         try {
           const data = await buyClassicProduct(this, product);
+          if (product.kind === 'pack' && data?.cardName) lastCardName = data.cardName;
           purchased += 1;
           applyServerData(this, data);
         } catch (error) {
@@ -335,7 +336,7 @@ function installShopAuthority() {
         }
       }
       if (root?.isConnected) this.renderClassicCatalog(root);
-      return { purchased, message };
+      return { purchased, message, lastCardName };
     } finally {
       this._shopPurchasePending = false;
     }

@@ -21,6 +21,8 @@ import {
 } from '../data/LuckyWheelPrizes.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.luckyWheel20261006');
+const TROPHY_ACTIVITY_URL = new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href;
+
 // 备用：resources/img/大转盘.png（1448x1086 整幅插画）。说先不用，留个开关。
 // const WHEEL_ART_URL = new URL('../../resources/img/大转盘.png', import.meta.url).href;
 const STORAGE_KEY = 'clbwz_lucky_wheel_v1';
@@ -372,12 +374,35 @@ function mountNoticeLogEntry(root) {
   host.append(btn);
 }
 
+
+function mountActivityEntry(view, hall) {
+  const doc = typeof document !== 'undefined' ? document : null;
+  if (!doc || !hall) return;
+  let entry = hall.querySelector('[data-activity-city-entry]');
+  if (!entry) {
+    entry = doc.createElement('button');
+    entry.type = 'button';
+    entry.className = 'lucky-wheel-entry activity-center-entry';
+    entry.dataset.activityCityEntry = '1';
+    entry.setAttribute('aria-label', '打开森林活动中心');
+    entry.innerHTML = `<img class="lucky-wheel-entry-art" src="${TROPHY_ACTIVITY_URL}" alt="" draggable="false" /><span>活动</span>`;
+    entry.style.left = '40.8%';
+    entry.style.top = '9.5%';
+    hall.append(entry);
+  }
+  if (entry.dataset.bound !== '1') {
+    entry.dataset.bound = '1';
+    entry.addEventListener('click', () => view.onNavigate?.('activity'));
+  }
+}
+
 function injectLuckyWheel(view, root) {
   // 2026-10-06：幸运大转盘只属于主城。禁止向房间大厅/准备房/战斗界面注入。
   const city = root?.querySelector?.('.main-city.classic-city-screen');
   const stage = city?.querySelector?.('.classic-city-stage');
   if (!stage) return;
   const hall = stage;
+  mountActivityEntry(view, hall);
   if (hall.querySelector('[data-lucky-entry]')) { mountNoticeLogEntry(root); return; }
 
   const entry = document.createElement('button');

@@ -169,7 +169,7 @@ export class BagView {
           <section id="bag-storage-panel" class="bag-storage-panel" hidden></section>
         </div>
         <footer class="classic-bag-footer">
-          <span class="bag-currency bag-currency-gem"><small>红钻</small><b data-wallet="gem">${Math.max(0, Number(this.player?.gem) || 0).toLocaleString('zh-CN')}</b></span>
+          <span class="bag-currency bag-currency-gem"><small>钻石</small><b data-wallet="gem">${Math.max(0, Number(this.player?.gem) || 0).toLocaleString('zh-CN')}</b></span>
           <span class="bag-currency bag-currency-coupon"><small>点券</small><b data-wallet="coupon">${Math.max(0, Number(this.player?.coupon) || 0).toLocaleString('zh-CN')}</b></span>
           <span class="bag-currency bag-currency-gold"><small>金币</small><b data-wallet="gold">${Math.max(0, Number(this.player?.gold) || 0).toLocaleString('zh-CN')}</b></span>
           <button type="button" id="bag-footer-sell">出售物品</button>
@@ -287,7 +287,7 @@ export class BagView {
         <button type="button" id="bag-auto-organize" class="bag-deck-btn${this.autoOrganize ? ' active' : ''}">自动整理：${this.autoOrganize ? '开' : '关'}</button>
         <button type="button" id="bag-qty-mode" class="bag-deck-btn" title="切换「使用/出售/丢弃」的数量输入方式">数量输入：${this.qtyMode === 'number' ? '填数字' : '滑块'}</button>
         <button type="button" id="bag-expand" class="bag-expand-btn">扩容背包</button>
-        <button type="button" id="bag-test-gem" class="bag-deck-btn" title="测试用">测试+红钻</button>
+        <button type="button" id="bag-test-gem" class="bag-deck-btn" title="测试用">测试+钻石</button>
         <button type="button" id="bag-grant-mat" class="bag-deck-btn" title="补发羊皮纸/宝石/保护符等">补发材料</button>
         <button type="button" id="bag-grant-powder" class="bag-deck-btn" title="补发一级~五级强化粉">补发强化粉</button>
         <button type="button" id="bag-reset" class="bag-reset-btn" title="重置试玩数据">重置</button>
@@ -357,8 +357,7 @@ export class BagView {
       <button type="button" id="bag-organize" class="bag-deck-btn">整理背包</button>
       <button type="button" id="bag-auto-organize" class="bag-deck-btn${this.autoOrganize ? ' active' : ''}">自动整理：${this.autoOrganize ? '开' : '关'}</button>
       <button type="button" id="bag-expand" class="bag-expand-btn">扩容卡牌背包</button>
-      <button type="button" id="bag-test-gem" class="bag-deck-btn" title="测试用">测试+红钻</button>
-      <button type="button" id="bag-grant-all" class="bag-deck-btn" title="补齐当前缺少的可战斗卡牌">补全卡</button>
+      <button type="button" id="bag-test-gem" class="bag-deck-btn" title="测试用">测试+钻石</button>
       <button type="button" id="bag-deck" class="bag-deck-btn">编辑卡组</button>
       <button type="button" id="bag-smithy" class="bag-deck-btn">铁匠铺</button>
       <button type="button" id="bag-reset" class="bag-reset-btn" title="重置试玩数据">重置</button>
@@ -397,19 +396,6 @@ export class BagView {
     toolbar.querySelector('#bag-auto-organize')?.addEventListener('click', () => this.toggleAutoOrganize(root));
     toolbar.querySelector('#bag-expand').addEventListener('click', () => this.handleExpand(root));
     toolbar.querySelector('#bag-test-gem')?.addEventListener('click', () => this.handleTestGem(root));
-    toolbar.querySelector('#bag-grant-all')?.addEventListener('click', async () => {
-      let res = this.cardInventory.grantAllCollectibleCards();
-      if (!res.ok) { this.toast(root, res.error); return; }
-      if (res.pending) {
-        this.toast(root, '正在补卡，请稍候…');
-        res = await res.completion;
-        if (!root.isConnected) return;
-        if (!res) { this.refresh(root); this.toast(root, '补卡失败，请稍后重试'); return; }
-      }
-      this.refresh(root);
-      const skipNote = res.skipped ? '，背包已满部分未领取' : '';
-      this.toast(root, `已补全 ${res.added} 张卡，共 ${res.total} 张${skipNote}`);
-    });
     toolbar.querySelector('#bag-deck').addEventListener('click', () => {
       audio.playSfx('click');
       this.onNavigate?.('battle');
@@ -460,7 +446,7 @@ export class BagView {
     audio.playSfx('click');
     this.player.gem = (this.player.gem ?? 0) + 1000;
     this.onPlayerUpdate?.();
-    this.toast(root, '已增加 1000 红钻(测试)');
+    this.toast(root, '已增加 1000 钻石(测试)');
   }
 
   handleExpand(root) {
@@ -472,7 +458,7 @@ export class BagView {
       return;
     }
     if (this.player.gem < info.gemCost) {
-      this.toast(root, `红钻不足，扩容需要 ${info.gemCost} 红钻`);
+      this.toast(root, `钻石不足，扩容需要 ${info.gemCost} 钻石`);
       return;
     }
     const res = store.expand();

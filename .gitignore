@@ -174,3 +174,12 @@ assets/sprites/unit_anim/70.video-*.png
 __pycache__/
 /extract_*.mjs
 /video_*.mjs
+
+# 根目录本地调试截图 / 临时脚本（不入库）
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/scan-*.ps1
+/verify_*.mjs
+/welfare-center-*.html

@@ -34,7 +34,7 @@ export const CRAFT_MATERIAL_STARTER = craftRegistry.getStarterItems();
 
 /**
  * 2026-10-10（）：新号**道具一件都不给**。
- * 原来新号（以及旧存档）会自动补一整套试玩材料（20 金币礼盒 + 10 红钻礼盒 + 几百个强化粉/DNA…）。
+ * 原来新号（以及旧存档）会自动补一整套试玩材料（20 金币礼盒 + 10 钻石礼盒 + 几百个强化粉/DNA…）。
  * 现在这里清空 → createDefault() 出来的背包是空的、ensureStarterPack() 也不再补。
  * 玩家/运营仍可用「补发材料 / 补发强化粉」按钮走 grantStarterMaterials / grantStrengthenPowders。
  */

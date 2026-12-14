@@ -164,6 +164,24 @@ try {
   const recovered = once(clients[0], 'pvp:authority:snapshot');
   await clients[0].timeout(2000).emitWithAck('pvp:authority:join',{});
   assert.equal((await recovered)[0].battleReport.status, 'settled');
+
+  // The lobby reuses the lowest free room number while the finished battle is retained.
+  for (const id of [4, 3, 2, 1]) roomManager.leave(id);
+  const players = clients.slice(0,2).map((socket,i) => ({id:i+1, nickname:'next-'+i, level:1, socketId:socket.id}));
+  roomManager.createRoom({user:players[0], mode:'pvp', size:'1v1', mapId:2});
+  const nextRoom = roomManager.getRoomByUser(1);
+  assert.equal(nextRoom.id, room.id);
+  roomManager.joinRoom({roomId:nextRoom.id, user:players[1], preferredTeam:'red'});
+  roomManager.setReady(2,true);
+  roomManager.markStarted(1);
+  for (const [i, socket] of clients.slice(0, 2).entries()) {
+    const firstWorld = once(socket, 'pvp:authority:snapshot');
+    await socket.timeout(2000).emitWithAck('pvp:authority:join',{});
+    const [fresh] = await firstWorld;
+    assert.equal(fresh.viewerTeam, i === 0 ? 'blue' : 'red');
+    assert.equal(fresh.status, 'playing');
+    assert.equal(fresh.battleReport, null);
+  }
 } finally {
   clients.forEach(socket => socket.disconnect());
   stopAllPvpAuthorityBattles();

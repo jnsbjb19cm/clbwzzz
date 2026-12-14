@@ -30,9 +30,9 @@
   },
   {
     "item_id": 2,
-    "item_name": "红钻礼盒",
+    "item_name": "钻石礼盒",
     "item_img": 2,
-    "desc": "打开可获得10红钻",
+    "desc": "打开可获得10钻石",
     "function": 2,
     "max_num": 60,
     "item_type": 1,

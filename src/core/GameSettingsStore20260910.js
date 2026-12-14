@@ -32,6 +32,8 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
   /** FPS / 性能面板。默认关。 */
   showPerfPanel: false,
   peanutMouthBullet: false,
+  /** 极寒冰椰子精灵：暂时固定经典原版，切换入口已关闭。 */
+  coconutSpriteMode: 'legacy',
   /** BGM 总开关；下面三个是各场景开关（战斗含 BOSS）。 */
   bgmEnabled: true,
   bgmCity: true,
@@ -61,6 +63,7 @@ function clampFxScale(value) {
 
 function normalize(key, value) {
   if (key === 'cityRiverMotion') return ['system', 'play', 'still'].includes(value) ? value : 'play';
+  if (key === 'coconutSpriteMode') return 'legacy';
   if (key === 'fullscreenFxScale') return clampFxScale(value);
   if (key === 'graphicsQuality') {
     const raw = String(value ?? '');

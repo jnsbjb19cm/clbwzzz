@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="254" viewBox="0 0 224 254" preserveAspectRatio="none">
+  <defs>
+    <path id="pane" d="M127 0H224V254H213Z"/>
+    <radialGradient id="reflection" gradientUnits="userSpaceOnUse"
+                    cx="224" cy="28" r="100" gradientTransform="translate(224 28) scale(1.08 1.75) translate(-224 -28)">
+      <stop stop-color="#fff" stop-opacity=".75"/>
+      <stop offset=".38" stop-color="#fff" stop-opacity=".58"/>
+      <stop offset=".76" stop-color="#fafdff" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#fafdff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <use href="#pane" fill="#f6faff" fill-opacity=".26"/>
+  <use href="#pane" fill="url(#reflection)"/>
+</svg>

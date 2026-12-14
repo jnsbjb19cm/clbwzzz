@@ -104,7 +104,6 @@ import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTr
 import { installProjectileViewportFinal } from './ui/ProjectileViewportFinal.js';
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
-import { installBattleGroundShadowFinal } from './ui/BattleGroundShadowFinal.js';
 import { installBattleQualityPngFinal } from './ui/BattleQualityPngFinal.js';
 import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
 import { installPvpProjectileSpawnEvent20260819 } from './ui/PvpProjectileSpawnEvent20260819.js';
@@ -273,6 +272,5 @@ roomUtilityOverlay.install();
 installBattlePerfProbe20261012();
 // 最后安装阴影，确保不会被任何旧的单位绘制补丁覆盖。
 installChatChannelPersistence20261213();
-installBattleGroundShadowFinal();
 installBattleQualityPngFinal();
 app.mount();

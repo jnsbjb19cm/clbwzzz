@@ -18,8 +18,8 @@
     "opaque": 8279
   },
   "drawFootY": {
-    "default": 0.8787878787878788,
-    "attacking": 0.8787878787878788
+    "default": 0.8484848484848485,
+    "attacking": 0.8484848484848485
   },
   "footOpaqueInset": 0,
   "scaleBoost": 1.38,

@@ -1,5 +1,5 @@
 import { drawFrameRegion } from './FramePaintRegion.js';
-import { drawUnitFootStars, drawUnitFootHp } from './BattleUnitFootUi.js';
+import { drawUnitFootStars, drawUnitFootHp, unitNameY } from './BattleUnitFootUi.js';
 import { withBattleFloatText } from './BattleFloatText.js';
 import { drawSummonVisuals, preloadSummonVisual } from './BattleSummonVisual.js';
 import { preloadIceWheelAtlas } from './OriginalAtlasEffects.js';
@@ -55,6 +55,8 @@ import {
   shouldDrawCardFaceOverlay,
 } from './unitDisplayTuning.js';
 
+const BATTLE_BODY_DROP_Y = 4;
+
 const CACTUS_BULLET_RES = new Set([4, 25]);
 const IMPACT_FRAMES = effectAtlas.sprites
   .filter((sprite) => sprite.name.startsWith('ball-flicker'))
@@ -103,121 +105,6 @@ function getHaloColor(craftQuality) {
 const ITEM_RECTS = new Map(
   (itemAtlasData.sprites ?? []).map((sprite) => [Number(sprite.name), sprite]),
 );
-
-function drawFirebirdFx(ctx, fx, alpha) {
-  const progress = Math.max(0, Math.min(1, Number(fx.t) / Math.max(0.001, Number(fx.duration))));
-  const direction = Number(fx.direction) < 0 ? -1 : 1;
-  const x = -FIELD_W * 0.14 + progress * FIELD_W * 1.28;
-  const y = FIELD_H * (0.64 - Math.sin(progress * Math.PI) * 0.34);
-  const flap = Math.sin(progress * Math.PI * 7);
-  const wingLift = flap * FIELD_H * 0.055;
-  const envelope = Math.min(1, progress / 0.08, (1 - progress) / 0.08);
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = Math.max(0, alpha * envelope);
-  ctx.translate(direction > 0 ? x : FIELD_W - x, y);
-  ctx.scale(direction, 1);
-
-  // Three animated flame tails.
-  ctx.lineCap = 'round';
-  for (let index = 0; index < 3; index += 1) {
-    const sway = Math.sin(progress * Math.PI * 10 + index * 1.7);
-    ctx.beginPath();
-    ctx.moveTo(-24, 8 + index * 7);
-    ctx.bezierCurveTo(
-      -62, 20 + sway * 16,
-      -112, -8 + index * 18 - sway * 10,
-      -158 - index * 12, 22 + index * 13,
-    );
-    ctx.strokeStyle = index === 1 ? '#ffd86a' : '#f05a24';
-    ctx.lineWidth = 15 - index * 3;
-    ctx.globalAlpha = Math.max(0, alpha * envelope * (0.62 - index * 0.1));
-    ctx.stroke();
-  }
-
-  // Broad feathered wings.
-  ctx.globalAlpha = Math.max(0, alpha * envelope * 0.9);
-  ctx.fillStyle = '#f36b21';
-  ctx.beginPath();
-  ctx.moveTo(-6, 2);
-  ctx.bezierCurveTo(-42, -28, -82, -74 - wingLift, -136, -90 - wingLift);
-  ctx.bezierCurveTo(-112, -42, -86, -20, -45, 6);
-  ctx.bezierCurveTo(-84, -4, -116, 14, -145, 38);
-  ctx.bezierCurveTo(-84, 34, -36, 22, -6, 12);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(5, 4);
-  ctx.bezierCurveTo(45, -22, 88, -70 + wingLift, 142, -76 + wingLift);
-  ctx.bezierCurveTo(113, -34, 86, -12, 48, 9);
-  ctx.bezierCurveTo(88, 2, 119, 24, 146, 50);
-  ctx.bezierCurveTo(82, 42, 36, 24, 5, 14);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = '#ffd159';
-  ctx.lineWidth = 5;
-  ctx.globalAlpha = Math.max(0, alpha * envelope * 0.82);
-  for (let side = -1; side <= 1; side += 2) {
-    for (let feather = 0; feather < 4; feather += 1) {
-      ctx.beginPath();
-      ctx.moveTo(side * 12, 7);
-      ctx.quadraticCurveTo(
-        side * (55 + feather * 17),
-        -18 + feather * 13,
-        side * (105 + feather * 11),
-        -48 + feather * 22 + side * wingLift * 0.25,
-      );
-      ctx.stroke();
-    }
-  }
-
-  // White-hot body, head and beak.
-  ctx.globalAlpha = Math.max(0, alpha * envelope);
-  ctx.fillStyle = '#fff2a1';
-  ctx.beginPath();
-  ctx.ellipse(7, 4, 39, 18, -0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffbd2e';
-  ctx.beginPath();
-  ctx.arc(40, -8, 15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(53, -10);
-  ctx.lineTo(75, -4);
-  ctx.lineTo(52, 1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#7c250e';
-  ctx.beginPath();
-  ctx.arc(44, -11, 2.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Deterministic embers; no allocations or gradients on the render path.
-  for (let index = 0; index < 12; index += 1) {
-    const orbit = progress * 19 + index * 2.17;
-    const ex = -35 - index * 10 + Math.sin(orbit) * 22;
-    const ey = 18 + Math.cos(orbit * 1.3) * (16 + index * 1.4);
-    ctx.globalAlpha = Math.max(0, alpha * envelope * (0.25 + (index % 3) * 0.17));
-    ctx.fillStyle = index % 2 ? '#ffd86a' : '#ff5a1f';
-    ctx.beginPath();
-    ctx.arc(ex, ey, 2 + (index % 3), 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  if (progress > 0.84) {
-    const burst = (progress - 0.84) / 0.16;
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = Math.sin(burst * Math.PI) * 0.22;
-    ctx.fillStyle = '#ff6b22';
-    ctx.fillRect(0, 0, FIELD_W, FIELD_H);
-    ctx.restore();
-  }
-}
 
 function getUnitDrawScale(lane, res, isBoss = false) {
   const n = resNum(res);
@@ -287,8 +174,8 @@ function getHaloSprite(cqQuality) {
  * 必须 export：drawUnitHalo 的替代实现（BattlefieldRuntimeStability）要调它 —— 见那边注释。
  */
 let groundShadow;
-export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, _sourceImage = null) {
-  if (flying || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
+export function drawUnitGroundShadow(ctx, cx, footY, bodySize, opacity = 1) {
+  if (opacity <= 0 || !Number.isFinite(cx) || !Number.isFinite(footY)) return;
   if (!groundShadow) {
     const canvas = document.createElement('canvas');
     canvas.width = 192;
@@ -298,9 +185,9 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, _sourceIm
     paint.translate(96, 36);
     paint.scale(1, 0.34);
     const grad = paint.createRadialGradient(0, 0, 0, 0, 0, 92);
-    grad.addColorStop(0, 'rgba(0,0,0,0.50)');
-    grad.addColorStop(0.34, 'rgba(0,0,0,0.26)');
-    grad.addColorStop(0.72, 'rgba(0,0,0,0.06)');
+    grad.addColorStop(0, 'rgba(17,12,6,0.82)');
+    grad.addColorStop(0.34, 'rgba(16,13,8,0.60)');
+    grad.addColorStop(0.72, 'rgba(12,12,8,0.18)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     paint.fillStyle = grad;
     paint.beginPath();
@@ -310,12 +197,12 @@ export function drawUnitGroundShadow(ctx, cx, footY, bodySize, flying, _sourceIm
     groundShadow = canvas;
   }
   // 参考原版卡图：小而扁的柔和脚影，不做整块底部轮廓的黑条。
-  const rx = Math.max(10, Number(bodySize) || 0) * .34;
-  const ry = Math.max(3, rx * .25);
-  const cy = footY - Math.max(0.5, ry * .08);
+  const rx = Math.max(10, Number(bodySize) || 0) * .48;
+  const ry = Math.max(3, rx * .30);
+  const cy = footY + ry * .29;
   ctx.save();
   // 立绘绘制后可能残留 globalAlpha/composite/filter，阴影必须显式恢复源覆盖模式。
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha *= Math.min(1, opacity);
   ctx.globalCompositeOperation = 'source-over';
   ctx.filter = 'none';
   ctx.drawImage(groundShadow, cx - rx, cy - ry, rx * 2, ry * 2);
@@ -754,7 +641,7 @@ export class BattleRenderer {
     const circleSize = Math.min(
       Math.max(anchor.bodyWidth * 1.2, CELL_W * 0.55),
       CELL_W * 0.95,
-    );
+    ) * (res === 58 ? .81 : 1); // The sage rests on the seated mushrooms, inside the staff silhouette.
     // 阴影跟随立绘实际脚点水平位置，而不是永远钉在格子中心。
     const shadowX = anchor.centerX;
     const shadowY = laneFootY;
@@ -797,7 +684,7 @@ export class BattleRenderer {
     //给所有卡的脚下加有层次感的阴影」+「按对应体积一小块就行」。
     // 三层同心椭圆（外淡内深）做出软阴影的层次；尺寸直接取单位脚下的体积（circleSize 由
     // 脚下不透明宽度算出），飞行单位不画（离地）。成本 3 次椭圆填充，无渐变无离屏。
-    drawUnitGroundShadow(ctx, layout.cx, layout.footY, layout.circleSize, layout.flying);
+    drawUnitGroundShadow(ctx, layout.cx, layout.footY, layout.circleSize, layout.flying ? .4 : 1);
     drawCraftQualityHalo(ctx, layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
     // 原版品质光环(qualityLightCircle 8帧闪烁，增强手绘椭圆为光束表现)
     const now = performance.now() / 1000;
@@ -839,11 +726,11 @@ export class BattleRenderer {
         }
         ctx.globalAlpha *= alpha;
         if (flipX) {
-          ctx.translate(portraitX + portraitW, portraitY);
+          ctx.translate(portraitX + portraitW, portraitY + BATTLE_BODY_DROP_Y);
           ctx.scale(-1, 1);
           ctx.drawImage(staticImg, 0, 0, portraitW, portraitH);
         } else {
-          ctx.drawImage(staticImg, portraitX, portraitY, portraitW, portraitH);
+          ctx.drawImage(staticImg, portraitX, portraitY + BATTLE_BODY_DROP_Y, portraitW, portraitH);
         }
         ctx.restore();
         return;
@@ -856,7 +743,7 @@ export class BattleRenderer {
 
     unitAnimPlayer.draw(
       ctx, unit, engine, portraitX, portraitY, portraitW, portraitH,
-      { flipX, footY: flying ? footY : laneFootY, advanceClock },
+      { flipX, footY: (flying ? footY : laneFootY) + BATTLE_BODY_DROP_Y, advanceClock },
     );
   }
 
@@ -866,7 +753,7 @@ export class BattleRenderer {
       cellTop, portraitX, portraitW, cx, footY, circleSize, barW, barX, barY,
     } = layout;
     // 名字始终跟随设置显示；低画质时只省略星级等文字，不省略名称。
-    this.drawUnitName(ctx, portraitX, cellTop + 2, portraitW, unit.customName || unit.name, unit.team);
+    this.drawUnitName(ctx, portraitX, unitNameY(unit, layout), portraitW, unit.customName || unit.name, unit.team);
     // 星星内切于底座下半部；血条贴住同一可见底座的下沿。
     if (!this._lowQuality) {
       this.drawStrengthStars(ctx, unit, cx, footY, circleSize);
@@ -1095,8 +982,8 @@ export class BattleRenderer {
 
     for (const unit of alive) {
       const layout = ensureLayout(unit);
-      if (layout && !isDeferredTopLayerUnit(unit) && !this._lowQuality) {
-        drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
+      if (layout) {
+        drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout, engine));
       }
     }
     for (const unit of ground) {
@@ -1127,7 +1014,6 @@ export class BattleRenderer {
     for (const unit of deferredGround) {
       const layout = layouts.get(unit);
       if (!layout) continue;
-      if (!this._lowQuality) drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
       // 仅最终 pass 绘制一次，须推进动画时钟(advanceClock:false 会导致永远停在第 0 帧)
       drawUnitPhase('renderer.unit-sprite', unit, () => {
         this.drawUnitSprite(ctx, engine, unit, layout);
@@ -1376,13 +1262,14 @@ export class BattleRenderer {
       const remain = 1 - fx.t / fx.duration;
       const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain / (fullScreen ? 0.1 : 0.15));
       if (fullScreen) {
-        if (Number(fx.skillId) === 537 || fx.kind === 'firebird') {
-          drawFirebirdFx(ctx, fx, alpha);
-          continue;
-        }
         // 统一入口：自然下落/扫入 + 镜像 + 重复播放 + 尾段硬切。
+        const viewScale = s || 1;
+        const viewLeft = -ox / viewScale;
+        const viewTop = -oy / viewScale;
         const drawn = drawFullScreenSkillFx(
-          ctx, fx, { left: 0, top: 0, width: FIELD_W, height: FIELD_H }, fx.t, fx.duration,
+          ctx, fx,
+          { left: viewLeft, top: viewTop, width: width / viewScale, height: height / viewScale },
+          fx.t, fx.duration,
         );
         // 技能动画资源缺失(fetch 404)时：canvas 旋转法阵 fallback（画在蘑菇位置，完整显示不截断）
         if (!drawn) {

@@ -76,8 +76,8 @@ function clampCount(value) {
 
 function isEffectValueGift(def) {
   // 2026-10-09（报「开礼盒显示获得 0 金币 / 0 钻石」）：
-  // 旧礼盒 1 金币礼盒 / 2 红钻礼盒 / 3 荣誉礼盒 也是 fn=2 + show_type=礼盒，但 effect_value=0，
-  // 它们本来由旧路由的 FIXED_GIFTS 发放（5000 金币 / 10 红钻 / 5000 荣誉）。
+  // 旧礼盒 1 金币礼盒 / 2 钻石礼盒 / 3 荣誉礼盒 也是 fn=2 + show_type=礼盒，但 effect_value=0，
+  // 它们本来由旧路由的 FIXED_GIFTS 发放（5000 金币 / 10 钻石 / 5000 荣誉）。
   // 之前这里只判断 fn + show_type，把这几个抢了过来 → 算出 0。
   // 现在只接管 effect_value > 0 的（60020~60023），旧礼盒照旧 next() 交给旧路由。
   return int(def?.function) === 2 && /礼盒/.test(String(def?.show_type ?? '')) && int(def?.effect_value, 0) > 0;
@@ -353,7 +353,7 @@ itemOpenAuthorityRouter20261009.post('/inventory/use', async (req, res, next) =>
       await consumeItem(conn, userId, itemId, count, requestedBound);
       const total = value * count;
       const showType = String(def.show_type ?? '');
-      if (/红钻|钻石/.test(def.item_name ?? '') || /红钻|钻石/.test(def.desc ?? '')) {
+      if (/钻石|钻石/.test(def.item_name ?? '') || /钻石|钻石/.test(def.desc ?? '')) {
         await conn.run('UPDATE player_profiles SET diamond=diamond+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [total, userId]);
         return { message: `获得 ${total} 钻石`, used: count };
       }

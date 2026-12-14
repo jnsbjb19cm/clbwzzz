@@ -1,6 +1,7 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { cardDnaItem } from '../core/CardDna.js';
 import { cellCenterX, cellCenterY } from '../battle/BattleConfig.js';
+import { namedItemIconByName } from './NamedItemIcons.js';
 import {
   getCraftMaterialImage,
   getCraftMaterialSprite,
@@ -24,11 +25,17 @@ function isPowderId(itemId) {
   return id >= 10001 && id <= 10005;
 }
 
+function isCloverId(itemId) {
+  const id = Number(itemId);
+  return id >= 60110 && id <= 60113;
+}
+
 function isSpecialLootDrop(drop) {
   return drop?.kind === 'craft-material'
     || drop?.kind === 'strengthen-powder'
     || isCraftMaterialId(drop?.itemId)
-    || isPowderId(drop?.itemId);
+    || isPowderId(drop?.itemId)
+    || isCloverId(drop?.itemId);
 }
 
 function loadImage(url) {
@@ -44,6 +51,11 @@ function loadImage(url) {
 
 function materialArt(itemId) {
   const id = Number(itemId);
+
+  if (isCloverId(id)) {
+    const url = namedItemIconByName(`clover${id - 60109}`);
+    if (url) return { image: loadImage(url), crop: null };
+  }
 
   // BattleEngine.rollDeathDrop() drops 10001..10005 reinforcement powders.
   // They are not part of preload_items.json, which is why the legacy renderer
@@ -84,6 +96,7 @@ function preloadSpecialLoot() {
     materialArt(50030 + level); // DNA
   }
   for (let level = 1; level <= 5; level += 1) materialArt(10000 + level); // strengthen powder
+  for (let level = 1; level <= 4; level += 1) materialArt(60109 + level); // lucky clover
 }
 
 function drawDropLabel(ctx, cx, cy, size, alpha, itemId) {
@@ -95,7 +108,7 @@ function drawDropLabel(ctx, cx, cy, size, alpha, itemId) {
   ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center';
   const dna = cardDnaItem(itemId);
-  const label = dna ? `${dna.quality}级${dna.item_name}` : (itemId >= 50031 && itemId <= 50034 ? `${itemId - 50030}级通用DNA` : '掉落');
+  const label = dna ? `${dna.quality}级${dna.item_name}` : (itemId >= 50031 && itemId <= 50034 ? `${itemId - 50030}级通用DNA` : (isCloverId(itemId) ? `${itemId - 60109}级幸运四叶草` : '掉落'));
   ctx.strokeText(label, cx, cy + size * 0.68);
   ctx.fillText(label, cx, cy + size * 0.68);
   ctx.restore();

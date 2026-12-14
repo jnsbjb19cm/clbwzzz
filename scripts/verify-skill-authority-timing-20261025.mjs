@@ -18,7 +18,8 @@ for(const mode of ['blue','red','pve'])for(const skillId of [500,506,517,523,527
  enemy.maxHp=enemy.hp=10000;b.engine.units=[enemy];b.engine.time=10;
  const tick=dt=>mode==='pve'?b.tickPlayerStates(dt):b.tickPlayerSkills(dt);
  const result=b.castSkill(user,{skillId,target:{lane:2,col:6}});
- const duration=getElementArrowImpactTime(skillId) ?? (skillId===535?getSkillAnimationDuration(skillId):getSkillVisualDuration(skillId));
+ const hasGroundTrail = skillId === 535 || skillId === 537;
+ const duration=getElementArrowImpactTime(skillId) ?? (hasGroundTrail?getSkillAnimationDuration(skillId):getSkillVisualDuration(skillId));
  const delay=getSkillResolutionDelay(skillId);
  assert.ok(delay>=duration,`${skillId} resolves before playback finishes`);
  b.engine.time=10+duration-.001;tick(0);
@@ -49,6 +50,8 @@ for(const id of [48,92])for(const team of ['player','enemy']){
 }
 assert.equal(getSkillResolutionDelay(527),2);
 assert.ok(getSkillResolutionDelay(535)<getSkillVisualDuration(535),'ice trail is not extra wind-up');
+assert.equal(getSkillResolutionDelay(537),1.65/0.72,'firebird keeps its original hit time');
+assert.ok(getSkillResolutionDelay(537)<getSkillVisualDuration(537),'firebird ground embers persist after impact');
 assert.equal(globalThis.__testDatabaseCalls??0,0,'must not touch real account database');
 console.log('PASS 42 non-instant authoritative casts: blue/red/PVE, no early damage or duplicate hit; instant, 2s and ice-trail exceptions');
 console.log('PASS skunk 48/92 on both teams: penetrating wave resolves only at far end');

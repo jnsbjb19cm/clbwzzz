@@ -12,6 +12,11 @@ const PATCH_FLAG = Symbol.for('clbwz.classicShopController.v1');
 const SHOP_ITEM_ATLAS = new Map(itemAtlasData.sprites.map((sprite) => [String(sprite.name), sprite]));
 const SHIELD_HEALTH_ICON = new URL('../../resources/img/sheldheath.png', import.meta.url).href;
 const POWER_BOTTLE_ICON = new URL('../../resources/img/powerbottle.png', import.meta.url).href;
+const PACK_ART = new Map([
+  [11, new URL('../../resources/img/mysteryegg1.png', import.meta.url).href],
+  [12, new URL('../../resources/img/mysteryegg2.png', import.meta.url).href],
+  [13, new URL('../../resources/img/mysteryegg5.png', import.meta.url).href],
+]);
 
 // These numbers point to the ORIGINAL artwork before any alias is applied.
 // Keeping the relation non-recursive is essential: changing one target item
@@ -158,6 +163,10 @@ function renderCartEntries(view, root) {
 }
 
 function resolveSpecialIcon(view, product, originalIcon) {
+  if (product?.kind === 'pack') {
+    const art = PACK_ART.get(Number(product?.data?.item_id));
+    if (art) return renderDirectImage(art, product.name);
+  }
   if (product?.kind === 'recharge') {
     return renderAtlasSprite(['blueDiamond_icon', 'blue-diamond'])
       || `<span class="classic-shop-semantic-art">${view.renderCurrencyIcon?.('gem') ?? ''}</span>`;

@@ -53,7 +53,7 @@ const DNA_PRICE_BY_ID = Object.freeze({ 50031: 1200, 50032: 2500, 50033: 5000, 5
 
 const SHOP_ITEMS = [
   // 2026-10-11 要求：删除「用金币购买的 金币礼盒」（5 金 → 5000 金，等于刷金币）
-  { cat:'货币', name:'红钻礼盒',     desc:'打开获得10钻石',        price:15000, icon:'🎁', effect:{type:'inventory',realId:2,count:1} },
+  { cat:'货币', name:'钻石礼盒',     desc:'打开获得10钻石',        price:15000, icon:'🎁', effect:{type:'inventory',realId:2,count:1} },
   { cat:'货币', name:'荣誉礼盒',     desc:'打开获得5,000荣誉',     price:8000,  icon:'🎁', effect:{type:'inventory',realId:3,count:1} },
   // 2026-10-11 要求：『豪华金币箱』改为钻石购买（原本 18000 金 → 20000 金，等于用金币刷金币）
   { cat:'货币', name:'超值钻石包',   desc:'打开获得50钻石',        price:65000, icon:'💎', effect:{type:'inventory',realId:60021,count:1} },

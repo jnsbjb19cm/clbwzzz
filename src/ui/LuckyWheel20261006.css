@@ -270,3 +270,15 @@
 .update-log-body h3 { margin: 0 0 6px; color: #4b3416; font-size: .9rem; }
 .update-log-body h3 time { margin-right: 8px; color: #8a5a1e; font-size: .78rem; }
 .update-log-body ul { margin: 0; padding-left: 18px; color: #5b421f; font-size: .78rem; line-height: 1.75; }
+
+
+/* Activity trophy entry next to the lucky wheel in the main city. */
+.activity-center-entry {
+  padding: 7px 12px 7px 7px;
+  background: radial-gradient(circle at 32% 22%, #f5ecd0, #d7b46c 62%, #8b5b2b);
+}
+.activity-center-entry .lucky-wheel-entry-art {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}

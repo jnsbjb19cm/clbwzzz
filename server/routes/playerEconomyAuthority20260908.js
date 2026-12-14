@@ -330,7 +330,7 @@ playerEconomyAuthorityRouter20260908.post('/inventory/expand', async (req, res) 
         [cost, userId, cost],
       );
       const affected = Number(debit?.affectedRows ?? debit?.changes ?? 0);
-      if (affected !== 1) throw new Error(`红钻不足，扩容需要 ${cost} 红钻`);
+      if (affected !== 1) throw new Error(`钻石不足，扩容需要 ${cost} 钻石`);
       await conn.run('UPDATE player_item_bags SET slot_count=? WHERE user_id=?', [target, userId]);
       return { slotCount: target, gemCost: cost };
     });

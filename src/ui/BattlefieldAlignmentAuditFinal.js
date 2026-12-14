@@ -233,7 +233,7 @@ function drawUnitsWithVisibleFinalPass(ctx, engine) {
 
   for (const unit of alive) {
     const layout = layouts.get(unit);
-    if (layout) this.drawUnitHalo(ctx, unit, layout);
+    if (layout) this.drawUnitHalo(ctx, unit, layout, engine);
   }
   for (const unit of normalGround) {
     const layout = layouts.get(unit);

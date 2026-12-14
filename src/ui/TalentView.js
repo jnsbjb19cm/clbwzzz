@@ -64,7 +64,7 @@ export class TalentView {
             <button type="button" id="talent-profile-tab">资料</button>
             <button type="button" class="active">天赋</button>
           </nav>
-          <div><h1>四境天赋</h1><p>四个方向 · 十二条成长支路 · 属性与技能逐步解锁</p></div>
+          <div class="talent-title"><h1>四境天赋</h1></div>
           <div class="talent-header-actions">
             <div class="talent-points" aria-label="天赋点数">
               <span><b class="talent-points-remaining">${available}</b><small>剩余天赋点</small></span>

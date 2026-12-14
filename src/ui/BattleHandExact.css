@@ -365,7 +365,7 @@ body.battle-immersive .top-ui .slots-container {
 }
 
 /* 手牌卡牌闪烁(card-flicker)：可出牌时覆盖在卡面上的 16 帧动画层。
-   帧图由 BattleView 的 rAF 循环按 12fps 切换 background-position。 */
+   使用原图集的16帧小图，随卡槽挂载和卸载。 */
 #hand.video-battle-hand .slot-flicker {
   position: absolute;
   inset: 0;
@@ -374,6 +374,17 @@ body.battle-immersive .top-ui .slots-container {
   background-repeat: no-repeat;
   mix-blend-mode: screen;
   opacity: .9;
+  display: none;
+  background-image: url('/ui/card-ready-strip.png');
+  background-size: 1600% 100%;
+}
+#hand.video-battle-hand .state-ready .slot-flicker {
+  display: block;
+  animation: hand-ready-flicker 1.333333s steps(16, jump-none) infinite;
+}
+@keyframes hand-ready-flicker {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
 }
 
 /* 锁定卡槽由 lock.png 绘制。 */

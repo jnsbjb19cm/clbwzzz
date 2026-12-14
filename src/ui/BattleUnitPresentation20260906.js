@@ -3,7 +3,7 @@ import { shouldDrawUnitHpBar } from '../core/BattleClientFlags20260910.js';
 import { BattleView } from './BattleView.js';
 import { CELL_W } from '../battle/BattleConfig.js';
 import { normalizeCraftQuality, resolveCraftQuality } from '../core/constants.js';
-import { drawUnitFootStars, drawUnitFootHp } from '../battle/BattleUnitFootUi.js';
+import { drawUnitFootStars, drawUnitFootHp, unitNameY } from '../battle/BattleUnitFootUi.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitPresentation20260906');
 const PRESENTATION_FLAG = '__pvpBossUnitPresentation20260906';
@@ -251,7 +251,7 @@ export function installBattleUnitPresentation20260906() {
     this.drawUnitName(
       ctx,
       layout.portraitX,
-      layout.cellTop + 2,
+      unitNameY(unit, layout),
       layout.portraitW,
       unit.customName || unit.name,
       unit.team,

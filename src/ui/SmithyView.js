@@ -151,7 +151,7 @@ export class SmithyView {
         <header class="smithy-header">
           <div><h1>铁匠铺</h1><p class="smithy-hint">炼造与强化中心</p></div>
           <button type="button" class="smithy-help" aria-label="帮助">?</button>
-          <div class="smithy-wallet" aria-label="炼造资源"><span>金币 <b id="smithy-gold"></b></span><span>红钻 <b id="smithy-gem"></b></span></div>
+          <div class="smithy-wallet" aria-label="炼造资源"><span>金币 <b id="smithy-gold"></b></span><span>钻石 <b id="smithy-gem"></b></span></div>
         </header>
         <div class="smithy-tabs">
           ${TABS.map((t) => `<button type="button" class="smithy-tab" data-tab="${t.id}">${t.label}</button>`).join('')}

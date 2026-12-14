@@ -1,7 +1,7 @@
+import { loadFirebirdSheets, drawFirebird } from './FirebirdAnimation.js';
 import { drawFrameRegion } from './FramePaintRegion.js';
 import {
   fullScreenHardCutTail,
-  getCraterOverlay,
   getFullScreenCoverScale,
   getSkillFrameKeys,
   getSkillTailHoldFrames,
@@ -130,6 +130,16 @@ export function resolveRepeatEarlySeconds(meta, duration, repeat, tailHold = 0) 
   return total * (weight / Math.max(1, weight + frames.length));
 }
 
+const holyLeafSheet = new URL('./holy-leaves.webp', import.meta.url).href;
+function requestHolyLeaves() {
+  return loadSharedImage(holyLeafSheet).then(sheet => sheet && ({
+    sheet,
+    meta: { frameW: 229, frameH: 229, frames: Array.from({length: 30}, (_, i) => ({
+      x: i % 6 * 229, y: Math.floor(i / 6) * 229, w: 229, h: 229,
+    })) },
+  }));
+}
+
 class SkillAnimPlayer {
   constructor() {
     this.packs = new Map();
@@ -140,7 +150,7 @@ class SkillAnimPlayer {
     const id = resolveSkillResourceId(skillId);
     if (this.packs.has(id)) return Promise.resolve(this.packs.get(id));
     if (this.loading.has(id)) return this.loading.get(id);
-    const assets = id === 544 ? requestOriginalSongPack() : Promise.all([
+    const assets = id === 537 ? loadFirebirdSheets() : id === 504 || id === 559 ? requestHolyLeaves() : id === 544 ? requestOriginalSongPack() : Promise.all([
       loadSharedAssetJson(`/sprites/skill_anim/${id}.json?v=${SKILL_ANIM_CACHE_BUST}`),
       loadSharedImage(`/sprites/skill_anim/${id}.png?v=${SKILL_ANIM_CACHE_BUST}`),
     ]).then(([meta, sheet]) => meta && sheet ? { meta, sheet } : null);
@@ -160,7 +170,7 @@ class SkillAnimPlayer {
   /**
    * frameFor(meta, elapsed) —— 三种取帧方式：
    *   1) 同一个 duration 内重复播放 repeat 遍（非最后一轮裁掉尾段 tailHold）
-   *   2) 只取素材的一段帧区间（frameStart~frameEnd），用于「借别的技能尾段当本体」（幻火鸟用陨石坑）
+   *   2) 只取素材的一段帧区间（frameStart~frameEnd）
    *   3) 常规单遍播放
    * frameIndex 是显式覆盖（伪插帧时用来分别画两张画面）。
    */
@@ -205,7 +215,7 @@ class SkillAnimPlayer {
       return false;
     }
     const { meta, sheet } = pack;
-    const frames = meta.frames ?? [];
+    const frames = meta?.frames ?? [];
     if (!frames.length) return false;
     const frameIndex = SkillAnimPlayer.frameIndexFor(meta, elapsed, { ...options, loop });
     if (pack.originalSequence) return drawOriginalSequenceFrame(ctx,pack,frameIndex,
@@ -250,7 +260,7 @@ class SkillAnimPlayer {
       return false;
     }
     const { meta, sheet } = pack;
-    const frames = meta.frames ?? [];
+    const frames = meta?.frames ?? [];
     if (!frames.length) return false;
     const frameIndex = SkillAnimPlayer.frameIndexFor(meta, elapsed, { ...options, loop });
     if (pack.originalSequence) return drawOriginalSequenceFrame(ctx,pack,frameIndex,
@@ -297,12 +307,18 @@ export const skillAnimPlayer = new SkillAnimPlayer();
  *   3) 同一段 duration 内播放 repeat 遍，非最后一轮裁掉尾段
  *      → 陨石雨第一段不加载陨石坑，第二段坠落陨石才加载陨石坑
  *   4) 尾段硬切技能（陨石雨）播完直接消失；其余保留原有的坑淡出
- *   5) 幻火鸟(537) 没有自己的素材：按要求改用陨石雨的陨石坑（无陨石）+ 原坑淡出
+ *   5) 幻火鸟分别绘制鸟身、飞焰和地面余火
  */
 export function drawFullScreenSkillFx(ctx, effect, rect, elapsed, duration) {
   const skillId = Number(effect?.skillId);
   const total = Math.max(0.001, Number(duration) || 0.001);
   const time = Math.max(0, Number(elapsed) || 0);
+  if (skillId === 537 || effect?.kind === 'firebird') {
+    const sheets = skillAnimPlayer.packs.get(537);
+    if (sheets) drawFirebird(ctx, sheets, effect, rect, time, total);
+    else void skillAnimPlayer.request(537);
+    return true;
+  }
   const remain = 1 - time / total;
 
   const fadeIn = time < 0.05 ? time / 0.05 : 1;
@@ -312,13 +328,53 @@ export function drawFullScreenSkillFx(ctx, effect, rect, elapsed, duration) {
     : Math.min(1, remain * 4);
   const alpha = Math.max(0, Math.min(1, fadeIn)) * Math.max(0, Math.min(1, fadeOut)) * 0.92;
 
-  const crater = getCraterOverlay(skillId);
-  const drawSkillId = crater ? crater.sourceSkillId : skillId;
-  const frameRange = crater ? { frameStart: crater.frameStart, frameEnd: crater.frameEnd } : null;
-
-  // 2026-09-10：全屏特效缩到战场范围（默认 0.72 = 整体小 28%），不再铺满整个画布。
-  // 幻火鸟借的是陨石雨的素材，直接跟随那份素材的缩放，避免两个技能一大一小（相乘会缩两次）。
-  const coverScale = getFullScreenCoverScale(crater ? drawSkillId : skillId);
+  if (skillId === 504 || skillId === 559) {
+    const pack = skillAnimPlayer.packs.get(skillId);
+    if (!pack) { void skillAnimPlayer.request(skillId); return false; }
+    const frame = pack.meta.frames[Math.min(29, Math.floor(30 * time / total))];
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    const progress = Math.min(1, time / total);
+    const revival = skillId === 559;
+    const glow = Math.sin(Math.PI * progress);
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * (revival ? 0.83 : 0.08);
+    const radius = rect.height * (0.42 + 0.44 * progress);
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    halo.addColorStop(0, revival ? 'rgba(211,255,185,0.40)' : 'rgba(255,244,184,0.48)');
+    halo.addColorStop(1, 'rgba(255,246,200,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
+    ctx.fillStyle = revival ? '#d7ffb4' : '#ffedb0';
+    ctx.save();
+    ctx.globalAlpha *= glow * 0.12;
+    for (let i = 0; i < 5; i++) {
+      const x = rect.left + rect.width * (0.09 + i * 0.2);
+      const drift = rect.width * (0.08 + 0.025 * progress);
+      ctx.beginPath();
+      ctx.moveTo(x, rect.top);
+      ctx.lineTo(x + rect.width * 0.025, rect.top);
+      ctx.lineTo(x - drift + rect.width * 0.07, rect.top + rect.height);
+      ctx.lineTo(x - drift, rect.top + rect.height);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = revival ? '#e8ffbc' : '#fff3c1';
+    for (let i = 0; i < 18; i++) {
+      const phase = (progress + i * 0.618) % 1;
+      const x = rect.left + rect.width * ((i * 0.382 + 0.03 * Math.sin(phase * Math.PI)) % 1);
+      const y = rect.top + rect.height * (revival ? 1 - phase : phase);
+      const r = rect.height * 0.007 * Math.sin(Math.PI * phase) * glow;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 2*r); ctx.lineTo(x+r, y); ctx.lineTo(x, y+2*r); ctx.lineTo(x-r, y);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.drawImage(pack.sheet, frame.x, frame.y, frame.w, frame.h, rect.left, rect.top, rect.width, rect.height);
+    ctx.restore();
+    return true;
+  }
+  const drawSkillId = skillId;
+  const coverScale = getFullScreenCoverScale(skillId);
   const area = coverScale >= 1 ? rect : {
     left: rect.left + rect.width * (1 - coverScale) / 2,
     top: rect.top + rect.height * (1 - coverScale) / 2,
@@ -333,11 +389,10 @@ export function drawFullScreenSkillFx(ctx, effect, rect, elapsed, duration) {
   }
   const options = {
     duration: total,
-    repeat: crater ? 1 : Math.max(1, Math.floor(Number(effect?.repeatCount) || 0) || getSkillRepeatCount(skillId)),
-    tailHold: crater ? 0 : Math.max(0, Math.floor(Number(effect?.tailHoldFrames) || 0) || getSkillTailHoldFrames(skillId)),
-    ...(frameRange ?? {}),
+    repeat: Math.max(1, Math.floor(Number(effect?.repeatCount) || 0) || getSkillRepeatCount(skillId)),
+    tailHold: Math.max(0, Math.floor(Number(effect?.tailHoldFrames) || 0) || getSkillTailHoldFrames(skillId)),
   };
-  const loop = crater ? false : effect?.loop === true;
+  const loop = effect?.loop === true;
 
   // 伪插帧：素材同一张画面会重复 4~5 帧，按帧号播就是一格一格跳；
   // 这里在相邻两张画面之间交叉淡入（底层画满、上层按权重淡入），得到连续的运动。
@@ -349,7 +404,7 @@ export function drawFullScreenSkillFx(ctx, effect, rect, elapsed, duration) {
     const rangeEnd = options.frameEnd != null ? options.frameEnd : frameCount - 1;
     // 非最后一轮只播到「可用帧」为止（陨石雨第一段不含撞击与陨石坑），插值也不能越过这条线。
     // 边界用 resolveRepeatEarlySeconds 算，跟着「按帧数比例分配时长」的规则走。
-    const isFinalRound = crater || options.repeat <= 1 || time >= resolveRepeatEarlySeconds(meta, total, options.repeat, options.tailHold);
+    const isFinalRound = options.repeat <= 1 || time >= resolveRepeatEarlySeconds(meta, total, options.repeat, options.tailHold);
     const usableEnd = isFinalRound ? rangeEnd + 1 : Math.max(rangeStart + 1, Math.min(rangeEnd + 1, frameCount - options.tailHold));
     const activeKeys = keys.filter((key) => key >= rangeStart && key < usableEnd);
     const position = SkillAnimPlayer.framePositionFor(meta, time, options);

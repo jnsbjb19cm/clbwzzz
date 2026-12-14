@@ -7,7 +7,7 @@ const craftMaterials = require('../../src/data/craftMaterials.json');
 /**
  * 2026-10-10（要求）：新号**道具一件都不给**。
  *
- * 这里原来发的是整套试玩材料（20 金币礼盒 + 10 红钻礼盒 + 100 荣誉礼盒 +
+ * 这里原来发的是整套试玩材料（20 金币礼盒 + 10 钻石礼盒 + 100 荣誉礼盒 +
  * 几百个强化粉/DNA + craftMaterials 里的 starterCounts ），总量约 1.7 万个。
  * 而且它是**服务端**发的：getAuthoritativePlayerSnapshot20260908() 在登录拉快照时调用
  * ensurePlayerInventoryBootstrap20260908() —— 所以只清客户端是没用的

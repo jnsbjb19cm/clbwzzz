@@ -423,8 +423,8 @@ const SIDE_ROWS = [
     desc: '完成 8 场战斗。', requiresMain: 'mq03', rewardTier: 2,
     items: [['二级羊皮纸', 1], ['二级宝石', 1], ['一级保护符', 1], ['道具礼盒', 5]],
   }],
-  ['朋友多又多 I', 1, 'friend_add', {
-    desc: '尝试添加一次好友。', requiresMain: 'mq06', rewardTier: 2,
+  ['好友问候', 1, 'friend_add', {
+    desc: '添加1次好友。', requiresMain: 'mq06', rewardTier: 2,
     // 2026-10-09：txt 写「真·西瓜太郎体验卡 / 幻·飞行忍者体验卡 各 7 天」，
     // 体验卡系统已实装（function 64）：使用后给对应卡牌一张 7 天限时副本，到期自动失效。
     items: [['真·西瓜太郎体验卡（7天）', 1], ['幻·飞行忍者体验卡（7天）', 1]],
@@ -566,7 +566,14 @@ const DAILY_QUESTS=[
   q('dq4','清剿','击败20名敌对单位。','',20,'kill_enemy',{...R('daily',1,'adventure')}),
   q('dq5','切磋琢磨','成功制作或强化1次。','',1,'card_upgrade',{...R('daily',2,'workshop')}),
   q('dq6','多多益善','获得8件道具或材料。','',8,'item_gain',{...R('daily',1,'collection')}),
-  q('dq7','强化能手','强化卡牌1次。','',1,'card_strengthen',{...R('daily',5,null,{gold:1800,gem:15,exp:380000,items:[{id:QUEST_ITEM_IDS.powder[3],count:2}]})}),
+  q('dq7','强化能手','强化卡牌1次。','',1,'card_strengthen',{...R('daily',5,null,{gold:1800,gem:15,exp:380,items:[],exactReward:true})}),
+  q('dq8','技能演练','释放3次技能。','',3,'skill_cast',{...R('daily',2,null)}),
+  q('dq9','商店常客','购买1次商品。','',1,'shop_buy',{...R('daily',2,null)}),
+  q('dq10','转盘手气','参与1次大转盘。','',1,'lucky_wheel',{...R('daily',3,null)}),
+  q('dq11','材料加工','加工1次材料。','',1,'material_combine',{...R('daily',2,null)}),
+  q('dq12','卡牌制作','制作1张卡牌。','',1,'card_craft',{...R('daily',3,null)}),
+  q('dq14','世界发声','世界频道发言1次。','',1,'world_chat',{...R('daily',2,null)}),
+  q('dq15','冒险试探','尝试1次野外冒险。','',1,'adventure_attempt',{...R('daily',2,null)}),
 ];
 
 const WEEKLY_QUESTS=[
@@ -576,6 +583,12 @@ const WEEKLY_QUESTS=[
   q('wq4','本周百人斩','本周击败100名敌对单位。','',100,'kill_enemy',{...R('weekly',2,'adventure')}),
   q('wq5','千锤百炼','本周成功制作或强化5次。','',5,'card_upgrade',{...R('weekly',3,'workshop')}),
   q('wq6','迎战强敌','本周挑战任意BOSS 1次。','',1,'boss_challenge',{...R('weekly',3,'boss')}),
+  q('wq7','技能连发','本周释放20次技能。','',20,'skill_cast',{...R('weekly',3,null)}),
+  q('wq8','周常采购','本周购买8次商品。','',8,'shop_buy',{...R('weekly',3,null)}),
+  q('wq9','转盘常客','本周参与5次大转盘。','',5,'lucky_wheel',{...R('weekly',3,null)}),
+  q('wq10','加工流水线','本周加工10次材料。','',10,'material_combine',{...R('weekly',3,null)}),
+  q('wq11','社交周','本周添加2次好友。','',2,'friend_add',{...R('weekly',2,null)}),
+  q('wq12','世界频道','本周世界频道发言5次。','',5,'world_chat',{...R('weekly',3,null)}),
 ];
 
 const ACHIEVEMENT_QUESTS=[
@@ -622,6 +635,14 @@ const CHALLENGE_QUESTS=[
   q('cq10','战争与和平','累计完成5场零阵亡战斗。','大家都要活下去啊。',5,'battle_nodeath',{cumulativeKey:'totalNoDeath',...R('challenge',3,'adventure')}),
   q('cq11','「闪」击战','完成3场120秒内结束的胜利。','两分钟？！我突破防线都要五分钟，你怎么做到的？？？',3,'battle_duration',{maxDuration:120,...R('challenge',4,'adventure')}),
   q('cq12','首领猎手','累计击败8次BOSS。','今天要「特殊照顾」哪位呢？',8,'boss_defeated',{cumulativeKey:'totalBossDefeats',...R('challenge',5,'boss',{items:[{id:CARD_EGG_IDS[4],count:1},{id:QUEST_ITEM_IDS.reverse,count:2}]})}),
+  q('cq13','技能大师','累计释放500次技能。','',500,'skill_cast',{cumulativeKey:'totalSkillCasts',...R('challenge',4,null)}),
+  q('cq14','购物达人','累计购买200次商品。','',200,'shop_buy',{cumulativeKey:'totalShopBuys',...R('challenge',4,null)}),
+  q('cq15','转盘老手','累计参与100次大转盘。','',100,'lucky_wheel',{cumulativeKey:'totalWheelSpins',...R('challenge',4,null)}),
+  q('cq16','社交达人','累计添加10名好友。','',10,'friend_add',{cumulativeKey:'totalFriendAdds',...R('challenge',3,null)}),
+  q('cq17','世界之声','累计世界频道发言50次。','',50,'world_chat',{cumulativeKey:'totalWorldChats',...R('challenge',3,null)}),
+  q('cq18','公会成员','累计加入1次公会。','',1,'guild_join',{cumulativeKey:'totalGuildJoins',...R('challenge',2,null)}),
+  q('cq19','勤奋学徒','累计学习20次技能。','',20,'skill_learn',{cumulativeKey:'totalSkillLearns',...R('challenge',3,null)}),
+  q('cq20','冒险常客','累计尝试100次野外冒险。','',100,'adventure_attempt',{cumulativeKey:'totalAdventureAttempts',...R('challenge',4,null)}),
 ];
 
 const QUEST_GROUPS={

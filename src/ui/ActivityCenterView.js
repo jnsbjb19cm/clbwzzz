@@ -1,0 +1,536 @@
+﻿import './ActivityCenterView.css';
+import { getExpToNextLevel, grantPlayerExp } from '../core/PlayerProgression.js';
+import { audio } from '../core/AudioManager.js';
+
+const STORE_KEY = 'clbwz_activity_center_v1';
+const TROPHY_URL = new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href;
+
+const ART = Object.freeze({
+  gift: new URL('../../resources/img/specialgift.png', import.meta.url).href,
+  exp: new URL('../../resources/img/activity-icon-exp.png', import.meta.url).href,
+  gold: new URL('../../resources/img/activity-icon-gold.png', import.meta.url).href,
+  diamond: new URL('../../resources/img/activity-icon-diamond.png', import.meta.url).href,
+  cardEgg: new URL('../../resources/img/mysteryegg5.png', import.meta.url).href,
+  clover: new URL('../../resources/img/clover.png', import.meta.url).href,
+});
+
+const TAB_IDS = new Set(['signin', 'boss', 'test', 'max', 'cards']);
+
+const BOSS_MILESTONES = Object.freeze([
+  { kills: 5, eggId: 93, eggName: '1级卡蛋', gold: 3000, gem: 20, items: [] },
+  { kills: 10, eggId: 94, eggName: '2级卡蛋', gold: 6000, gem: 40, items: [{ id: 50013, label: '3级宝石', count: 2 }] },
+  { kills: 20, eggId: 95, eggName: '3级卡蛋', gold: 12000, gem: 80, items: [{ id: 50014, label: '4级宝石', count: 3 }] },
+  { kills: 30, eggId: 96, eggName: '4级卡蛋', gold: 20000, gem: 120, items: [{ id: 50024, label: '4级保护符', count: 2 }] },
+  { kills: 50, eggId: 97, eggName: '5级卡蛋', gold: 30000, gem: 200, items: [{ id: 53005, label: '神秘技能书', count: 1 }] },
+]);
+
+function bossDefeatCount() {
+  try {
+    const state = JSON.parse(localStorage.getItem('clbwz_quest_v12') || '{}');
+    return Math.max(0, Math.floor(Number(state?._extra?.totalBossDefeats) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+const SIGN_REWARDS = Object.freeze([
+  { day: 1, gold: 3000, exp: 3000 },
+  { day: 2, gem: 20, gold: 2000 },
+  { day: 3, exp: 12000, gold: 5000 },
+  { day: 4, gem: 40, gold: 8000 },
+  { day: 5, exp: 30000, gem: 20 },
+  { day: 6, gold: 12000, gem: 50 },
+  { day: 7, gold: 25000, gem: 120, exp: 60000 },
+  { day: 8, gold: 32000, exp: 70000 },
+  { day: 9, gem: 90, gold: 38000 },
+  { day: 10, exp: 90000, gem: 70 },
+  { day: 11, gold: 55000, gem: 100 },
+  { day: 12, exp: 120000, gem: 110 },
+  { day: 13, gold: 80000, exp: 100000 },
+  { day: 14, gold: 120000, gem: 220, exp: 180000 },
+]);
+
+function todayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function yesterdayKey() {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return todayKey(date);
+}
+
+function defaultState() {
+  return {
+    lastSignDate: '',
+    signDay: 0,
+    signClaimed: [],
+    bossClaimed: [],
+    testServerClaimed: false,
+    enhanceExpClaimed: false,
+    activeTab: 'signin',
+  };
+}
+
+function normalizeClaimed(raw, fallbackDay = 0) {
+  const source = Array.isArray(raw) ? raw : Array.from({ length: Math.min(14, Math.max(0, fallbackDay)) }, (_, i) => i + 1);
+  return [...new Set(source.map(Number).filter((day) => Number.isInteger(day) && day >= 1 && day <= 14))].sort((a, b) => a - b);
+}
+
+function normalizeBossClaimed(raw) {
+  return [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter((kills) => BOSS_MILESTONES.some((m) => m.kills === kills)))].sort((a, b) => a - b);
+}
+
+function loadState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    const signDay = Math.max(0, Math.min(14, Number(raw.signDay) || 0));
+    return {
+      lastSignDate: String(raw.lastSignDate || ''),
+      signDay,
+      signClaimed: normalizeClaimed(raw.signClaimed, signDay),
+      bossClaimed: normalizeBossClaimed(raw.bossClaimed),
+      testServerClaimed: raw.testServerClaimed === true,
+      enhanceExpClaimed: raw.enhanceExpClaimed === true,
+      activeTab: TAB_IDS.has(raw.activeTab) ? raw.activeTab : 'signin',
+    };
+  } catch {
+    return defaultState();
+  }
+}
+
+function saveState(state) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+}
+
+function getSignProgress(state) {
+  const today = todayKey();
+  const claimed = normalizeClaimed(state.signClaimed, state.signDay);
+  if (state.lastSignDate === today) {
+    const day = Math.max(1, Math.min(14, state.signDay || 1));
+    return { day, claimed, canClaim: false, complete: day >= 14 };
+  }
+  if (state.lastSignDate === yesterdayKey()) {
+    const next = (Number(state.signDay) || 0) + 1;
+    if (next > 14) return { day: 14, claimed, canClaim: false, complete: true };
+    return { day: Math.min(14, next), claimed, canClaim: true, complete: false };
+  }
+  // A missed day starts a fresh run. Nothing is claimed until the first tap.
+  return { day: 1, claimed: [], canClaim: true, complete: false };
+}
+
+function rewardText(reward) {
+  return [reward.gold && `金币 ${reward.gold}`, reward.gem && `钻石 ${reward.gem}`, reward.exp && `经验 ${reward.exp}`]
+    .filter(Boolean).join(' · ');
+}
+
+function rewardChips(reward) {
+  return [
+    reward.gold && `<span class="activity-chip gold" title="金币 ${Number(reward.gold).toLocaleString()}"><img class="activity-chip-icon" src="${ART.gold}" alt="" draggable="false" />${Number(reward.gold).toLocaleString()}</span>`,
+    reward.gem && `<span class="activity-chip gem" title="钻石 ${Number(reward.gem).toLocaleString()}"><img class="activity-chip-icon" src="${ART.diamond}" alt="" draggable="false" />${Number(reward.gem).toLocaleString()}</span>`,
+    reward.exp && `<span class="activity-chip exp" title="经验 ${Number(reward.exp).toLocaleString()}"><img class="activity-chip-icon" src="${ART.exp}" alt="" draggable="false" />${Number(reward.exp).toLocaleString()}</span>`,
+  ].filter(Boolean).join('');
+}
+
+export class ActivityCenterView {
+  constructor({ player, inventory, cardInventory, onPlayerUpdate, onNavigate } = {}) {
+    this.player = player;
+    this.inventory = inventory;
+    this.cardInventory = cardInventory;
+    this.onPlayerUpdate = onPlayerUpdate;
+    this.onNavigate = onNavigate;
+    this.state = loadState();
+    this.activeTab = this.state.activeTab;
+    this.toastTimer = null;
+  }
+
+  grant(rewards = {}) {
+    let levels = 0;
+    if (Number(rewards.gold) > 0) this.player.gold = Math.max(0, Number(this.player.gold) || 0) + Number(rewards.gold);
+    if (Number(rewards.gem) > 0) this.player.gem = Math.max(0, Number(this.player.gem) || 0) + Number(rewards.gem);
+    if (Number(rewards.exp) > 0) levels = grantPlayerExp(this.player, Number(rewards.exp)).levelsGained;
+    this.onPlayerUpdate?.();
+    return levels;
+  }
+
+  testServerExpToLevel5() {
+    const level = Math.max(1, Math.min(50, Number(this.player?.level) || 1));
+    if (level >= 5) return 0;
+    let needed = Math.max(0, getExpToNextLevel(level) - Math.max(0, Number(this.player?.exp) || 0));
+    for (let next = level + 1; next < 5; next += 1) needed += getExpToNextLevel(next);
+    return Math.max(0, Math.floor(needed));
+  }
+
+  toast(message) {
+    const node = this.root?.querySelector('[data-activity-toast]');
+    if (!node) return;
+    node.textContent = message;
+    node.classList.remove('hidden', 'bag-toast-rise');
+    void node.offsetWidth;
+    node.classList.add('bag-toast-rise');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => node.classList.add('hidden'), 3200);
+  }
+
+  playClick() {
+    try { audio.playSfx('click'); } catch { /* ignore audio failure */ }
+  }
+
+  tabIcon(id) {
+    if (id === 'signin') return `<span class="activity-tab-icon is-clover" style="background-image:url('${ART.clover}')"></span>`;
+    if (id === 'boss') return `<img class="activity-tab-icon" src="${ART.cardEgg}" alt="" draggable="false" />`;
+    if (id === 'test') return `<img class="activity-tab-icon" src="${ART.gift}" alt="" draggable="false" />`;
+    if (id === 'max') return `<img class="activity-tab-icon" src="${ART.exp}" alt="" draggable="false" />`;
+    return `<img class="activity-tab-icon" src="${ART.cardEgg}" alt="" draggable="false" />`;
+  }
+
+  bannerFor(id, progress) {
+    if (id === 'boss') {
+      const count = bossDefeatCount();
+      return {
+        kicker: '长期挑战', title: 'BOSS讨伐', desc: '累计击败任意 BOSS，领取阶段奖励。',
+        meta: `已击败 ${count} 次`,
+        art: `<img class="activity-banner-art" src="${ART.cardEgg}" alt="" draggable="false" />`,
+      };
+    }
+    if (id === 'test') {
+      return {
+        kicker: '测试服限定', title: '测试服奖励', desc: '每个账号限领一次。',
+        meta: this.state.testServerClaimed ? '状态：已领取' : '状态：可领取',
+        art: `<img class="activity-banner-art" src="${ART.gift}" alt="" draggable="false" />`,
+      };
+    }
+    if (id === 'max') {
+      return {
+        kicker: '一次性补偿', title: '满级经验', desc: '领取后自动补足等级经验。',
+        meta: this.state.enhanceExpClaimed ? '状态：已领取' : '状态：可领取',
+        art: `<img class="activity-banner-art is-exp" src="${ART.exp}" alt="" draggable="false" />`,
+      };
+    }
+    if (id === 'cards') {
+      return {
+        kicker: '常驻福利', title: '补全卡', desc: '补齐账号缺少的可收藏卡。',
+        meta: '每个账号均可使用',
+        art: `<img class="activity-banner-art" src="${ART.cardEgg}" alt="" draggable="false" />`,
+      };
+    }
+    return {
+      kicker: '本期签到', title: '14日签到', desc: '每天签到一次，第 8 天起奖励提升。',
+      meta: progress.complete ? '本期已完成' : `本期进度 ${progress.claimed.length} / 14`,
+      art: `<span class="activity-banner-clover" style="background-image:url('${ART.clover}')"></span>`,
+    };
+  }
+
+  signCard(day, progress) {
+    const reward = SIGN_REWARDS[day - 1];
+    const claimed = progress.claimed.includes(day);
+    const current = !claimed && day === progress.day && progress.canClaim;
+    const locked = !claimed && !current;
+    const state = claimed ? '已领取' : current ? '今日可领' : '未解锁';
+    const badge = day === 8 ? '奖励提升' : day === 14 ? '最终奖励' : '';
+    return `<article class="activity-sign-day ${claimed ? 'is-claimed' : current ? 'is-current' : 'is-locked'} ${day === 7 || day === 14 ? 'is-milestone' : ''}">
+      <div class="activity-sign-day-head"><small>第 ${day} 天</small><i>${badge}</i></div>
+      <div class="activity-sign-rewards">${rewardChips(reward)}</div>
+      <span class="activity-sign-state">${state}</span>
+    </article>`;
+  }
+
+  signPage(progress) {
+    const day = progress.day;
+    const buttonText = progress.complete ? '本期已完成' : !progress.canClaim ? '今日已签到' : `领取第 ${day} 天奖励`;
+    return `<section class="activity-sign-panel">
+      <div class="activity-stage-head">
+        <div><span class="activity-eyebrow">签到奖励</span><h2>${progress.complete ? '本期签到已完成' : progress.canClaim ? `第 ${day} 天奖励待领取` : `第 ${day} 天奖励已领取`}</h2><p>每天 0 点刷新，签到 14 天领取全部奖励。</p></div>
+        <button type="button" class="activity-claim primary" data-activity-sign ${progress.canClaim ? '' : 'disabled'}>${buttonText}</button>
+      </div>
+      <div class="activity-sign-grid">${SIGN_REWARDS.map((item) => this.signCard(item.day, progress)).join('')}</div>
+      <div class="activity-stage-foot"><span>第 8 天起奖励提升</span><span>本期已领 ${progress.claimed.length} / 14</span></div>
+    </section>`;
+  }
+
+  offerPage(id) {
+    if (id === 'test') {
+      const claimed = this.state.testServerClaimed;
+      const testExp = this.testServerExpToLevel5();
+      const testExpChip = `<span class="activity-chip exp" title="${testExp > 0 ? `经验 ${testExp.toLocaleString()}，升至5级` : '经验已达到5级'}"><img class="activity-chip-icon" src="${ART.exp}" alt="" draggable="false" />${testExp > 0 ? `+${testExp.toLocaleString()} · 升至5级` : '经验已达到5级'}</span>`;
+      return `<section class="activity-offer-page">
+        <div class="activity-offer-art"><img src="${ART.gift}" alt="" draggable="false" /></div>
+        <div class="activity-offer-copy">
+          <span class="activity-eyebrow">测试服限定 · 每号一次</span>
+          <h2>测试服奖励</h2>
+          <p>领取后奖励直接入账。经验补足至 5 级，每个账号只能领取一次。</p>
+          <div class="activity-reward-chips">${rewardChips({ gold: 50000, gem: 500 })}${testExpChip}</div>
+          <button type="button" class="activity-claim primary" data-activity-test ${claimed ? 'disabled' : ''}>${claimed ? '已领取' : '领取奖励'}</button>
+        </div>
+      </section>`;
+    }
+    if (id === 'max') {
+      const claimed = this.state.enhanceExpClaimed;
+      return `<section class="activity-offer-page">
+        <div class="activity-offer-art is-exp"><img src="${ART.exp}" alt="" draggable="false" /></div>
+        <div class="activity-offer-copy">
+          <span class="activity-eyebrow">一次性补偿 · 每号一次</span>
+          <h2>满级经验</h2>
+          <p>领取后经验直接入账，达到满级后不再累计经验。</p>
+          <div class="activity-reward-chips">${rewardChips({ exp: 380000 })}</div>
+          <button type="button" class="activity-claim primary" data-activity-enhance-exp ${claimed ? 'disabled' : ''}>${claimed ? '已领取' : '领取奖励'}</button>
+        </div>
+      </section>`;
+    }
+    return `<section class="activity-offer-page">
+      <div class="activity-offer-art"><img src="${ART.cardEgg}" alt="" draggable="false" /></div>
+      <div class="activity-offer-copy">
+        <span class="activity-eyebrow">常驻福利 · 不消耗材料</span>
+        <h2>补全卡</h2>
+        <p>补齐账号缺少的可收藏卡。只补未拥有的卡，背包已满时无法领取。</p>
+        <div class="activity-card-note"><span>只补缺少卡牌</span><span>不扣材料</span><span>背包需留空位</span></div>
+        <button type="button" class="activity-claim primary" data-activity-grant-cards>补全卡</button>
+      </div>
+    </section>`;
+  }
+
+  bossPage() {
+    const count = bossDefeatCount();
+    const claimed = new Set(normalizeBossClaimed(this.state.bossClaimed));
+    const next = BOSS_MILESTONES.find((entry) => count < entry.kills) || BOSS_MILESTONES[BOSS_MILESTONES.length - 1];
+    const pct = Math.min(100, Math.round((count / Math.max(1, next.kills)) * 100));
+    const cards = BOSS_MILESTONES.map((entry) => {
+      const done = claimed.has(entry.kills);
+      const ready = !done && count >= entry.kills;
+      const label = done ? '已领取' : ready ? '领取' : `还差 ${entry.kills - count} 次`;
+      const extras = entry.items.map((item) => `${item.label} ×${item.count}`).join('、');
+      return `<article class="activity-boss-mile ${done ? 'is-claimed' : ready ? 'is-ready' : 'is-locked'}">
+        <div class="activity-boss-mile-head"><b>击败 ${entry.kills} 次</b><i>${done ? '已领取' : ready ? '可领取' : '未达成'}</i></div>
+        <div class="activity-boss-egg"><img src="${ART.cardEgg}" alt="" draggable="false" /><strong>${entry.eggName}</strong></div>
+        <div class="activity-reward-chips">${rewardChips({ gold: entry.gold, gem: entry.gem })}</div>
+        ${extras ? `<small class="activity-boss-extra">${extras}</small>` : ''}
+        <button type="button" class="activity-claim wide" data-boss-claim="${entry.kills}" ${done || !ready ? 'disabled' : ''}>${label}</button>
+      </article>`;
+    }).join('');
+    return `<section class="activity-boss-page">
+      <div class="activity-boss-overview">
+        <div><span class="activity-eyebrow">累计讨伐</span><h2>已击败 ${count} 次 BOSS</h2><p>击杀任意 BOSS 均计数，奖励按阶段领取。</p></div>
+        <div class="activity-boss-meter"><span>${next.kills} 次档</span><b>${count} / ${next.kills}</b><i><em style="width:${pct}%"></em></i></div>
+      </div>
+      <div class="activity-boss-grid">${cards}</div>
+      <div class="activity-stage-foot"><span>击败次数取自账号累计 BOSS 战绩</span><span>每个阶段限领一次</span></div>
+    </section>`;
+  }
+
+  claimBossMilestone(kills) {
+    const entry = BOSS_MILESTONES.find((item) => item.kills === Number(kills));
+    if (!entry) return;
+    const count = bossDefeatCount();
+    const claimed = normalizeBossClaimed(this.state.bossClaimed);
+    if (claimed.includes(entry.kills)) return this.toast('该阶段已领取');
+    if (count < entry.kills) return this.toast(`还差 ${entry.kills - count} 次`);
+    const eggAdded = this.inventory?.addItem?.(entry.eggId, 1);
+    if (eggAdded === false) return this.toast('背包已满');
+    for (const item of entry.items) this.inventory?.addItem?.(item.id, item.count);
+    this.grant({ gold: entry.gold, gem: entry.gem });
+    this.state.bossClaimed = normalizeBossClaimed([...claimed, entry.kills]);
+    saveState(this.state);
+    try { audio.playSfx('sure'); } catch { /* ignore */ }
+    this.render(this.root);
+    this.toast(`已领取击败 ${entry.kills} 次奖励`);
+  }
+
+  railStatus(id, progress) {
+    if (id === 'signin') return progress.complete ? '已完成' : progress.canClaim ? `第 ${progress.day} 天可领` : `已签到 ${progress.claimed.length}/14`;
+    if (id === 'boss') return `${bossDefeatCount()} 次`;
+    if (id === 'test') return this.state.testServerClaimed ? '已领取' : '可领取';
+    if (id === 'max') return this.state.enhanceExpClaimed ? '已领取' : '可领取';
+    return '常驻';
+  }
+
+  render(root) {
+    this.root = root;
+    const progress = getSignProgress(this.state);
+    const activeTab = TAB_IDS.has(this.activeTab) ? this.activeTab : 'signin';
+    const tabs = [
+      ['signin', '签到福利'],
+      ['boss', 'BOSS讨伐'],
+      ['test', '测试服奖励'],
+      ['max', '满级经验'],
+      ['cards', '补全卡'],
+    ];
+    const banner = this.bannerFor(activeTab, progress);
+    const stage = activeTab === 'signin' ? this.signPage(progress) : activeTab === 'boss' ? this.bossPage() : this.offerPage(activeTab);
+    const footerStatus = activeTab === 'signin'
+      ? '每天 0 点刷新'
+      : activeTab === 'boss' ? '击败次数按账号累计' : activeTab === 'cards' ? '只补缺少的可收藏卡' : this.railStatus(activeTab, progress);
+    root.innerHTML = `<section class="activity-center" data-activity-center>
+      <div class="activity-shell">
+        <aside class="activity-rail">
+          <div class="activity-brand"><img src="${TROPHY_URL}" alt="" draggable="false" /><div><b>活动</b><span>森林活动中心</span></div></div>
+          <nav class="activity-tabs" aria-label="活动分类">
+            ${tabs.map(([id, label]) => `<button type="button" class="activity-tab ${activeTab === id ? 'active' : ''}" data-activity-tab="${id}" ${activeTab === id ? 'aria-current="page"' : ''}>${this.tabIcon(id)}<span><b>${label}</b><small>${this.railStatus(id, progress)}</small></span></button>`).join('')}
+          </nav>
+          <div class="activity-rail-foot"><span>活动时间</span><b>长期开放</b></div>
+        </aside>
+        <main class="activity-main">
+          <header class="activity-banner">
+            <div class="activity-banner-copy"><span class="activity-eyebrow">${banner.kicker}</span><h1>${banner.title}</h1><p>${banner.desc}</p><span class="activity-banner-meta">${banner.meta}</span></div>
+            <div class="activity-banner-visual">${banner.art}</div>
+          </header>
+          <div class="activity-stage">${stage}</div>
+          <footer class="activity-bottom-bar">
+            <button type="button" class="activity-help-btn" data-activity-help><b>!</b> 活动说明</button>
+            <span class="activity-bottom-status">${footerStatus}</span>
+            <button type="button" class="activity-overview-btn" data-activity-overview>奖励总览 <b>›</b></button>
+          </footer>
+        </main>
+      </div>
+      <div class="activity-dialog-mask" data-activity-dialog hidden>
+        <section class="activity-dialog" role="dialog" aria-modal="true" aria-labelledby="activity-dialog-title">
+          <header><h2 id="activity-dialog-title" data-activity-dialog-title></h2><button type="button" class="activity-dialog-close" data-activity-dialog-close aria-label="关闭">×</button></header>
+          <div class="activity-dialog-body" data-activity-dialog-body></div>
+        </section>
+      </div>
+      <p class="bag-toast hidden" data-activity-toast role="status" aria-live="polite"></p>
+    </section>`;
+    this.bindEvents();
+  }
+
+  openDialog(title, body) {
+    const mask = this.root?.querySelector('[data-activity-dialog]');
+    if (!mask) return;
+    mask.querySelector('[data-activity-dialog-title]').textContent = title;
+    mask.querySelector('[data-activity-dialog-body]').innerHTML = body;
+    mask.hidden = false;
+  }
+
+  closeDialog() {
+    const mask = this.root?.querySelector('[data-activity-dialog]');
+    if (mask) mask.hidden = true;
+  }
+
+  openConfirm(title, message, onConfirm) {
+    const mask = this.root?.querySelector('[data-activity-dialog]');
+    if (!mask) return;
+    mask.querySelector('[data-activity-dialog-title]').textContent = title;
+    mask.querySelector('[data-activity-dialog-body]').innerHTML = `<p>${message}</p><div class="activity-confirm-actions"><button type="button" class="activity-claim" data-confirm-cancel>取消</button><button type="button" class="activity-claim primary" data-confirm-ok>确认领取</button></div>`;
+    mask.hidden = false;
+    mask.querySelector('[data-confirm-cancel]')?.addEventListener('click', () => { this.closeDialog(); }, { once: true });
+    mask.querySelector('[data-confirm-ok]')?.addEventListener('click', () => {
+      this.closeDialog();
+      onConfirm?.();
+    }, { once: true });
+  }
+
+  helpMarkup() {
+    return `<div class="activity-help-copy">
+      <section><h3>怎么参加</h3><p>每天签到一次。签到后第 8 天起奖励提升，连续签到 14 天领取全部奖励。</p></section>
+      <section><h3>奖励状态</h3><p><b class="is-current">今日可领</b>：今天可以领取；<b class="is-claimed">已领取</b>：已经领取；<b class="is-locked">未解锁</b>：后续天数，解锁后才能领取。</p></section>
+      <section><h3>其他福利</h3><p>测试服奖励与满级经验每个账号限领一次；补全卡只补账号缺少的可收藏卡，不消耗材料。</p></section>
+      <section><h3>刷新时间</h3><p>每日 0 点刷新。刷新后进入新的一天，未领取的当日奖励可以在当天领取。</p></section>
+    </div>`;
+  }
+
+  overviewMarkup(progress) {
+    const rows = SIGN_REWARDS.map((reward) => {
+      const claimed = progress.claimed.includes(reward.day);
+      const current = !claimed && reward.day === progress.day && progress.canClaim;
+      return `<div class="activity-overview-row ${claimed ? 'is-claimed' : current ? 'is-current' : 'is-locked'}"><b>第 ${reward.day} 天</b><span>${rewardChips(reward)}</span><i>${claimed ? '已领取' : current ? '今日可领' : '未解锁'}</i></div>`;
+    }).join('');
+    return `<div class="activity-overview"><p class="activity-overview-lead">签到共 14 天，本期已领 <b>${progress.claimed.length}</b> 份奖励。</p><div class="activity-overview-list">${rows}</div><div class="activity-overview-foot"><span>测试服奖励：${this.state.testServerClaimed ? '已领取' : '可领取'}</span><span>满级经验：${this.state.enhanceExpClaimed ? '已领取' : '可领取'}</span></div></div>`;
+  }
+
+  bindEvents() {
+    const root = this.root;
+    root.querySelectorAll('[data-activity-tab]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const tab = button.dataset.activityTab;
+        if (!TAB_IDS.has(tab) || tab === this.activeTab) return;
+        this.playClick();
+        this.activeTab = tab;
+        this.state.activeTab = tab;
+        saveState(this.state);
+        this.render(root);
+      });
+    });
+
+    root.querySelector('[data-activity-sign]')?.addEventListener('click', () => {
+      const progress = getSignProgress(this.state);
+      if (!progress.canClaim) return this.toast(progress.complete ? '本期已完成' : '今日已签到');
+      const reward = SIGN_REWARDS[progress.day - 1];
+      const levels = this.grant(reward);
+      this.state.lastSignDate = todayKey();
+      this.state.signDay = progress.day;
+      this.state.signClaimed = normalizeClaimed([...progress.claimed, progress.day], progress.day);
+      saveState(this.state);
+      try { audio.playSfx('sure'); } catch { /* ignore */ }
+      this.render(root);
+      this.toast(`第 ${progress.day} 天签到成功${levels ? ` · 升 ${levels} 级` : ''}`);
+    });
+
+    root.querySelector('[data-activity-test]')?.addEventListener('click', () => {
+      if (this.state.testServerClaimed) return this.toast('已领取');
+      const levels = this.grant({ gold: 50000, gem: 500, exp: this.testServerExpToLevel5() });
+      this.state.testServerClaimed = true;
+      saveState(this.state);
+      try { audio.playSfx('sure'); } catch { /* ignore */ }
+      this.render(root);
+      this.toast(`测试服奖励已领取${levels ? ` · 升 ${levels} 级` : ''}`);
+    });
+
+    root.querySelector('[data-activity-enhance-exp]')?.addEventListener('click', () => {
+      if (this.state.enhanceExpClaimed) return this.toast('已领取');
+      this.openConfirm('领取满级经验', '你真的要领取这个吗？领取后无法撤销。', () => {
+        const levels = this.grant({ exp: 380000 });
+        this.state.enhanceExpClaimed = true;
+        saveState(this.state);
+        try { audio.playSfx('sure'); } catch { /* ignore */ }
+        this.render(root);
+        this.toast(`满级经验已领取${levels ? ` · 升 ${levels} 级` : ''}`);
+      });
+    });
+
+    root.querySelector('[data-activity-grant-cards]')?.addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      if (button.disabled) return;
+      this.openConfirm('补全卡', '你真的要领取这个吗？领取后无法撤销。', async () => {
+        button.disabled = true;
+        try {
+          let result = this.cardInventory?.grantAllCollectibleCards?.();
+          if (!result) return this.toast('功能不可用');
+          if (result.pending) {
+            this.toast('补卡中');
+            result = await result.completion;
+          }
+          if (!result) return this.toast('补卡失败');
+          try { audio.playSfx('sure'); } catch { /* ignore */ }
+          const added = Number(result.added) || 0;
+          const skipNote = result.skipped ? '，背包已满部分未领取' : '';
+          this.toast(added > 0 ? `已补全 ${added} 张卡${skipNote}` : (skipNote ? `补卡完成${skipNote}` : '没有缺少的卡牌'));
+          this.onPlayerUpdate?.();
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-boss-claim]').forEach((button) => {
+      button.addEventListener('click', () => this.claimBossMilestone(button.dataset.bossClaim));
+    });
+
+    root.querySelector('[data-activity-help]')?.addEventListener('click', () => {
+      this.playClick();
+      this.openDialog('活动说明', this.helpMarkup());
+    });
+    root.querySelector('[data-activity-overview]')?.addEventListener('click', () => {
+      this.playClick();
+      this.openDialog('奖励总览', this.overviewMarkup(getSignProgress(this.state)));
+    });
+    root.querySelector('[data-activity-dialog-close]')?.addEventListener('click', () => {
+      this.playClick();
+      this.closeDialog();
+    });
+    root.querySelector('[data-activity-dialog]')?.addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) this.closeDialog();
+    });
+  }
+}

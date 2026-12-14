@@ -44,6 +44,15 @@ export class SocketClient {
   }
 
   emitAck(event, payload = {}) {
+    const CHAT_EVENTS = new Set(['lobby:chat', 'room:chat', 'room:chat:v2', 'battle:chat:current']);
+    if (CHAT_EVENTS.has(String(event))) {
+      const now = Date.now();
+      const last = Number(this._lastChatAt) || 0;
+      if (now - last < 1000) {
+        return Promise.reject(new Error('发言太频繁，请稍后再试'));
+      }
+      this._lastChatAt = now;
+    }
     const socket = this.connect();
     return new Promise((resolve, reject) => {
       socket.timeout(8000).emit(event, payload, (error, response) => {

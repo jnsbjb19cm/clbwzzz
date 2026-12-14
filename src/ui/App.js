@@ -17,6 +17,7 @@ import { BattleView } from './BattleView.js';
 import { MainCityView } from './MainCityView.js';
 import { bindClassicChat, classicChatMarkup } from './ClassicCityChrome.js';
 import { BagView } from './BagView.js';
+import { ActivityCenterView } from './ActivityCenterView.js';
 import { SmithyView } from './SmithyView.js';
 import { TrainingView } from './TrainingView.js';
 import { TalentView } from './TalentView.js';
@@ -47,6 +48,7 @@ const NAV_ICONS = Object.freeze({
   worldmap: new URL('../../resources/img/wildadventure.png', import.meta.url).href,
   settings: new URL('../../resources/img/set.png', import.meta.url).href,
   main: new URL('../../resources/img/back.png', import.meta.url).href,
+  activity: new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href,
 });
 
 const BOTTOM_NAV = [
@@ -65,7 +67,7 @@ const BOTTOM_NAV = [
 ];                                                   /*UI索引值  */
 
 const PLACEHOLDER_MODULES = new Set(['guild', 'social', 'hall', 'auction']);
-const CITY_OVERLAY_ROUTES = new Set(['gallery', 'quest', 'worldmap', 'social', 'hall', 'auction', 'settings', 'bag', 'shop', 'mail']);
+const CITY_OVERLAY_ROUTES = new Set(['gallery', 'quest', 'worldmap', 'social', 'hall', 'auction', 'settings', 'bag', 'shop', 'mail', 'activity']);
 
 const CITY_BGM_ROUTES = new Set([
   'main',
@@ -79,6 +81,7 @@ const CITY_BGM_ROUTES = new Set([
   'worldmap',
   'social',
   'mail',
+  'activity',
 ]);
 
 export class App {
@@ -279,7 +282,11 @@ export class App {
     installClassicCardTooltip(this);
     installSkillTooltip(this);
     const refreshQuestGlow = () => {
-      document.documentElement.dataset.questRewardReady = String(QuestView.hasClaimableReward(this.player?.level));
+      const count = QuestView.claimableRewardCount(this.player?.level);
+      document.documentElement.dataset.questRewardReady = String(count > 0);
+      document.querySelectorAll('.city-quest-arrow').forEach((node) => {
+        node.textContent = '可领奖';
+      });
     };
     // 2026-10-11 ：「有任务已经完成但是没领取的时候，任务图标要有红色闪烁标志（右下角那个）」。
     // 红色闪烁样式其实早就有了（ClassicCardTooltip.css 的 html[data-quest-reward-ready="true"]），
@@ -293,7 +300,7 @@ export class App {
     window.addEventListener('focus', refreshQuestGlow);
     refreshQuestGlow();
     if (!this._questGlowTimer) {
-      this._questGlowTimer = window.setInterval(refreshQuestGlow, 5000);   // 低频兜底（开销很小）
+      this._questGlowTimer = window.setInterval(refreshQuestGlow, 1000);   // 低频兜底（开销很小）
     }
     this.root.addEventListener('click', (event) => {
       if (event.target.closest('#global-notice-close')) {
@@ -585,6 +592,16 @@ export class App {
         );
         wm.render(renderRoot);
       }
+      this.updateResourceDisplay('--', '--');
+    } else if (route === 'activity') {
+      const activity = new ActivityCenterView({
+        player: this.player,
+        inventory: this.inventory,
+        cardInventory: this.cardInventory,
+        onPlayerUpdate: () => this.updatePlayerDisplay(),
+        onNavigate: (nextRoute, nextOpts) => this.navigateFromPanel(nextRoute, nextOpts),
+      });
+      activity.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'quest') {
       const quest = new QuestView(this.db, this.cardInventory, this.player, {

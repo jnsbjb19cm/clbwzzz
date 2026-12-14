@@ -26,6 +26,7 @@ const LOBBY_MENU_ICONS = Object.freeze({
   backpack: new URL('../../resources/img/backpack.png', import.meta.url).href,
   mail: new URL('../../resources/img/mail.png', import.meta.url).href,
   settings: new URL('../../resources/img/set.png', import.meta.url).href,
+  activity: new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href,
   exit: new URL('../../resources/img/back.png', import.meta.url).href,
 });
 
@@ -216,7 +217,7 @@ export class RoomView {
 
           <div class="lobby-menu">
             <button class="lobby-menu-btn has-icon-image" data-fn="gold"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.gold}" alt="" aria-hidden="true" draggable="false" />金币</button>
-            <button class="lobby-menu-btn" data-fn="trophy">奖杯</button>
+            <button class="lobby-menu-btn has-icon-image" data-fn="activity"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.activity}" alt="" aria-hidden="true" draggable="false" />活动</button>
             <button class="lobby-menu-btn has-icon-image" data-fn="mail"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.mail}" alt="" aria-hidden="true" draggable="false" />邮件</button>
             <button class="lobby-menu-btn has-icon-image" data-fn="backpack" id="lobby-fn-backpack"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.backpack}" alt="" aria-hidden="true" draggable="false" />背包</button>
             <button class="lobby-menu-btn" data-fn="friend">好友</button>
@@ -289,7 +290,7 @@ export class RoomView {
     });
     this.root.querySelector('#lobby-recharge').addEventListener('click', () => this.notice('充值功能开发中'));
     this.root.querySelector('.lobby-menu-btn[data-fn="gold"]')?.addEventListener('click', () => this.onNavigate?.('shop'));
-    this.root.querySelector('.lobby-menu-btn[data-fn="trophy"]')?.addEventListener('click', () => this.onNavigate?.('hall'));
+    this.root.querySelector('.lobby-menu-btn[data-fn="activity"]')?.addEventListener('click', () => this.onNavigate?.('activity'));
     this.root.querySelector('#lobby-exit').addEventListener('click', () => this.onNavigate?.('main'));
     this.root.querySelector('#lobby-fn-backpack').addEventListener('click', () => this.onNavigate?.('bag'));
     this.root.querySelector('.lobby-menu-btn[data-fn="quest"]').addEventListener('click', () => this.onNavigate?.('quest'));

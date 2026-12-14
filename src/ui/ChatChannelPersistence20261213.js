@@ -157,11 +157,26 @@ function ensureChatHistoryOwner() {
   const id = currentUserId();
   if (id === historyOwnerId) return;
   historyOwnerId = id;
-  historyEntries = readJsonArray(storageKeyFor(HISTORY_STORAGE_PREFIX, id));
+  // Chat messages are intentionally page-session only. A browser refresh
+  // must start with a clean chat box, including old private messages.
+  historyEntries = [];
+  if (id) writeJsonArray(storageKeyFor(HISTORY_STORAGE_PREFIX, id), []);
   privateContactsCache = readJsonArray(storageKeyFor(CONTACTS_STORAGE_PREFIX, id))
     .filter((contact) => Number(contact?.userId) > 0)
     .slice(0, 40);
   privateTarget = null;
+}
+
+
+function clearStoredChatHistoryOnPageLoad() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(HISTORY_STORAGE_PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {}
+  historyEntries = [];
+  historyOwnerId = null;
 }
 
 function historySignature(entry) {
@@ -235,6 +250,9 @@ export function setPrivateChatTarget(userId, nickname = '') {
 export function installChatChannelPersistence20261213() {
   if (globalThis[INSTALL_FLAG]) return;
   globalThis[INSTALL_FLAG] = true;
+  // A full page load/refresh must not restore old chat lines (especially
+  // private messages). UI navigation inside the same page still keeps them.
+  clearStoredChatHistoryOnPageLoad();
   syncOnlineUser();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') pauseOnlineClock();

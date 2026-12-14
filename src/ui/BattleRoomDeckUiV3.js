@@ -357,14 +357,12 @@ function cardMeta(view, bagIndex) {
     functionLabel = '远程';
     functionIcon = '◎';
   }
-  const group = isPlantCard(card) ? 'plant' : isMonsterCard(card) ? 'monster' : 'other';
   const feature = String(card.desc ?? card.feature ?? card.trait ?? `${functionLabel}类卡牌`).trim();
   return {
     bagIndex,
     instance,
     card,
     quality,
-    group,
     functionLabel,
     functionIcon,
     feature,
@@ -481,10 +479,33 @@ function renderDeckSlots(root) {
 
 function filteredPool(view) {
   const filter = view._v3Filter ?? 'all';
-  return (view._pool ?? [])
-    .map(({ index }) => cardMeta(view, index))
-    .filter(Boolean)
-    .filter((meta) => filter === 'all' || meta.group === filter);
+  return (view._pool ?? []).filter(({ index }) => {
+    const card = view._db?.getById(view._bagSlots?.[index]?.cardId);
+    if (!card || filter === 'all') return Boolean(card);
+    const group = isPlantCard(card) ? 'plant' : isMonsterCard(card) ? 'monster' : 'other';
+    return group === filter;
+  });
+}
+
+// Keep the previous page's actual cards for back/forward paging. The complete
+// markup is the key, including selection, duplicate marks, stars and cost.
+const drawerPages = new WeakMap();
+function showCardPage(grid, markup) {
+  let pages = drawerPages.get(grid);
+  if (!pages) {
+    pages = new Map();
+    drawerPages.set(grid, pages);
+  }
+  let nodes = pages.get(markup);
+  if (nodes) {
+    if (grid.firstElementChild !== nodes[0] || grid.children.length !== nodes.length) grid.replaceChildren(...nodes);
+    pages.delete(markup);
+  } else {
+    grid.innerHTML = markup;
+    nodes = Array.from(grid.children);
+  }
+  pages.set(markup, nodes);
+  if (pages.size > 2) pages.delete(pages.keys().next().value);
 }
 
 function renderDrawer(root) {
@@ -495,11 +516,12 @@ function renderDrawer(root) {
   const cards = filteredPool(this);
   const pageCount = Math.max(1, Math.ceil(cards.length / PAGE_SIZE));
   this._v3Page = Math.max(0, Math.min(pageCount - 1, Number(this._v3Page) || 0));
-  const page = cards.slice(this._v3Page * PAGE_SIZE, (this._v3Page + 1) * PAGE_SIZE);
+  const page = cards.slice(this._v3Page * PAGE_SIZE, (this._v3Page + 1) * PAGE_SIZE)
+    .map(({ index }) => cardMeta(this, index));
   const selectedBag = new Set(this._selected);
   const names = selectedNames(this);
 
-  grid.innerHTML = page.length
+  const markup = page.length
     ? page.map((meta) => {
         const picked = selectedBag.has(meta.bagIndex);
         const sameName = names.get(normalizeName(meta.card.name));
@@ -513,6 +535,7 @@ function renderDrawer(root) {
           </button>`;
       }).join('')
     : '<p class="v3-drawer-empty">当前分类没有卡牌</p>';
+  showCardPage(grid, markup);
 
   const label = drawer.querySelector('#v3-page-label');
   if (label) label.textContent = `${this._v3Page + 1} / ${pageCount}`;

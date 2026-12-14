@@ -1,4 +1,4 @@
-import { drawFrameRegion } from './FramePaintRegion.js';
+﻿import { drawFrameRegion } from './FramePaintRegion.js';
 const metaCache = new Map();
 import { loadSharedImage, loadSharedAssetJson } from '../core/SharedImageAssets20261013.js';
 import { drawStatusSpriteFrame } from './StatusSpriteFrameCache20261013.js';
@@ -87,6 +87,7 @@ function animationCacheVersion(res) {
   if (String(res) === '70') return '20261123-hd-video';
   if (String(res) === '88') return '20261026-ice-shield-death';
   if (String(res) === '75') return '20261209-dott-foot-anchor';
+  if (String(res) === '54') return '20261214-coconut-v3';
   if (String(res) === '8') return '20260909-bigear-mouth';
   return ['31', '57'].includes(String(res)) ? DARK_FEATURE_ANIM_CACHE_BUST : ANIM_CACHE_BUST;
 }
@@ -98,8 +99,13 @@ const AERIAL_VIEW_TYPE = 6;
 const LAND_HP_RATIO = 0.5;
 const FULL_FRAME_ATTACK_RES = new Set([20, 22, 34, 36, 38, 41, 43, 48, 54, 56, 58, 62, 64, 72, 75, 77, 92, 101, 118]);
 
+function animationModeSuffix(res) {
+  // 极寒冰椰子暂时固定经典精灵，切换入口关闭；新版 v3 资源仍保留在目录中。
+  return Number(res) === 54 ? '.legacy' : '';
+}
+
 function animUrl(res) {
-  return `/sprites/unit_anim/${res}.json?v=${animationCacheVersion(res)}`;
+  return `/sprites/unit_anim/${res}${animationModeSuffix(res)}.json?v=${animationCacheVersion(res)}`;
 }
 
 function sheetUrl(res) {
@@ -280,7 +286,10 @@ async function loadAnimPack(res) {
         ...(tunnelStateSheet ? { underMoving: tunnelStateSheet } : {}),
       };
       const firstStateSheet = Object.values(stateSheets)[0]?.sheet ?? null;
-      const sheet = firstStateSheet ?? await loadImage(sheetUrl(key));
+      const customSheet = typeof meta.sheet === 'string' && /^[a-zA-Z0-9_.-]+\.(?:png|webp)$/.test(meta.sheet)
+        ? `/sprites/unit_anim/${meta.sheet}?v=${animationCacheVersion(key)}`
+        : null;
+      const sheet = firstStateSheet ?? await loadImage(customSheet ?? sheetUrl(key));
       if (!sheet) return null;
       const hasStateSheets = Object.keys(stateSheets).length > 0;
       const pack = hasStateSheets
@@ -431,7 +440,10 @@ function resolveAerialAnimState(unit, pack) {
 }
 
 export function resolveUnitAnimState(unit, engine) {
+  if (!unit.alive && unit._mineDetonated && engine.time < unit._deathUntil) return 'attacking';
   if (!unit.alive) return 'death';
+  // A mine never performs repeat normal attacks while waiting for contact.
+  if (Number(unit.cardId) === 61) return 'default';
   // 优先使用由引擎临时强制的动画状态(比如首触眩晕动画)
   if (unit._forcedAnimState && engine.time < (unit._forcedAnimUntil ?? 0)) {
     return unit._forcedAnimState;
@@ -560,6 +572,17 @@ export class UnitAnimPlayer {
         registerPack(key, pack, this.ready);
       }),
     );
+  }
+
+  /** Clear one cached animation pack (used when a sprite mode setting changes). */
+  reloadRes(res) {
+    const key = String(res);
+    metaCache.delete(key);
+    resolvedPacks.delete(key);
+    this.ready.delete(key);
+    this.clocks.clear();
+    this.lastDrawTimes.clear();
+    return this.preload([key]);
   }
 
   hasAnim(res) {
@@ -911,6 +934,7 @@ export class UnitAnimPlayer {
   draw(ctx, unit, engine, boxX, boxY, boxW, boxH, {
     flipX = false, footY = null, advanceClock = true,
   } = {}) {
+    if (unit._mineDetonated && !unit.alive && engine.time >= unit._deathUntil) return false;
     const key = String(unit.res);
     if (skipAnimRes?.has(key)) return false;
     let pack = this.ready.get(key) ?? resolvedPacks.get(key);
@@ -932,6 +956,9 @@ export class UnitAnimPlayer {
 
     const clockKey = `${unit.uid}:${state}`;
     let clock = this.clocks.get(clockKey) ?? 0;
+    if (unit._mineDetonated && !unit.alive) {
+      clock = Math.max(0, engine.time - unit._deathAnimStartedAt);
+    }
     let frameDelta = 0;
     if (advanceClock) {
       const now = unitAnimationTime(engine);

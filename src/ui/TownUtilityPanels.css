@@ -53,7 +53,7 @@ html[data-quest-reward-ready="true"] body.main-city-nav-active .bottom-nav.main-
 @keyframes city-quest-ring { to { box-shadow:0 0 0 2px #582416,0 0 12px 3px #ffbc45; } }
 @media (prefers-reduced-motion: reduce) {
   [data-city-motion="system"] :is(.city-flowing-river, .city-owl-head) { display:none; }
-  .city-window-light, .city-quest-arrow, html[data-quest-reward-ready="true"] .bottom-nav-btn[data-route="quest"]::after { animation:none !important; transition:none !important; }
+  .city-window-light, html[data-quest-reward-ready="true"] .bottom-nav-btn[data-route="quest"]::after { animation:none !important; transition:none !important; }
 }
 .town-filterbar {
   display: flex;

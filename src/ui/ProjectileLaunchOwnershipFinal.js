@@ -107,11 +107,13 @@ function launchMuzzleOffset(renderer, engine, projectile) {
     };
   }
 
-  const sourceUnit = engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
+  const batch = renderer._projectileBatchEngine === engine ? renderer._unitDrawBatch : null;
+  const sourceUnit = batch?.projectileSources.get(projectile.sourceUid)
+    ?? engine?.units?.find?.((unit) => unit.uid === projectile.sourceUid);
   let offsetX = 0;
   let offsetY = 0;
   if (sourceUnit) {
-    const layout = renderer.computeUnitLayout(engine, sourceUnit);
+    const layout = batch?.layouts.get(sourceUnit) ?? renderer.computeUnitLayout(engine, sourceUnit);
     if (layout) {
       const direction = sourceUnit.team === 'enemy' ? -1 : 1;
       const res = Number(sourceUnit.res ?? projectile.sourceRes);

@@ -1,4 +1,4 @@
-import {
+﻿import {
   CELL_W,
   FIELD_H,
   FIELD_W,
@@ -17,7 +17,7 @@ import { measureBattleFloatViewport } from '../battle/BattleFloatText.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { resolveProjectileHit } from '../battle/Projectile.js';
 import { isEffectivelyFlying, unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
-import { CARD_FACE_OVERLAY, isDeferredTopLayerUnit, resNum } from '../battle/unitDisplayTuning.js';
+import { CARD_FACE_OVERLAY, resNum } from '../battle/unitDisplayTuning.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
 import { audio } from '../core/AudioManager.js';
 import { skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
@@ -31,6 +31,10 @@ const SMALL_SCALE = 2.22;
 const SMALL_FLYING_SCALE = 2.10;
 const TOP_LANE_COMPENSATION = 1 / 0.82;
 const CACTUS_BULLET_RES = new Set([4, 25]);
+const BATTLE_BODY_DROP_Y = 4;
+// Soft-mud ninja needs an extra nudge into its base; keep this per-card.
+const BODY_EXTRA_DROP_BY_RES = Object.freeze({28: 6, 6: 6, 70: 4});
+const RENDER_SCALE_BY_RES = Object.freeze({35: 0.87});
 
 const OVERSIZED_NAMES = new Set([
   '黑铁土豆',
@@ -59,6 +63,9 @@ const UNDERSIZED_NAMES = new Set([
   '真西瓜太郎',
   '死神',
   '软泥怪',
+  '软泥忍者怪',
+  '软泥忍者怪（分身）',
+  '蒲公英医生',
 ]);
 
 const SKILL_POSITION = new Map();
@@ -115,6 +122,7 @@ function scaleForUnit(unit, layout) {
 
   /* BattleRenderer 的旧布局会把第一行固定乘 0.82；这里精确抵消，确保同卡跨行同尺寸。 */
   if (Number(unit?.lane) === 0) scale *= TOP_LANE_COMPENSATION;
+  scale *= RENDER_SCALE_BY_RES[resNum(unit)] ?? 1;
   return scale;
 }
 
@@ -141,24 +149,27 @@ function drawUnitSpriteV3(renderer, ctx, engine, unit, layout, { advanceClock = 
     layout.portraitH,
     {
       flipX: layout.flipX,
-      footY: layout.flying ? layout.footY : layout.laneFootY,
+      footY: (layout.flying ? layout.footY : layout.laneFootY)
+        + BATTLE_BODY_DROP_Y
+        + (BODY_EXTRA_DROP_BY_RES[resNum(unit)] ?? 0),
       advanceClock,
     },
   ));
 }
 
 function compareUnitDepth(a, b) {
-  return a.lane - b.lane || a.col - b.col
+  return a.lane - b.lane
     || (a.team === 'player' ? 0 : 1) - (b.team === 'player' ? 0 : 1)
+    || (a.team === 'player' ? b.col - a.col : a.col - b.col)
     || a.uid - b.uid;
 }
 
 function drawUnitsV3(ctx, engine) {
   this._v3VisualAudit ??= [];
   this._v3VisualAudit.length = 0;
-  const batch = this._unitDrawBatch ??= {alive: [], ground: [], foreground: [], aerial: [], layouts: new Map()};
-  const {alive, ground, aerial, foreground, layouts} = batch;
-  alive.length = ground.length = aerial.length = foreground.length = 0;
+  const batch = this._unitDrawBatch ??= {alive: [], ground: [], aerial: [], layouts: new Map()};
+  const {alive, ground, aerial, layouts} = batch;
+  alive.length = ground.length = aerial.length = 0;
   layouts.clear();
   for (const unit of engine.units) {
     if (!unit.alive && !(unit._deathUntil && engine.time < unit._deathUntil)) continue;
@@ -166,48 +177,31 @@ function drawUnitsV3(ctx, engine) {
     const layout = this.computeUnitLayout(engine, unit);
     if (!layout) continue;
     layouts.set(unit, layout);
-    if (isEffectivelyFlying(unit)) aerial.push(unit);
-    else if (isDeferredTopLayerUnit(unit)) foreground.push(unit);
+    // viewType 6 must stay on the aerial render layer even while landing/low HP;
+    // otherwise a foreground terrain block can incorrectly cover it.
+    if (isEffectivelyFlying(unit) || Number(unit.viewType) === 6) aerial.push(unit);
     else ground.push(unit);
   }
   this._visibleUnitCount = alive.length;
   ground.sort(compareUnitDepth);
   aerial.sort(compareUnitDepth);
-  foreground.sort(compareUnitDepth);
 
-  // 旧品质光圈/底座的定位在当前布局下会跑到角色上方，统一移除；
-  // 脚下只保留与实际立绘宽度同比的软阴影。
-  // Quality pedestal image pass: below the unit shadow and sprite, above terrain.
+  // Pedestal first; adaptive shadows paint over the plate and below the sprite.
   for (const unit of alive) {
     const layout = layouts.get(unit);
-    if (layout) {
-      try { this.drawUnitHalo(ctx, unit, layout); } catch { /* pedestal must never block combat */ }
-    }
+    if (layout) this.drawUnitHalo(ctx, unit, layout, engine);
   }
-  for (const unit of ground) {
+  // A nearer body can cover the foot labels of the row behind it.
+  const drawUnit = (unit) => {
     const layout = layouts.get(unit);
-    if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
-  }
-
-  this.drawProjectiles(ctx, engine);
-
-  for (const unit of aerial) {
-    const layout = layouts.get(unit);
-    if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
-  }
-  for (const unit of foreground) {
-    const layout = layouts.get(unit);
-    if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
-  }
-
-  /* 名称、血条、状态最后绘制，避免被大型卡牌或飞行单位遮挡。 */
-  for (const unit of alive) {
-    const layout = layouts.get(unit);
-    if (!layout) continue;
+    this.drawUnitSprite(ctx, engine, unit, layout);
     if (CARD_FACE_OVERLAY[resNum(unit)]) this.drawUnitCardFace(ctx, unit, layout, engine);
     this.drawUnitUi(ctx, unit, layout, engine);
     unit._prevRenderX = unit.col;
-  }
+  };
+  for (const unit of ground) drawUnit(unit);
+  this.drawProjectiles(ctx, engine);
+  for (const unit of aerial) drawUnit(unit);
 }
 
 function drawProjectilesV3(ctx, engine) {
@@ -375,13 +369,21 @@ function drawSkillFxV3(ctx, engine) {
     const fullScreen = effect.fullScreen || positionType === 2;
 
     if (fullScreen) {
+      // Canvas may be larger than the nominal FIELD to cover viewport padding at
+      // small display scales. Cover that whole visible canvas, not just 0..FIELD,
+      // otherwise full-screen skills get clipped at the edges.
+      const scale = Number(this?.fieldScale) || 1;
+      const canvasWidth = Math.max(FIELD_W, Number(this?.canvas?.width) || FIELD_W);
+      const canvasHeight = Math.max(FIELD_H, Number(this?.canvas?.height) || FIELD_H);
+      const viewLeft = -Number(this?.fieldOffsetX || 0) / scale;
+      const viewTop = -Number(this?.fieldOffsetY || 0) / scale;
       skillAnimPlayer.drawCover(
         ctx,
         effect.skillId,
-        0,
-        0,
-        FIELD_W,
-        FIELD_H,
+        viewLeft,
+        viewTop,
+        canvasWidth / scale,
+        canvasHeight / scale,
         effect.t,
         alpha * 0.92,
         effect.loop === true,
