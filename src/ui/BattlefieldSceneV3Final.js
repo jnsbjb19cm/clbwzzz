@@ -1,4 +1,4 @@
-﻿import {
+import {
   CELL_W,
   FIELD_H,
   FIELD_W,
@@ -60,6 +60,7 @@ const UNDERSIZED_NAMES = new Set([
   '圣光十字军',
   '战争古树',
   '西瓜太郎',
+  '真西瓜大郎',
   '真西瓜太郎',
   '死神',
   '软泥怪',

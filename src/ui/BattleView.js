@@ -893,7 +893,7 @@ export class BattleView {
         this.onQuestEvent?.('battle_complete', questMeta);
         const kills = this.engine.killsThisBattle ?? 0;
         if (kills > 0) this.onQuestEvent?.('kill_enemy', { ...questMeta, count: kills });
-        // 2026-10-09：指定卡击杀（「累计击败 5 个西瓜太郎或真·西瓜太郎」）—— 每张卡一条，按本场击杀数。
+        // 2026-10-09：指定卡击杀（「累计击败 5 个西瓜太郎或真·西瓜大郎」）—— 每张卡一条，按本场击杀数。
         for (const [cardId, count] of Object.entries(this.engine.killedCardCounts || {})) {
           if (Number(count) > 0) this.onQuestEvent?.('kill_card', { ...questMeta, cardId: Number(cardId), count: Number(count) });
         }
