@@ -360,7 +360,7 @@ function patchLoginIdentifier() {
     const input = root.querySelector('#login-username');
     const label = input?.closest('.login-field')?.querySelector('span');
     if (label && this.mode === 'login') label.textContent = '账号或游戏昵称';
-    if (input) input.placeholder = '登录可填写账号或游戏昵称';
+    if (input) input.placeholder = '账号 / 游戏昵称';
   };
 
   const originalSetMode = LoginView.prototype.setMode;

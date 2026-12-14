@@ -328,7 +328,8 @@ function installDeckGroupRuntime() {
 
 function beginLootAtlasPreload() {
   if (preloadPromise || typeof Image === 'undefined') return preloadPromise;
-  const imageName = String(itemAtlasData?.image || 'items.png').replace(/^\/+/, '');
+  const rawImageName = String(itemAtlasData?.image || 'items.png').replace(/^\/+/, '');
+  const imageName = rawImageName.includes('/') ? rawImageName : `atlas/${rawImageName}`;
   preloadPromise = new Promise((resolve) => {
     const image = new Image();
     image.decoding = 'async';

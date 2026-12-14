@@ -1,5 +1,8 @@
 ﻿import './ActivityCenterView.css';
+import { questPeriodKey } from '../data/QuestPeriods.js';
+import { forestCommissions, expeditionStages, workshopGoals, commissionArt } from './ForestCommissions.js';
 import { getExpToNextLevel, grantPlayerExp } from '../core/PlayerProgression.js';
+import { playerStorageUserId } from '../core/PlayerStorage20261010.js';
 import { audio } from '../core/AudioManager.js';
 
 const STORE_KEY = 'clbwz_activity_center_v1';
@@ -14,7 +17,30 @@ const ART = Object.freeze({
   clover: new URL('../../resources/img/clover.png', import.meta.url).href,
 });
 
-const TAB_IDS = new Set(['signin', 'boss', 'test', 'max', 'cards']);
+const TAB_IDS = new Set(['daily-play', 'daily-workshop', 'commissions', 'signin', 'boss', 'test', 'max', 'cards']);
+
+const DAILY_EVENTS = {
+  'daily-play': {
+    title: '每日出勤', required: 2, reward: { gold: 800, gem: 5 },
+    goals: [['dq2', 1, '完成 1 场战斗'], ['dq8', 3, '释放 3 次技能'], ['dq15', 1, '尝试 1 次野外冒险']],
+  },
+  'daily-workshop': {
+    title: '工坊开张', required: 1, reward: { exp: 500, gem: 3 },
+    goals: [['dq11', 1, '加工 1 次材料'], ['dq12', 1, '制作 1 张卡牌']],
+  },
+};
+
+function dailyEventProgress(event, day) {
+  try {
+    const quests = JSON.parse(localStorage.getItem('clbwz_quest_v12') || '{}');
+    const progress = quests.dailyDate === day ? quests.dailyProgress : {};
+    return event.goals.map(([id, goal, label]) => ({
+      label, done: Number(progress?.[id]) >= goal,
+    }));
+  } catch {
+    return event.goals.map(([, , label]) => ({ label, done: false }));
+  }
+}
 
 const BOSS_MILESTONES = Object.freeze([
   { kills: 5, eggId: 93, eggName: '1级卡蛋', gold: 3000, gem: 20, items: [] },
@@ -24,13 +50,17 @@ const BOSS_MILESTONES = Object.freeze([
   { kills: 50, eggId: 97, eggName: '5级卡蛋', gold: 30000, gem: 200, items: [{ id: 53005, label: '神秘技能书', count: 1 }] },
 ]);
 
-function bossDefeatCount() {
+function questTotals() {
   try {
     const state = JSON.parse(localStorage.getItem('clbwz_quest_v12') || '{}');
-    return Math.max(0, Math.floor(Number(state?._extra?.totalBossDefeats) || 0));
+    return state?._extra ?? {};
   } catch {
-    return 0;
+    return {};
   }
+}
+
+function bossDefeatCount() {
+  return Math.max(0, Math.floor(Number(questTotals().totalBossDefeats) || 0));
 }
 
 const SIGN_REWARDS = Object.freeze([
@@ -65,10 +95,12 @@ function yesterdayKey() {
 
 function defaultState() {
   return {
+    dailyEventClaims: {},
     lastSignDate: '',
     signDay: 0,
     signClaimed: [],
     bossClaimed: [],
+    commissionsClaimed: [],
     testServerClaimed: false,
     enhanceExpClaimed: false,
     activeTab: 'signin',
@@ -89,10 +121,12 @@ function loadState() {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
     const signDay = Math.max(0, Math.min(14, Number(raw.signDay) || 0));
     return {
+      dailyEventClaims: Object.fromEntries(Object.keys(DAILY_EVENTS).map(id => [id, String(raw.dailyEventClaims?.[id] || '')])),
       lastSignDate: String(raw.lastSignDate || ''),
       signDay,
       signClaimed: normalizeClaimed(raw.signClaimed, signDay),
       bossClaimed: normalizeBossClaimed(raw.bossClaimed),
+      commissionsClaimed: forestCommissions.filter(event => Array.isArray(raw.commissionsClaimed) && raw.commissionsClaimed.includes(event.id)).map(event => event.id),
       testServerClaimed: raw.testServerClaimed === true,
       enhanceExpClaimed: raw.enhanceExpClaimed === true,
       activeTab: TAB_IDS.has(raw.activeTab) ? raw.activeTab : 'signin',
@@ -103,7 +137,17 @@ function loadState() {
 }
 
 function saveState(state) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+  try {
+    const latest = loadState();
+    for (const id of Object.keys(DAILY_EVENTS)) {
+      const savedDay = latest.dailyEventClaims[id];
+      if (savedDay && savedDay > (state.dailyEventClaims[id] || '')) state.dailyEventClaims[id] = savedDay;
+    }
+    const saved = latest.commissionsClaimed;
+    state.commissionsClaimed = [...new Set([...saved, ...state.commissionsClaimed])];
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    return true;
+  } catch { return false; }
 }
 
 function getSignProgress(state) {
@@ -182,12 +226,23 @@ export class ActivityCenterView {
   tabIcon(id) {
     if (id === 'signin') return `<span class="activity-tab-icon is-clover" style="background-image:url('${ART.clover}')"></span>`;
     if (id === 'boss') return `<img class="activity-tab-icon" src="${ART.cardEgg}" alt="" draggable="false" />`;
+    if (id === 'commissions') return `<img class="activity-tab-icon" src="${TROPHY_URL}" alt="" />`;
     if (id === 'test') return `<img class="activity-tab-icon" src="${ART.gift}" alt="" draggable="false" />`;
     if (id === 'max') return `<img class="activity-tab-icon" src="${ART.exp}" alt="" draggable="false" />`;
     return `<img class="activity-tab-icon" src="${ART.cardEgg}" alt="" draggable="false" />`;
   }
 
   bannerFor(id, progress) {
+    const daily = DAILY_EVENTS[id];
+    if (daily) return {
+      title: daily.title, kicker: '每日活动', desc: `任选 ${daily.required} 项达成，领取今日奖励。`,
+      meta: '每日刷新', art: `<img class="activity-banner-art" src="${ART.gift}" alt="" />`,
+    };
+    if (id === 'commissions') return {
+      kicker: '常驻活动', title: '森林委托', desc: '完成巡防、协防与收集委托，在这里领取金币。',
+      meta: `已领取 ${this.state.commissionsClaimed.length} / ${forestCommissions.length}`,
+      art: `<img class="activity-banner-art" src="${TROPHY_URL}" alt="" />`,
+    };
     if (id === 'boss') {
       const count = bossDefeatCount();
       return {
@@ -338,7 +393,97 @@ export class ActivityCenterView {
     this.toast(`已领取击败 ${entry.kills} 次奖励`);
   }
 
+  commissionCount(event, totals, claimed = this.state.commissionsClaimed) {
+    if (event.requires) return event.requires.filter(id => claimed.includes(id)).length;
+    const count = event.counter ? totals[event.counter] : this.cardInventory?.getOwnedCardIds?.().length;
+    return Math.min(event.goal, Math.max(0, Number(count) || 0));
+  }
+
+  commissionsPage() {
+    const totals = questTotals();
+    const renderCard = (event) => {
+      const count = this.commissionCount(event, totals);
+      const claimed = this.state.commissionsClaimed.includes(event.id);
+      const locked = event.previous && !this.state.commissionsClaimed.includes(event.previous);
+      const ready = !locked && count >= event.goal;
+      return `<article>${commissionArt(event)}<div><h2>${event.title}</h2><p>${event.instruction}</p>
+        <progress value="${count}" max="${event.goal}" aria-label="${event.title}进度"></progress>
+        <small>${count} / ${event.goal}</small><div class="activity-reward-chips">${rewardChips(event)}${event.item ? `<span class="activity-chip"><img class="activity-chip-icon" src="${ART.cardEgg}" alt="" />${event.item.label} ×1</span>` : ''}</div>
+        <button type="button" data-commission="${event.id}" class="activity-claim primary" ${claimed || !ready ? 'disabled' : ''}>${claimed ? '已领取' : ready ? '领取奖励' : locked ? '领取上一站后解锁' : '进行中'}</button></div></article>`;
+    };
+    return `<section class="commission-list">
+      <header class="commission-heading"><h2>森林远征</h2><p>按顺序领取三站奖励，已有进度计入。</p></header>
+      ${expeditionStages.map(renderCard).join('')}
+      <header class="commission-heading"><h2>林地工坊</h2><p>三项筹备可以任选顺序，领齐后开放成果展奖励。</p></header>
+      ${workshopGoals.map(renderCard).join('')}
+      <header class="commission-heading"><h2>常驻委托</h2></header>
+      ${forestCommissions.slice(expeditionStages.length + workshopGoals.length).map(renderCard).join('')}
+    </section>`;
+  }
+
+  claimCommission(id) {
+    const account = playerStorageUserId();
+    const claim = () => {
+      if (account && playerStorageUserId() === account) this.finishCommission(id);
+    };
+    return navigator.locks ? navigator.locks.request(`forest-commission-${account}`, claim) : claim();
+  }
+
+  finishCommission(id) {
+    const event = forestCommissions.find(entry => entry.id === id);
+    const state = loadState();
+    if (!event || state.commissionsClaimed.includes(id) || this.commissionCount(event, questTotals(), state.commissionsClaimed) < event.goal) return;
+    if (event.previous && !state.commissionsClaimed.includes(event.previous)) return;
+    if (event.item && !this.inventory?.addItem?.(event.item.id, 1)) return this.toast('背包没有空间，请整理后再领');
+    state.commissionsClaimed.push(id);
+    state.activeTab = 'commissions';
+    if (!saveState(state)) {
+      if (event.item) this.inventory.consumeItem(event.item.id, 1);
+      return this.toast('领取记录保存失败，请重试');
+    }
+    this.state = state;
+    this.grant(event);
+    this.render(this.root);
+    this.toast(`已领取${event.item ? event.item.label : rewardText(event)}`);
+  }
+
+  dailyEventPage(id) {
+    const event = DAILY_EVENTS[id];
+    const day = questPeriodKey('daily');
+    const goals = dailyEventProgress(event, day);
+    const count = goals.filter(goal => goal.done).length;
+    const claimed = this.state.dailyEventClaims[id] === day;
+    return `<section class="activity-offer-page"><div>
+      <h2>今日进度 ${Math.min(count, event.required)} / ${event.required}</h2>
+      <ul>${goals.map(goal => `<li>${goal.label} · ${goal.done ? '已完成' : '待完成'}</li>`).join('')}</ul>
+      <div class="activity-reward-chips">${rewardChips(event.reward)}</div>
+      <button type="button" class="activity-claim primary" data-daily-event="${id}" ${claimed || count < event.required ? 'disabled' : ''}>${claimed ? '今日已领' : '领取今日奖励'}</button>
+    </div></section>`;
+  }
+
+  claimDailyEvent(id) {
+    const account = playerStorageUserId();
+    const event = DAILY_EVENTS[id];
+    if (!account || !event) return;
+    const claim = () => {
+      if (playerStorageUserId() !== account) return;
+      const day = questPeriodKey('daily');
+      const state = loadState();
+      if (state.dailyEventClaims[id] === day || dailyEventProgress(event, day).filter(goal => goal.done).length < event.required) return;
+      state.dailyEventClaims[id] = day;
+      state.activeTab = id;
+      if (!saveState(state)) return this.toast('领取记录保存失败，请重试');
+      this.state = state;
+      this.grant(event.reward);
+      this.render(this.root);
+      this.toast(`已领取 ${rewardText(event.reward)}`);
+    };
+    return navigator.locks ? navigator.locks.request(`forest-commission-${account}`, claim) : claim();
+  }
+
   railStatus(id, progress) {
+    if (DAILY_EVENTS[id]) return this.state.dailyEventClaims[id] === questPeriodKey('daily') ? '今日已领' : '每日刷新';
+    if (id === 'commissions') return `已领取 ${this.state.commissionsClaimed.length}/${forestCommissions.length}`;
     if (id === 'signin') return progress.complete ? '已完成' : progress.canClaim ? `第 ${progress.day} 天可领` : `已签到 ${progress.claimed.length}/14`;
     if (id === 'boss') return `${bossDefeatCount()} 次`;
     if (id === 'test') return this.state.testServerClaimed ? '已领取' : '可领取';
@@ -351,17 +496,23 @@ export class ActivityCenterView {
     const progress = getSignProgress(this.state);
     const activeTab = TAB_IDS.has(this.activeTab) ? this.activeTab : 'signin';
     const tabs = [
+      ['daily-play', '每日出勤'],
+      ['daily-workshop', '工坊开张'],
       ['signin', '签到福利'],
+      ['commissions', '森林委托'],
       ['boss', 'BOSS讨伐'],
       ['test', '测试服奖励'],
       ['max', '满级经验'],
       ['cards', '补全卡'],
     ];
     const banner = this.bannerFor(activeTab, progress);
-    const stage = activeTab === 'signin' ? this.signPage(progress) : activeTab === 'boss' ? this.bossPage() : this.offerPage(activeTab);
+    const stage = DAILY_EVENTS[activeTab] ? this.dailyEventPage(activeTab) : activeTab === 'commissions' ? this.commissionsPage() : activeTab === 'signin' ? this.signPage(progress) : activeTab === 'boss' ? this.bossPage() : this.offerPage(activeTab);
     const footerStatus = activeTab === 'signin'
       ? '每天 0 点刷新'
       : activeTab === 'boss' ? '击败次数按账号累计' : activeTab === 'cards' ? '只补缺少的可收藏卡' : this.railStatus(activeTab, progress);
+    const previousTab = root.querySelector('.activity-tab.active')?.dataset.activityTab;
+    const stageScroll = previousTab === activeTab ? root.querySelector('.activity-stage')?.scrollTop : 0;
+    const railScroll = root.querySelector('.activity-tabs')?.scrollTop ?? 0;
     root.innerHTML = `<section class="activity-center" data-activity-center>
       <div class="activity-shell">
         <aside class="activity-rail">
@@ -393,6 +544,8 @@ export class ActivityCenterView {
       <p class="bag-toast hidden" data-activity-toast role="status" aria-live="polite"></p>
     </section>`;
     this.bindEvents();
+    root.querySelector('.activity-stage').scrollTop = stageScroll ?? 0;
+    root.querySelector('.activity-tabs').scrollTop = railScroll;
   }
 
   openDialog(title, body) {
@@ -425,6 +578,7 @@ export class ActivityCenterView {
     return `<div class="activity-help-copy">
       <section><h3>怎么参加</h3><p>每天签到一次。签到后第 8 天起奖励提升，连续签到 14 天领取全部奖励。</p></section>
       <section><h3>奖励状态</h3><p><b class="is-current">今日可领</b>：今天可以领取；<b class="is-claimed">已领取</b>：已经领取；<b class="is-locked">未解锁</b>：后续天数，解锁后才能领取。</p></section>
+      <section><h3>森林委托</h3><p>战斗和合作次数取自累计战绩，图鉴按当前拥有的不同卡牌统计。每项达标后可领取一次金币。</p></section>
       <section><h3>其他福利</h3><p>测试服奖励与满级经验每个账号限领一次；补全卡只补账号缺少的可收藏卡，不消耗材料。</p></section>
       <section><h3>刷新时间</h3><p>每日 0 点刷新。刷新后进入新的一天，未领取的当日奖励可以在当天领取。</p></section>
     </div>`;
@@ -513,6 +667,10 @@ export class ActivityCenterView {
       });
     });
 
+    root.querySelector('[data-daily-event]')?.addEventListener('click', event => this.claimDailyEvent(event.currentTarget.dataset.dailyEvent));
+    root.querySelectorAll('[data-commission]').forEach(button => {
+      button.addEventListener('click', () => this.claimCommission(button.dataset.commission));
+    });
     root.querySelectorAll('[data-boss-claim]').forEach((button) => {
       button.addEventListener('click', () => this.claimBossMilestone(button.dataset.bossClaim));
     });
@@ -523,7 +681,13 @@ export class ActivityCenterView {
     });
     root.querySelector('[data-activity-overview]')?.addEventListener('click', () => {
       this.playClick();
-      this.openDialog('奖励总览', this.overviewMarkup(getSignProgress(this.state)));
+      if (DAILY_EVENTS[this.activeTab]) {
+        this.openDialog('今日奖励', `<p>${rewardText(DAILY_EVENTS[this.activeTab].reward)}</p>`);
+        return;
+      }
+      if (this.activeTab === 'commissions') {
+        this.openDialog('委托奖励', forestCommissions.map(event => `<p>${event.title} · ${event.instruction} · ${event.item ? event.item.label : rewardText(event)}</p>`).join(''));
+      } else this.openDialog('奖励总览', this.overviewMarkup(getSignProgress(this.state)));
     });
     root.querySelector('[data-activity-dialog-close]')?.addEventListener('click', () => {
       this.playClick();

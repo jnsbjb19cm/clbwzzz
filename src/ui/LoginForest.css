@@ -1,0 +1,61 @@
+/* The woodland clearing is the same painted location the player enters after login. */
+.login-screen:has(.forest-heading) {height:100dvh; min-height:0; display:flex; flex-direction:column; background:#112d21; color:#fff7df; overflow:auto; scrollbar-width:none;}
+.login-screen .login-backdrop {background: url('/background/hallbackground.png') center 49% / cover no-repeat; filter:none; transform:none;}
+.login-screen .login-backdrop::after {background:linear-gradient(90deg,rgba(9,31,24,.63),rgba(8,29,22,.12) 56%,rgba(8,27,20,.65)),linear-gradient(0deg,#10291f 0%,rgba(12,34,24,.44) 27%,transparent 66%);}
+.login-screen:has(.forest-heading)::before {display:none;}
+.login-screen .login-shell:has(.forest-heading) {box-sizing:border-box; width:min(1190px,100%); min-height:100dvh; flex:1 0 auto; padding:clamp(42px,7vh,78px) 40px 36px; display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,380px); grid-template-areas:"heading account" "board account"; grid-template-rows:1fr auto; gap:48px clamp(40px,6vw,100px); align-items:center;}
+.forest-heading {grid-area:heading;align-self:center; text-shadow:0 3px 12px #183421;}
+.forest-heading h1 {margin:0; color:#fff4cb; font:900 clamp(54px,5.9vw,94px)/1.13 "STKaiti","KaiTi","SimSun",serif;letter-spacing:.04em; text-shadow:0 3px 0 #625124,0 6px 18px #102d20;}
+.forest-heading p {margin:18px 2px 0;color:#fffbea;font-size:clamp(15px,1.35vw,20px);letter-spacing:.08em;}
+.login-screen .login-card {grid-area:account;position:relative;align-self:center;box-sizing:border-box;width:100%;margin:0;padding:30px 30px 20px;border:1px solid #c5ac71;border-radius:15px;background:linear-gradient(145deg,#fff7df,#e9ddba);color:#243c2e;box-shadow:inset 0 0 0 4px #f9edcd,inset 0 0 0 5px #bcac81,0 16px 42px #0b211a75;}
+.login-screen .login-card::after,.login-screen .login-submit::before {display:none;}
+.login-screen .login-card::before {border:none;}
+.forest-crest {width:50px;height:50px;object-fit:contain;}
+.login-screen .login-card-head {margin-bottom:20px;}
+.login-screen .login-card-kicker {color:#75613d;font-size:12px;letter-spacing:.15em;}
+.login-screen .login-card-title {color:#213e2c;background:none;-webkit-text-fill-color:currentColor;filter:none;font-size:29px;}
+.login-screen .login-sub,.login-screen .login-card-foot,.login-screen .login-recovery-panel p {color:#53624b;}
+.login-screen .login-tabs {background:#d8d2b4;border:1px solid #bab394;box-shadow:none;}
+.login-screen .login-tab,.login-screen .login-tab.active {text-shadow:none;}
+.login-screen .login-tab {color:#49583f;}
+.login-screen .login-tab.active {background:#fef7df;color:#2b4c35;box-shadow:0 1px 4px #6b674733;}
+.login-screen .login-tab.active::after {display:none;}
+.login-screen .login-field > span,.login-screen .login-recovery-panel h3 {color:#344b38;}
+.login-screen .login-field input, .login-screen .login-field input:focus {color-scheme:light;-webkit-text-fill-color:#253a2d;caret-color:#253a2d;background-color:#fffbed;border-color:#abae8f;color:#253a2d;box-shadow:inset 0 1px 3px #59644916;}
+.login-screen .login-field input::placeholder {color:#687263;-webkit-text-fill-color:#687263;opacity:1;}
+.login-screen .login-field input:is(:autofill, :-webkit-autofill) {color:#253a2d;-webkit-text-fill-color:#253a2d;caret-color:#253a2d;box-shadow:inset 0 0 0 1000px #fffbed;transition:none;}
+.login-screen .login-eye,.login-screen .login-link {color:#445f46;}
+.login-screen .login-submit {background:linear-gradient(#476e49,#2e533a);color:#fffae6;text-shadow:none;border-color:#294d33;box-shadow:inset 0 1px #99ad76,0 3px 7px #38442f30;}
+.login-screen .login-error:not(:empty) {background:#f8e0cf;color:#842d20;}
+.login-screen .login-card-foot {border-color:#a8a78977;}
+.login-screen .login-recovery-code {color:#243b28;background:#fffbed;border-color:#aaa883;}
+.forest-filings {flex:none;position:relative;z-index:3;display:flex;align-self:stretch;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:6px 18px;padding:12px max(18px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom));font-size:11px;color:#bdc7b9;line-height:1.5;}
+.forest-filings > span {display:flex;align-items:center;gap:5px;}
+.forest-filings i {font:normal 9px/13px sans-serif;width:13px;text-align:center;border:1px solid currentColor;border-radius:3px;}
+.forest-filing-icon {object-fit:contain;flex:none;}
+.forest-filings a {color:inherit;text-decoration:underline;text-underline-offset:2px;}
+.forest-greeter {grid-area:board;display:flex;align-items:flex-start;gap:4px;min-width:0;justify-self:start;}
+.forest-greeter-character {position:relative;isolation:isolate;display:grid;justify-items:center;align-content:end;width:118px;flex:none;padding:0;border:0;background:transparent;color:#fff5d6;font:inherit;cursor:pointer;}
+.forest-greeter-character::before {content:"";position:absolute;z-index:-1;bottom:17px;width:70%;height:13px;border-radius:50%;background:radial-gradient(ellipse,#162619ab,transparent 72%);}
+.forest-greeter-character img {width:100%;height:102px;object-fit:contain;}
+.forest-greeter-character span {padding:2px 10px;border-radius:10px;background:#183325da;color:#f6e7be;font-size:12px;}
+.forest-greeter-character:hover span,.forest-greeter-character:focus-visible span {color:white;background:#385632;}
+.forest-greeter-speech {position:relative;max-width:17em;margin:8px 0 0;padding:10px 14px;border-radius:12px 12px 12px 3px;background:#fff3d7;color:#334636;box-shadow:0 3px 10px #14271f44;font:500 15px/1.5 "Microsoft YaHei",sans-serif;}
+.forest-greeter-speech::before {content:"";position:absolute;left:-7px;bottom:7px;border:4px solid transparent;border-right-color:#fff3d7;border-bottom-color:#fff3d7;}
+@media(max-width:760px) {
+ .forest-greeter-character {width:74px;}
+ .forest-greeter-character img {height:62px;}
+ .forest-greeter-speech {font-size:13px;max-width:16em;}
+}
+.login-screen :focus-visible {outline:3px solid #cd941f;outline-offset:3px;}
+@media(max-width:760px) {
+ .login-screen .login-shell:has(.forest-heading) {width:min(496px,100%);padding:24px 18px 8px;grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "account" "board";grid-template-rows:auto auto auto;gap:20px;}
+ .forest-heading h1 {font-size:clamp(38px,9vw,54px);}
+ .forest-heading p {font-size:13px;margin-top:6px;}
+ .login-screen .login-card {padding:22px 22px 14px;}
+ .forest-filings {padding-top:15px;}
+}
+
+@media(max-width:760px) {
+ body:has(.forest-heading):has(#asset-preload-badge) .forest-filings {padding-bottom:42px;}
+}
