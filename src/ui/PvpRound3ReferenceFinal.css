@@ -231,3 +231,15 @@ body.pvp-battle-active .pvp-authority-column.right {
   max-width: var(--column-right-width, clamp(210px, 17vw, 360px)) !important;
   background-position: right top !important;
 }
+
+/* 非全屏技能待机特效由画布绘制；目标格只保留半透明高亮，不能再铺不透明蓝底
+   把待机动画盖住。使用 ID 选择器确保压过之前各套网格样式。 */
+body.battle-immersive #place-grid-overlay .place-grid-cell.skill-target-hover,
+body.pvp-battle-active #place-grid-overlay .place-grid-cell.skill-target-hover {
+  background: rgba(64, 190, 255, .12) !important;
+  border-color: #d9f7ff !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(230, 251, 255, .88),
+    inset 0 0 16px rgba(119, 225, 255, .22),
+    0 0 10px rgba(55, 199, 255, .38) !important;
+}

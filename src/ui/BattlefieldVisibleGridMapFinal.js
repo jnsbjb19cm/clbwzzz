@@ -1,4 +1,5 @@
-import { getElementArrowImpactTime } from '../battle/SkillAnimationConfig.js';
+import { getElementArrowImpactTime, getSkillFxSizeScale } from '../battle/SkillAnimationConfig.js';
+import { drawSkillStandby } from '../battle/SkillStandbyVisual.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { BattleView } from './BattleView.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
@@ -481,6 +482,7 @@ export function installBattlefieldVisibleGridMapFinal() {
   BattleRenderer.prototype.drawSkillFx = function drawSkillsOnVisibleGrid(ctx, engine) {
     this._runtimeCoordinateSkillAudit = [];
     this._runtimeViewportCovers = [];
+    this._runtimeStandbyAudit = [];
     const g = grid(this);
     if (!g) return;
     for (const effect of engine?.skillFx ?? engine?.skillEffects ?? []) {
@@ -530,7 +532,9 @@ export function installBattlefieldVisibleGridMapFinal() {
         drawX = g.x0 + (Number(effect.fixedX) / 977) * g.stepX * (COLS - 1);
       }
 
-      const size = Math.max(g.cellW, g.cellH) * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35);
+      const size = Math.max(g.cellW, g.cellH)
+        * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35)
+        * getSkillFxSizeScale(skillId);
       if (positionType === 4) {
         skillAnimPlayer.draw(ctx, skillId, drawX - g.stepX * 0.85, drawY, size * 0.9, elapsed, alpha, effect.loop === true);
         skillAnimPlayer.draw(ctx, skillId, drawX + g.stepX * 0.85, drawY, size * 0.9, elapsed, alpha, effect.loop === true);
@@ -550,7 +554,28 @@ export function installBattlefieldVisibleGridMapFinal() {
         logicalTargetX: targetPoint.x,
         logicalTargetY: targetPoint.y,
         anchorOffsetY: drawY - targetPoint.y,
+        size,
       });
+    }
+
+    const pendingSkillId = Number(engine?.skills?.pendingSkillId) || 0;
+    const pendingEffect = engine?.skills?.pendingEffect ?? (pendingSkillId ? getSkillEffect(pendingSkillId) : null);
+    if (pendingSkillId && pendingEffect?.needsTarget && engine?.status === 'playing') {
+      const rawLane = Number(this.hoverLane);
+      const rawCol = Number(this.hoverCol);
+      const hovered = Number.isInteger(rawLane) && rawLane >= 0 && rawLane < LANES
+        && Number.isInteger(rawCol) && rawCol >= 0 && rawCol < COLS;
+      const lane = hovered ? rawLane : 2;
+      const col = hovered ? rawCol : 6;
+      const standby = drawSkillStandby(ctx, {
+        skillId: pendingSkillId,
+        effect: pendingEffect,
+        lane,
+        col,
+        grid: g,
+        hovered,
+      });
+      if (standby) this._runtimeStandbyAudit.push(standby);
     }
   };
 

@@ -1,4 +1,3 @@
-import { skillIconUrl } from '../core/SkillRegistry.js';
 import { BattleView } from './BattleView.js';
 import {
   BUFFER_COLS,
@@ -264,7 +263,8 @@ export function installBattlefieldGridRebuild() {
     const card = skillTarget ? this.engine.skills.getSkillCard(this.engine.skills.pendingSkillId)
       : this.engine.deck?.[this.engine.selectedHandIndex]?.card;
     const art = Number(card?.spriteRes ?? card?.res ?? card?.id);
-    const artUrl = skillTarget ? skillIconUrl(card) : art > 0 ? `/sprites/cards/${art}.png` : '';
+    // 非全屏技能待机时由画布绘制原版待机特效；目标格不再叠一张技能卡图挡住特效。
+    const artUrl = !skillTarget && art > 0 ? `/sprites/cards/${art}.png` : '';
     const preview = show && artUrl && this.dragHandIndex == null ? `url("${artUrl}")` : '';
     if (overlay._previewArt !== preview) {
       overlay._previewArt = preview;

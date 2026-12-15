@@ -144,6 +144,9 @@ class SkillAnimPlayer {
   constructor() {
     this.packs = new Map();
     this.loading = new Map();
+    this.idlePacks = new Map();
+    this.idleLoading = new Map();
+    this.idleMissing = new Set();
   }
 
   request(skillId) {
@@ -165,6 +168,75 @@ class SkillAnimPlayer {
 
   preload(skillIds) {
     return Promise.all([...new Set(skillIds.filter(id => Number(id) > 0).map(resolveSkillResourceId))].map((id) => this.request(id)));
+  }
+
+  /** 待机（default）动画包：只给非全屏技能在选中待机/瞄准时显示。 */
+  requestIdle(skillId) {
+    const id = resolveSkillResourceId(skillId);
+    if (this.idlePacks.has(id)) return Promise.resolve(this.idlePacks.get(id));
+    if (this.idleMissing.has(id)) return Promise.resolve(null);
+    if (this.idleLoading.has(id)) return this.idleLoading.get(id);
+    const assets = Promise.all([
+      loadSharedAssetJson(`/sprites/skill_anim/${id}.idle.json?v=20261215-skill-idle`),
+      loadSharedImage(`/sprites/skill_anim/${id}.idle.png?v=20261215-skill-idle`),
+    ]).then(([meta, sheet]) => meta && sheet ? { meta, sheet } : null).catch(() => null);
+    const pending = assets.then((pack) => {
+      if (pack) this.idlePacks.set(id, pack);
+      else this.idleMissing.add(id);
+      this.idleLoading.delete(id);
+      return pack;
+    });
+    this.idleLoading.set(id, pending);
+    return pending;
+  }
+
+  idleMetrics(skillId) {
+    const id = resolveSkillResourceId(skillId);
+    if (this.idleMissing.has(id)) return null;
+    const pack = this.idlePacks.get(id);
+    if (!pack) { void this.requestIdle(skillId); return null; }
+    const frames = pack.meta?.frames ?? [];
+    if (!frames.length) return null;
+    const frame = frames[0];
+    const bounds = pack.meta.drawBounds ?? {
+      left: 0,
+      top: 0,
+      right: (pack.meta.frameW ?? frame.w) - 1,
+      bottom: (pack.meta.frameH ?? frame.h) - 1,
+    };
+    return {
+      pack,
+      frame,
+      bounds,
+      width: Math.max(1, bounds.right - bounds.left + 1),
+      height: Math.max(1, bounds.bottom - bounds.top + 1),
+    };
+  }
+
+  drawIdle(ctx, skillId, cx, cy, width, height, alpha = 1) {
+    const metrics = this.idleMetrics(skillId);
+    if (!metrics) return false;
+    const { pack, frame, bounds } = metrics;
+    const { sheet } = pack;
+    const drawW = Math.max(1, Number(width) || metrics.width);
+    const drawH = Math.max(1, Number(height) || metrics.height);
+    ctx.save();
+    ctx.globalAlpha *= Math.max(0, Math.min(2, Number(alpha) || 0));
+    drawFrameRegion(
+      ctx,
+      sheet,
+      frame,
+      frame.x + bounds.left,
+      frame.y + bounds.top,
+      metrics.width,
+      metrics.height,
+      cx - drawW / 2,
+      cy - drawH / 2,
+      drawW,
+      drawH,
+    );
+    ctx.restore();
+    return true;
   }
 
   /**

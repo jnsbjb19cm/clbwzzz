@@ -13,6 +13,7 @@ import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { getSkillEffect } from '../core/SkillRegistry.js';
 import { drawRowSkillVisual } from '../battle/RowSkillVisual.js';
 import { drawFullScreenSkillFx, skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
+import { getSkillFxSizeScale } from '../battle/SkillAnimationConfig.js';
 import skillPosData from '../data/skillPosition.json' with { type: 'json' };
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleSkillPositionFinal');
@@ -119,7 +120,8 @@ function drawSkillFxWithOriginalPositions(ctx, engine) {
     if (skillId === TOMATO_SKILL_ID) drawY += TOMATO_ANCHOR_OFFSET_Y;
 
     const size = Math.max(CELL_W, CELL_H)
-      * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35);
+      * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35)
+      * getSkillFxSizeScale(skillId);
 
     ctx.save();
     if (effect.pvpDirection < 0) {

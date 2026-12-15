@@ -148,6 +148,19 @@ export const SKILL_FX_COVER_RATIO = Object.freeze({
   517: 0.8333,
 });
 
+/**
+ * 非全屏技能视觉尺寸倍率。闪电锤(506)的源素材是竖长条，按最大边归一化后
+ * 在 12×5 的格子战场上实际宽度过小，单独放大一档。
+ */
+export const SKILL_FX_SIZE_SCALE = Object.freeze({
+  506: 2.0,
+});
+
+export function getSkillFxSizeScale(skillId) {
+  const value = Number(SKILL_FX_SIZE_SCALE[Number(skillId)]);
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
 function clampCoverScale(value) {
   return Math.max(0.15, Math.min(1, value));
 }

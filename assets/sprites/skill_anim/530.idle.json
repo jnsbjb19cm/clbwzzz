@@ -1,0 +1,21 @@
+{
+  "skillId": 530,
+  "frameW": 35,
+  "frameH": 143,
+  "frameRate": 1,
+  "duration": 1.2,
+  "drawBounds": {
+    "left": 0,
+    "top": 0,
+    "right": 34,
+    "bottom": 142
+  },
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 35,
+      "h": 143
+    }
+  ]
+}
