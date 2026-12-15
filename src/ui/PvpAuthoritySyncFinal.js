@@ -665,6 +665,7 @@ function installAuthorityForView(view) {
   view.__pvpAuthoritySeq = 0;
   view.__pvpHasAuthoritySnapshot = false;
   view.__pvpLatestSnapshot = null;
+  view.__pvpRewardSnapshotSynced = false;
   view.pvpUnsub?.();
   view.pvpUnsub = null;
 
@@ -679,6 +680,14 @@ function installAuthorityForView(view) {
     view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
       if (!view.__pvpAuthorityActive || (snapshot.roomId != null && view.pvp?.roomId != null && Number(snapshot.roomId) !== Number(view.pvp.roomId))) return;
       applySnapshot(view, snapshot, { force: true });
+      // PVP/BOSS rewards are settled server-side after the first finished event.
+      // Pull the settled inventory so newly granted materials sync to the bag and
+      // count toward item-gain quests (PVE co-op refreshes in AdventureCoopBridge).
+      if (!view.pvp?.spectator && !view.pvp?.endless && view.pvp?.mode !== 'pve'
+        && snapshot?.battleReport?.status === 'settled' && !view.__pvpRewardSnapshotSynced) {
+        view.__pvpRewardSnapshotSynced = true;
+        void authStore.api.get('/player/snapshot').catch(() => {});
+      }
       scheduleAuthorityResultOverlay(view);
     });
   }

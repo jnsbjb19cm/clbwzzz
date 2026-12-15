@@ -249,14 +249,16 @@ function tagLatestSkillFx(view, payload, batch = null) {
   }
 }
 
-function playVisualSkillEvent(view, event) {
-  if (!rememberVisualEvent(view, event)) return;
+function playVisualSkillEvent(view, event, { live = false } = {}) {
   const skillId = Number(event.skillId);
   const effect = getSkillEffect(skillId);
   if (!effect || !view.engine?.skills) return;
-  const age = Math.max(0, finite(view.engine.time) - finite(event.startedAt, view.engine.time));
+  // Live socket events must not be gated by a client/server clock offset; only
+  // snapshot replay needs the age check to avoid replaying expired effects.
+  const age = live ? 0 : Math.max(0, finite(view.engine.time) - finite(event.startedAt, view.engine.time));
   const eventDuration = Math.max(0, finite(event.duration));
-  if (eventDuration > 0 && age >= eventDuration) return;
+  if (!live && eventDuration > 0 && age >= eventDuration) return;
+  if (!rememberVisualEvent(view, event)) return;
   const target = event.target
     ? { lane: finite(event.target.lane), col: localCol(view, event.target.col) }
     : null;
@@ -265,6 +267,7 @@ function playVisualSkillEvent(view, event) {
   const effects = view.engine.skillFx ?? view.engine.skillEffects ?? [];
   const batch = effects.filter(fx => !before.has(fx) && Number(fx.skillId) === skillId);
   tagLatestSkillFx(view, event, batch);
+  if (live) audio.playSkill(skillId);
   for (const latest of batch) {
     latest.t = Math.max(finite(latest.t), age);
     // 重复播放类技能（陨石雨=2 遍）把遍数带到特效上，渲染端据此在同一段时间里切段播放。
@@ -297,6 +300,13 @@ function installForView(view) {
       queueMicrotask(() => processSnapshot(view, snapshot));
     });
     view.__pvpCombatSkillUnsub = view.pvpSocket.on('pvp:authority:skill-cast', (payload) => {
+      // ResourceFinal skips spectators, so create the visual effect directly here.
+      // Otherwise rememberVisualEvent would mark the id and the snapshot replay
+      // would deduplicate it away without ever showing an effect.
+      if (view.pvp?.spectator) {
+        queueMicrotask(() => playVisualSkillEvent(view, payload, { live: true }));
+        return;
+      }
       // ResourceFinal 已在同一事件上创建视觉特效；此处登记ID并附加方向，
       // 后续权威快照里的同一 visualEvent 不再重复创建第二份。
       rememberVisualEvent(view, payload);

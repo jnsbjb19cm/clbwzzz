@@ -16,7 +16,7 @@ const SLIME_NINJA_CARD_ID = 28; // 软泥忍者怪
 const DANDELION_CARD_ID = 36; // 蒲公英精灵
 
 // 循环波次里的特殊召唤数量：简单/普通/困难。
-const DIFFICULTY_FLYING_NINJA_COUNT = Object.freeze({ 简单: 3, 普通: 5, 困难: 5 });
+const DIFFICULTY_FLYING_NINJA_COUNT = Object.freeze({ 简单: 5, 普通: 5, 困难: 5 });
 
 // 各 BOSS 的出怪卡池由关卡和自身阵容共同决定。
 const FIXED_HIGH_CARD_IDS = Object.freeze([36, 32, 54, 41, 43, 45, 64, MONSTER_TOASTER_CARD_ID]);
@@ -75,15 +75,15 @@ const BOSS_ROSTERS = Object.freeze({
 });
 
 /*
- * 主批次严格是 3 / 5 个，而不是“若干个 3/5 人 group”。
- * 普通难度在 3 与 5 之间交替；困难固定 5。
+ * 主批次统一为 5 个，简单/普通/困难不再按 3 / 5 变化。
+ * 简单出怪间隔由 10 秒缩短为 8 秒；普通 8 秒，困难 6 秒。
  * 石巨人是例外：场上最多 1 个。
  * 钻地大蒜/地道工兵是渗透单位：按难度分列出场，普通补兵会避开已在场的渗透小队。
  * 品质/星级还会随波数缓慢成长，但各难度区间互相错开。
  */
 const DIFFICULTY_SUMMON_PROFILE = Object.freeze({
-  简单: { interval: 10, batch: () => 3, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
-  普通: { interval: 8, batch: (wave) => (wave % 2 === 0 ? 5 : 3), craftBase: 4, craftMax: 4, starBase: 0, starMax: 3, cap: 36 },
+  简单: { interval: 8, batch: () => 5, craftBase: 1, craftMax: 2, starBase: 0, starMax: 2, cap: 28 },
+  普通: { interval: 8, batch: () => 5, craftBase: 4, craftMax: 4, starBase: 0, starMax: 3, cap: 36 },
   困难: { interval: 6, batch: () => 5, craftBase: 3, craftMax: 5, starBase: 2, starMax: 6, cap: 46 },
 });
 
@@ -323,8 +323,8 @@ function spawnFormation(battle, wave, limit) {
 }
 
 // 循环波次特殊召唤：
-// - 第 4 波（4,14,24...）加钻地大蒜/地道工兵：简单3 / 普通3或5 / 困难5
-// - 第 11 波（11,21,31...）加幻·飞行忍者：简单3 / 普通5 / 困难5
+// - 第 4 波（4,14,24...）加钻地大蒜/地道工兵：各难度相同
+// - 第 11 波（11,21,31...）加幻·飞行忍者：各难度 5 个
 function scheduledCard(battle, wave) {
   if (!isTargetBoss(battle)) return null;
   if (wave % 10 === 4) return Math.floor(wave / 10) % 2 === 0 ? 43 : 41;
@@ -405,7 +405,7 @@ export function installBossSummonRules20260819() {
         }
         if (scheduled) {
           const count = scheduled === PHANTOM_FLYING_NINJA_CARD_ID
-            ? DIFFICULTY_FLYING_NINJA_COUNT[this.difficulty] ?? 3
+            ? DIFFICULTY_FLYING_NINJA_COUNT[this.difficulty] ?? 5
             : (scheduled === 43 || scheduled === 41 ? 1 : profileOf(this).batch(wave));
           if (!stageGroup(this, wave, scheduled, count, true)) return [];
           if (scheduled === PHANTOM_FLYING_NINJA_CARD_ID) stageGroup(this, wave, 39, 1, true);

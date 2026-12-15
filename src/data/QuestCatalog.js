@@ -648,7 +648,8 @@ const CHALLENGE_QUESTS=[
 const QUEST_GROUPS={
   main:MAIN_QUESTS,
   side:SIDE_QUESTS,
-  daily:DAILY_QUESTS,
+  // 日常任务禁止出现添加好友目标；好友类任务只保留在支线「好友问候」。
+  daily:DAILY_QUESTS.filter((quest)=>quest.event!=='friend_add'),
   weekly:WEEKLY_QUESTS,
   achievement:ACHIEVEMENT_QUESTS,
   challenge:CHALLENGE_QUESTS,

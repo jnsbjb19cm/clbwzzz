@@ -174,6 +174,15 @@ function ownedItemCount(itemId){
     const app=globalThis.__clbwzAppInstance;
     const inv=app?.inventory??app?.itemInventory??app?.views?.bag?.inventory??null;
     if(!inv)return 0;
+    // EconomyInventoryRules replaces InventoryStore with countItem(); getCount()
+    // never existed, so the old fallback silently returned 0 for server-granted
+    // BOSS materials even when the player already owned them.
+    if(typeof inv.countItem==='function')return Math.max(0,Number(inv.countItem(itemId)||0));
+    const slots=Array.isArray(inv.state?.slots)?inv.state.slots:(Array.isArray(inv.getSlots?.())?inv.getSlots():[]);
+    if(slots.length)return slots.reduce((sum,slot)=>{
+      if(!slot||Number(slot.itemId)!==Number(itemId))return sum;
+      return sum+Math.max(0,Number(slot.count||0));
+    },0);
     if(typeof inv.getCount==='function')return Math.max(0,Number(inv.getCount(itemId)||0));
     const list=typeof inv.getItems==='function'?inv.getItems():(typeof inv.getAll==='function'?inv.getAll():inv.items);
     if(Array.isArray(list)){
@@ -595,16 +604,63 @@ globalThis.clbwzQuestDebug = (questId) => {
   };
 };
 
+function inventoryItemTotals(inventory){
+  const totals=new Map();
+  const slots=Array.isArray(inventory?.state?.slots)?inventory.state.slots:[];
+  for(const slot of slots){
+    const itemId=Number(slot?.itemId);
+    const count=Math.floor(Number(slot?.count)||0);
+    if(Number.isInteger(itemId)&&itemId>0&&count>0){
+      totals.set(itemId,(totals.get(itemId)||0)+count);
+    }
+  }
+  return totals;
+}
+
 // ---- 任务运行时桥接：不改背包/战斗核心，只在原型外层补任务事件。 ----
+// Diff actual item quantities on every save so both local acquisitions and
+// server-authoritative snapshots (item open, quest reward, shop, stage drops,
+// smithy output...) count toward item-gain quests.
 if(!InventoryStore.prototype.__questItemGainPatched){
-  const originalAddItem=InventoryStore.prototype.addItem;
-  InventoryStore.prototype.addItem=function(itemId,count=1){
-    const ok=originalAddItem.call(this,itemId,count);
-    if(ok&&!QuestView._suppressItemGain)QuestView.dispatch('item_gain',{itemId:Number(itemId),count:Number(count)||1});
-    return ok;
+  const originalSave=InventoryStore.prototype.save;
+  InventoryStore.prototype.save=function(...args){
+    const next=inventoryItemTotals(this);
+    const previous=this.__questItemTotals;
+    const silent=Boolean(this.__questItemSilentBaseline);
+    this.__questItemSilentBaseline=false;
+    this.__questItemTotals=next;
+    if(!silent&&!QuestView._suppressItemGain&&previous instanceof Map){
+      try{
+        for(const [itemId,count] of next){
+          const delta=count-(previous.get(itemId)||0);
+          if(delta>0)QuestView.dispatch('item_gain',{itemId,count:delta});
+        }
+      }catch(error){
+        console.warn('[quest] item-gain tracking failed',error);
+      }
+    }
+    return originalSave.apply(this,args);
   };
   InventoryStore.prototype.__questItemGainPatched=true;
 }
+
+// Restoring consumed materials after a failed craft/combine is a rollback, not
+// a new acquisition; keep it out of daily/collection progress. QuestView is
+// imported before EconomyInventoryRules installs restoreConsumed, so retry once
+// after the synchronous bootstrap installers finish.
+function installQuestItemRestoreGuard(){
+  if(InventoryStore.prototype.__questItemRestorePatched)return;
+  const originalRestore=InventoryStore.prototype.restoreConsumed;
+  if(typeof originalRestore!=='function')return;
+  InventoryStore.prototype.restoreConsumed=function(...args){
+    this.__questItemSilentBaseline=true;
+    try{return originalRestore.apply(this,args);}
+    finally{this.__questItemSilentBaseline=false;}
+  };
+  InventoryStore.prototype.__questItemRestorePatched=true;
+}
+installQuestItemRestoreGuard();
+if(typeof queueMicrotask==='function')queueMicrotask(installQuestItemRestoreGuard);
 
 if(!CardInventoryStore.prototype.__questCardMetaPatched){
   const originalUpdateSlot=CardInventoryStore.prototype.updateSlot;

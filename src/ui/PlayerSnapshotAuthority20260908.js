@@ -92,7 +92,10 @@ export function installPlayerSnapshotAuthority20260908() {
   App.prototype.bootstrap = function bootstrapWithServerSnapshot(...args) {
     activeApp = this;
     applyProfileSnapshot(this, authStore.snapshot?.profile);
-    applyItemSnapshot(this, authStore.snapshot?.items, authStore.snapshot?.itemBag);
+    // Login/bootstrap snapshot is a baseline, not newly acquired loot.
+    if (this.inventory) this.inventory.__questItemSilentBaseline = true;
+    try { applyItemSnapshot(this, authStore.snapshot?.items, authStore.snapshot?.itemBag); }
+    finally { if (this.inventory) this.inventory.__questItemSilentBaseline = false; }
     if (authStore.snapshot?.cardInventory && this.cardInventory?.applyServerSnapshot) {
       this.cardInventory.applyServerSnapshot(authStore.snapshot.cardInventory);
     }

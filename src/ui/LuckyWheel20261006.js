@@ -301,6 +301,9 @@ async function spin(panel, random = Math.random) {
     tier = String(data?.tier ?? 'common');
     message = describeGranted(data?.granted, data);
     if (Number.isFinite(Number(data?.spinsLeft))) serverSpins = Number(data.spinsLeft);
+    // Server-side item/currency rewards are not echoed as a full inventory.
+    // Refresh the snapshot so bag/currency UI and item-gain quests stay in sync.
+    if (data?.granted) void authStore.api.get('/player/snapshot').catch(() => {});
   } catch (error) {
     // 2026-10-07：只有"真的连不上服务端"（ApiError.status === 0）才允许本地兜底。
     // 服务端明确拒绝（今天没次数 / 卡牌背包满 / 卡池为空）必须如实报错，

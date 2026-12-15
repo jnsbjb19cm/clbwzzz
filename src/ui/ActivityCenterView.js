@@ -4,6 +4,7 @@ import { forestCommissions, expeditionStages, workshopGoals, commissionArt } fro
 import { getExpToNextLevel, grantPlayerExp } from '../core/PlayerProgression.js';
 import { playerStorageUserId } from '../core/PlayerStorage20261010.js';
 import { audio } from '../core/AudioManager.js';
+import { itemIconMarkup } from './ItemIcon.js';
 
 const STORE_KEY = 'clbwz_activity_center_v1';
 const TROPHY_URL = new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href;
@@ -166,9 +167,34 @@ function getSignProgress(state) {
   return { day: 1, claimed: [], canClaim: true, complete: false };
 }
 
+function rewardItemList(reward) {
+  const list = [];
+  if (Array.isArray(reward?.items)) list.push(...reward.items);
+  if (reward?.item) list.push(reward.item);
+  return list.filter((item) => item && (item.id != null || item.itemId != null));
+}
+
 function rewardText(reward) {
-  return [reward.gold && `金币 ${reward.gold}`, reward.gem && `钻石 ${reward.gem}`, reward.exp && `经验 ${reward.exp}`]
-    .filter(Boolean).join(' · ');
+  const itemText = rewardItemList(reward).map((item) => {
+    const count = Math.max(1, Number(item.count ?? item.amount ?? 1) || 1);
+    return `${item.label ?? item.name ?? `道具${item.id ?? item.itemId}`} ×${count}`;
+  });
+  return [
+    reward.gold && `金币 ${reward.gold}`,
+    reward.gem && `钻石 ${reward.gem}`,
+    reward.exp && `经验 ${reward.exp}`,
+    ...itemText,
+  ].filter(Boolean).join(' · ');
+}
+
+function rewardItemChip(item) {
+  const id = Number(item?.id ?? item?.itemId);
+  const count = Math.max(1, Number(item?.count ?? item?.amount ?? 1) || 1);
+  const label = String(item?.label ?? item?.name ?? (id > 0 ? `道具${id}` : '奖励'));
+  const icon = id > 0
+    ? itemIconMarkup(id, 19)
+    : `<img class="activity-chip-icon" src="${ART.cardEgg}" alt="" draggable="false" />`;
+  return `<span class="activity-chip item" title="${label} ×${count}">${icon}<span>${label} ×${count}</span></span>`;
 }
 
 function rewardChips(reward) {
@@ -176,6 +202,7 @@ function rewardChips(reward) {
     reward.gold && `<span class="activity-chip gold" title="金币 ${Number(reward.gold).toLocaleString()}"><img class="activity-chip-icon" src="${ART.gold}" alt="" draggable="false" />${Number(reward.gold).toLocaleString()}</span>`,
     reward.gem && `<span class="activity-chip gem" title="钻石 ${Number(reward.gem).toLocaleString()}"><img class="activity-chip-icon" src="${ART.diamond}" alt="" draggable="false" />${Number(reward.gem).toLocaleString()}</span>`,
     reward.exp && `<span class="activity-chip exp" title="经验 ${Number(reward.exp).toLocaleString()}"><img class="activity-chip-icon" src="${ART.exp}" alt="" draggable="false" />${Number(reward.exp).toLocaleString()}</span>`,
+    ...rewardItemList(reward).map(rewardItemChip),
   ].filter(Boolean).join('');
 }
 
@@ -356,12 +383,10 @@ export class ActivityCenterView {
       const done = claimed.has(entry.kills);
       const ready = !done && count >= entry.kills;
       const label = done ? '已领取' : ready ? '领取' : `还差 ${entry.kills - count} 次`;
-      const extras = entry.items.map((item) => `${item.label} ×${item.count}`).join('、');
       return `<article class="activity-boss-mile ${done ? 'is-claimed' : ready ? 'is-ready' : 'is-locked'}">
         <div class="activity-boss-mile-head"><b>击败 ${entry.kills} 次</b><i>${done ? '已领取' : ready ? '可领取' : '未达成'}</i></div>
-        <div class="activity-boss-egg"><img src="${ART.cardEgg}" alt="" draggable="false" /><strong>${entry.eggName}</strong></div>
-        <div class="activity-reward-chips">${rewardChips({ gold: entry.gold, gem: entry.gem })}</div>
-        ${extras ? `<small class="activity-boss-extra">${extras}</small>` : ''}
+        <div class="activity-boss-egg">${itemIconMarkup(entry.eggId, 62)}<strong>${entry.eggName}</strong></div>
+        <div class="activity-reward-chips">${rewardChips({ gold: entry.gold, gem: entry.gem, items: entry.items })}</div>
         <button type="button" class="activity-claim wide" data-boss-claim="${entry.kills}" ${done || !ready ? 'disabled' : ''}>${label}</button>
       </article>`;
     }).join('');
@@ -408,7 +433,7 @@ export class ActivityCenterView {
       const ready = !locked && count >= event.goal;
       return `<article>${commissionArt(event)}<div><h2>${event.title}</h2><p>${event.instruction}</p>
         <progress value="${count}" max="${event.goal}" aria-label="${event.title}进度"></progress>
-        <small>${count} / ${event.goal}</small><div class="activity-reward-chips">${rewardChips(event)}${event.item ? `<span class="activity-chip"><img class="activity-chip-icon" src="${ART.cardEgg}" alt="" />${event.item.label} ×1</span>` : ''}</div>
+        <small>${count} / ${event.goal}</small><div class="activity-reward-chips">${rewardChips(event)}</div>
         <button type="button" data-commission="${event.id}" class="activity-claim primary" ${claimed || !ready ? 'disabled' : ''}>${claimed ? '已领取' : ready ? '领取奖励' : locked ? '领取上一站后解锁' : '进行中'}</button></div></article>`;
     };
     return `<section class="commission-list">

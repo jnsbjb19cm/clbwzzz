@@ -79,7 +79,10 @@
 .activity-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px; border: 1px solid rgba(218,187,95,.22); border-radius: 4px; color: #f1d98d; background: rgba(224,187,88,.08); font-size: 10px; line-height: 1.2; white-space: nowrap; }
 .activity-chip.gem { color: #9cd8ff; border-color: rgba(107,176,228,.28); background: rgba(87,157,210,.08); }
 .activity-chip.exp { color: #a7d9ff; border-color: rgba(115,177,221,.25); background: rgba(87,157,210,.08); }
+.activity-chip.item { color: #dce9c8; border-color: rgba(160,196,133,.28); background: rgba(120,170,100,.09); }
 .activity-chip-icon { width: 14px; height: 14px; object-fit: contain; flex: none; }
+.activity-chip > [data-item-icon] { flex: none; }
+.activity-boss-egg > [data-item-icon] { filter: drop-shadow(0 4px 5px rgba(0,0,0,.25)); }
 .activity-stage-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(205,177,91,.14); color: #879a7f; font-size: 10px; }
 .activity-offer-page { display: grid; grid-template-columns: minmax(190px,34%) minmax(0,1fr); align-items: center; gap: 28px; padding: 28px 34px; }
 .activity-offer-art { display: grid; place-items: center; min-height: 220px; }
