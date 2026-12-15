@@ -47,6 +47,8 @@ export const ICE_WHEEL_TRAIL_SECONDS = 2;
 // 500 frame 55: shockwave bounds center (183,126), frame 366x230.
 export const SKILL_SOURCE_ANCHORS = Object.freeze({
   500: Object.freeze({ x: 183, y: 126 }),
+  // 506 的落点/土堆固定在导出帧 y≈322、x≈83；锚在这里，放大后落锤仍砸中目标格。
+  506: Object.freeze({ x: 83, y: 322 }),
 });
 
 export function getSkillAnimationDuration(skillId, fallback = 0.9) {

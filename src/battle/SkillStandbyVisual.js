@@ -21,24 +21,6 @@ const SKILL_COLORS = Object.freeze({
   506: '#79e8ff',
 });
 
-function drawTargetRing(ctx, x, y, cellW, cellH, color, pulse, alpha) {
-  const rx = cellW * 0.44 * (0.92 + 0.08 * pulse);
-  const ry = cellH * 0.44 * (0.92 + 0.08 * pulse);
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.4, Math.min(cellW, cellH) * 0.045);
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.globalAlpha *= 0.16 + 0.08 * pulse;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
 function drawFallbackRune(ctx, x, y, cellW, cellH, color, pulse, nowSec) {
   ctx.save();
   ctx.translate(x, y);
@@ -202,8 +184,6 @@ export function drawSkillStandby(ctx, {
     height: 0,
     count: 1,
   };
-
-  drawTargetRing(ctx, x, y, grid.cellW, grid.cellH, color, pulse, alpha);
 
   if (ELEMENT_ARROW_IDS.has(id)) {
     drawElementArrowStandby(ctx, id, x, y, grid.cellH, pulse, nowSec, alpha);
