@@ -15,6 +15,7 @@ const ALLOWED_KEYS = new Set([
   'worldmap',
   'player_meta',
   'lobby_music_intro',
+  'activity',
 ]);
 const MAX_STATE_JSON_BYTES = 256 * 1024;
 let readyPromise = null;
@@ -38,6 +39,44 @@ async function ensureTable() {
 function validKey(value) {
   const key = String(value || '').trim();
   return ALLOWED_KEYS.has(key) ? key : null;
+}
+
+function mergeActivityState(previous = {}, update = {}) {
+  const old = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
+  const next = update && typeof update === 'object' && !Array.isArray(update) ? update : {};
+  const out = { ...old, ...next };
+  const unionNumbers = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]
+    .map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  out.bossClaimed = unionNumbers(old.bossClaimed, next.bossClaimed);
+  out.commissionsClaimed = [...new Set([
+    ...(Array.isArray(old.commissionsClaimed) ? old.commissionsClaimed : []),
+    ...(Array.isArray(next.commissionsClaimed) ? next.commissionsClaimed : []),
+  ].map(String))];
+  const daily = { ...(old.dailyEventClaims || {}) };
+  for (const [id, day] of Object.entries(next.dailyEventClaims || {})) {
+    if (String(day || '') > String(daily[id] || '')) daily[id] = String(day);
+  }
+  out.dailyEventClaims = daily;
+  out.testServerClaimed = Boolean(old.testServerClaimed || next.testServerClaimed);
+  out.enhanceExpClaimed = Boolean(old.enhanceExpClaimed || next.enhanceExpClaimed);
+  // Sign-in progress must never move backwards because an older tab/tab-switch
+  // PUT arrived after a newer claim. Newer date wins; same date keeps the higher day.
+  const oldDate = String(old.lastSignDate || '');
+  const newDate = String(next.lastSignDate || '');
+  if (newDate > oldDate) {
+    out.lastSignDate = newDate;
+    out.signDay = Math.max(0, Math.min(14, Number(next.signDay) || 0));
+    out.signClaimed = unionNumbers(next.signClaimed, []).filter((day) => day <= out.signDay).sort((a, b) => a - b);
+  } else if (newDate && newDate === oldDate) {
+    out.lastSignDate = oldDate;
+    out.signDay = Math.max(0, Math.min(14, Math.max(Number(old.signDay) || 0, Number(next.signDay) || 0)));
+    out.signClaimed = unionNumbers(old.signClaimed, next.signClaimed).filter((day) => day <= out.signDay).sort((a, b) => a - b);
+  } else if (oldDate) {
+    out.lastSignDate = oldDate;
+    out.signDay = Math.max(0, Math.min(14, Number(old.signDay) || 0));
+    out.signClaimed = unionNumbers(old.signClaimed, []).filter((day) => day <= out.signDay).sort((a, b) => a - b);
+  }
+  return out;
 }
 
 function normalizeState(value) {
@@ -91,6 +130,11 @@ playerStateDocumentRouter20260908.put('/state/:key', async (req, res) => {
         if (databaseStatus().client === 'mysql') await conn.get('SELECT id FROM users WHERE id=? FOR UPDATE', [Number(req.user.id)]);
         const old = await conn.get('SELECT state_json AS stateJson FROM player_state_documents WHERE user_id=? AND state_key=?', [Number(req.user.id), key]);
         json = normalizeState(mergeQuestState(old ? JSON.parse(old.stateJson) : {}, req.body.state));
+      }
+      if (key === 'activity') {
+        if (databaseStatus().client === 'mysql') await conn.get('SELECT id FROM users WHERE id=? FOR UPDATE', [Number(req.user.id)]);
+        const old = await conn.get('SELECT state_json AS stateJson FROM player_state_documents WHERE user_id=? AND state_key=?', [Number(req.user.id), key]);
+        json = normalizeState(mergeActivityState(old ? JSON.parse(old.stateJson) : {}, req.body.state));
       }
       if (key === 'hero_skills') {
         const previous = await conn.get('SELECT state_json AS stateJson FROM player_state_documents WHERE user_id=? AND state_key=?', [Number(req.user.id),key]);

@@ -28,6 +28,7 @@ import { batchInventoryUseAuthorityRouter20260908 } from './routes/batchInventor
 import { playerEconomyAuthorityRouter20260908 } from './routes/playerEconomyAuthority20260908.js';
 import { functionalItemAuthorityRouter20260908 } from './routes/functionalItemAuthority20260908.js';
 import { playerStateDocumentRouter20260908 } from './routes/playerStateDocument20260908.js';
+import { activityCenterAuthorityRouter20261215 } from './routes/activityCenterAuthority20261215.js';
 import { questRewardAuthorityRouter20260908 } from './routes/questRewardAuthority20260908.js';
 import { luckyWheelAuthorityRouter20261006 } from './routes/luckyWheelAuthority20261006.js';
 import { quizAuthorityRouter20261014 } from './routes/quizAuthority20261014.js';
@@ -127,6 +128,7 @@ app.use('/api/player', batchInventoryUseAuthorityRouter20260908);
 app.use('/api/player', playerEconomyAuthorityRouter20260908);
 app.use('/api/player', functionalItemAuthorityRouter20260908);
 app.use('/api/player', playerStateDocumentRouter20260908);
+app.use('/api/player', activityCenterAuthorityRouter20261215);
 app.use('/api/player', questRewardAuthorityRouter20260908);
 app.use('/api/player', luckyWheelAuthorityRouter20261006);
 app.use('/api/player', quizAuthorityRouter20261014);   // 2026-10-14 做题充值（判分 + 周上限 600）

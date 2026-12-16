@@ -13,6 +13,7 @@ const STORAGE_TO_STATE = new Map([
   ['clbwz_boss_progress_v1', 'boss_progress'],
   ['clbwz_worldmap_v1', 'worldmap'],
   ['clbwz_player_v1', 'player_meta'],
+  ['clbwz_activity_center_v1', 'activity'],
 ]);
 const HERO_STORES = new Set();
 const APPS = new Set();

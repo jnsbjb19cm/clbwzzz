@@ -5,6 +5,8 @@ import { getExpToNextLevel, grantPlayerExp } from '../core/PlayerProgression.js'
 import { playerStorageUserId } from '../core/PlayerStorage20261010.js';
 import { audio } from '../core/AudioManager.js';
 import { itemIconMarkup } from './ItemIcon.js';
+import { authStore } from '../core/AuthStore.js';
+import { SIGN_REWARDS, normalizeSignClaimed, signProgressFor } from '../data/ActivitySignRewards.js';
 
 const STORE_KEY = 'clbwz_activity_center_v1';
 const TROPHY_URL = new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href;
@@ -64,22 +66,6 @@ function bossDefeatCount() {
   return Math.max(0, Math.floor(Number(questTotals().totalBossDefeats) || 0));
 }
 
-const SIGN_REWARDS = Object.freeze([
-  { day: 1, gold: 3000, exp: 3000 },
-  { day: 2, gem: 20, gold: 2000 },
-  { day: 3, exp: 12000, gold: 5000 },
-  { day: 4, gem: 40, gold: 8000 },
-  { day: 5, exp: 30000, gem: 20 },
-  { day: 6, gold: 12000, gem: 50 },
-  { day: 7, gold: 25000, gem: 120, exp: 60000 },
-  { day: 8, gold: 32000, exp: 70000 },
-  { day: 9, gem: 90, gold: 38000 },
-  { day: 10, exp: 90000, gem: 70 },
-  { day: 11, gold: 55000, gem: 100 },
-  { day: 12, exp: 120000, gem: 110 },
-  { day: 13, gold: 80000, exp: 100000 },
-  { day: 14, gold: 120000, gem: 220, exp: 180000 },
-]);
 
 function todayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -109,8 +95,7 @@ function defaultState() {
 }
 
 function normalizeClaimed(raw, fallbackDay = 0) {
-  const source = Array.isArray(raw) ? raw : Array.from({ length: Math.min(14, Math.max(0, fallbackDay)) }, (_, i) => i + 1);
-  return [...new Set(source.map(Number).filter((day) => Number.isInteger(day) && day >= 1 && day <= 14))].sort((a, b) => a - b);
+  return normalizeSignClaimed(raw, fallbackDay);
 }
 
 function normalizeBossClaimed(raw) {
@@ -152,19 +137,7 @@ function saveState(state) {
 }
 
 function getSignProgress(state) {
-  const today = todayKey();
-  const claimed = normalizeClaimed(state.signClaimed, state.signDay);
-  if (state.lastSignDate === today) {
-    const day = Math.max(1, Math.min(14, state.signDay || 1));
-    return { day, claimed, canClaim: false, complete: day >= 14 };
-  }
-  if (state.lastSignDate === yesterdayKey()) {
-    const next = (Number(state.signDay) || 0) + 1;
-    if (next > 14) return { day: 14, claimed, canClaim: false, complete: true };
-    return { day: Math.min(14, next), claimed, canClaim: true, complete: false };
-  }
-  // A missed day starts a fresh run. Nothing is claimed until the first tap.
-  return { day: 1, claimed: [], canClaim: true, complete: false };
+  return signProgressFor(state, todayKey(), yesterdayKey());
 }
 
 function rewardItemList(reward) {
@@ -400,6 +373,71 @@ export class ActivityCenterView {
     </section>`;
   }
 
+  async claimSignIn(root, button = null) {
+    if (this._signClaimPending) return;
+    const progress = getSignProgress(this.state);
+    if (!progress.canClaim) return this.toast(progress.complete ? '本期已完成' : '今日已签到');
+    const fallbackDay = progress.day;
+    const reward = SIGN_REWARDS[fallbackDay - 1];
+    if (!reward) return;
+    this._signClaimPending = true;
+    if (button) button.disabled = true;
+    try {
+      if (!authStore.isLoggedIn?.()) {
+        const levels = this.grant(reward);
+        this.state.lastSignDate = todayKey();
+        this.state.signDay = fallbackDay;
+        this.state.signClaimed = normalizeSignClaimed([...progress.claimed, fallbackDay], fallbackDay);
+        saveState(this.state);
+        try { audio.playSfx('sure'); } catch { /* ignore */ }
+        this.render(root);
+        this.toast(`第 ${fallbackDay} 天签到成功${levels ? ` · 升 ${levels} 级` : ''}`);
+        return;
+      }
+
+      const data = await authStore.api.post('/player/activity/sign-in', {});
+      const activity = data?.activity;
+      if (activity) {
+        this.state.lastSignDate = String(activity.lastSignDate || todayKey());
+        this.state.signDay = Math.max(0, Math.min(14, Number(activity.signDay) || fallbackDay));
+        this.state.signClaimed = normalizeSignClaimed(activity.signClaimed ?? [...progress.claimed, fallbackDay], this.state.signDay);
+        saveState(this.state);
+      }
+      const profile = data?.profile;
+      if (profile) {
+        if (Number.isFinite(Number(profile.gold))) this.player.gold = Number(profile.gold);
+        const gem = Number(profile.diamond ?? profile.gem);
+        if (Number.isFinite(gem)) this.player.gem = gem;
+        if (Number.isFinite(Number(profile.level))) this.player.level = Number(profile.level);
+        if (Number.isFinite(Number(profile.exp))) this.player.exp = Number(profile.exp);
+        this.onPlayerUpdate?.();
+      }
+      try { audio.playSfx('sure'); } catch { /* ignore */ }
+      this.render(root);
+      const day = Number(data?.day) || fallbackDay;
+      const levels = Number(data?.levelsGained) || 0;
+      this.toast(`第 ${day} 天签到成功${levels ? ` · 升 ${levels} 级` : ''}`);
+    } catch (error) {
+      const data = error?.data;
+      if (error?.status === 409) {
+        const activity = data?.activity;
+        if (activity) {
+          this.state.lastSignDate = String(activity.lastSignDate || this.state.lastSignDate);
+          this.state.signDay = Math.max(0, Math.min(14, Number(activity.signDay) || 0));
+          this.state.signClaimed = normalizeSignClaimed(activity.signClaimed ?? this.state.signClaimed, this.state.signDay);
+          saveState(this.state);
+        }
+        this.render(root);
+        this.toast(error?.message || '今日已签到');
+      } else {
+        this.toast(error?.message || '签到保存失败，请检查网络后重试');
+      }
+    } finally {
+      this._signClaimPending = false;
+      if (button?.isConnected) button.disabled = false;
+    }
+  }
+
   claimBossMilestone(kills) {
     const entry = BOSS_MILESTONES.find((item) => item.kills === Number(kills));
     if (!entry) return;
@@ -632,18 +670,8 @@ export class ActivityCenterView {
       });
     });
 
-    root.querySelector('[data-activity-sign]')?.addEventListener('click', () => {
-      const progress = getSignProgress(this.state);
-      if (!progress.canClaim) return this.toast(progress.complete ? '本期已完成' : '今日已签到');
-      const reward = SIGN_REWARDS[progress.day - 1];
-      const levels = this.grant(reward);
-      this.state.lastSignDate = todayKey();
-      this.state.signDay = progress.day;
-      this.state.signClaimed = normalizeClaimed([...progress.claimed, progress.day], progress.day);
-      saveState(this.state);
-      try { audio.playSfx('sure'); } catch { /* ignore */ }
-      this.render(root);
-      this.toast(`第 ${progress.day} 天签到成功${levels ? ` · 升 ${levels} 级` : ''}`);
+    root.querySelector('[data-activity-sign]')?.addEventListener('click', event => {
+      void this.claimSignIn(root, event.currentTarget);
     });
 
     root.querySelector('[data-activity-test]')?.addEventListener('click', () => {
