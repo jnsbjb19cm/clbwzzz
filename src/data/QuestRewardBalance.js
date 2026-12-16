@@ -70,9 +70,11 @@ function themedItems(theme, tier, profile) {
     pushItem(items, ids.powder[t], 3 + t * 2);
     if (t >= 3 && !profile.startsWith('daily')) pushItem(items, ids.charm[Math.min(4, t - 1)], 1);
   } else if (theme === 'craft') {
-    pushItem(items, ids.parchment[mt], 2);
-    pushItem(items, ids.gem[mt], 3);
-    if (t >= 4) pushItem(items, ids.dna[mt], 1);
+    // 每日卡牌制作只给一级羊皮纸；三级羊皮纸不再出现在日常奖励里。
+    const craftTier = profile === 'daily' ? 1 : mt;
+    pushItem(items, ids.parchment[craftTier], 2);
+    pushItem(items, ids.gem[craftTier], 3);
+    if (t >= 4) pushItem(items, ids.dna[craftTier], 1);
   } else if (theme === 'material') {
     const sourceTier = Math.max(1, mt - 1);
     pushItem(items, ids.parchment[sourceTier], 5 + t);

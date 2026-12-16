@@ -12,7 +12,10 @@ export function refreshReferenceInventory(view, root) {
   const grid = root.querySelector('#bag-grid');
   const key = [view.mode, view.tab, view.cardKeyword, view.cardQuality, view.referenceFaction].join('|');
   if (view._referencePageKey !== key) { view._referencePageKey = key; view._referencePage = 0; }
-  const pageSize = view.mode === 'card' ? 30 : 48;
+  const [columns, rows] = view.mode === 'card' ? [6, 5] : [8, 6];
+  grid.style.setProperty('--bag-cols', columns);
+  grid.style.setProperty('--bag-rows', rows);
+  const pageSize = columns * rows;
   const slots = [...grid.children];
   const pages = Math.max(1, Math.ceil(slots.length / pageSize));
   view._referencePage = Math.min(pages - 1, Math.max(0, view._referencePage || 0));
