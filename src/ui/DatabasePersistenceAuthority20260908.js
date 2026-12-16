@@ -178,13 +178,29 @@ function installBagAuthority() {
 
   BagView.prototype.handleExpand = async function handleExpandDatabaseAuthority20260908(root) {
     audio.playSfx('click');
+    if (this._bagExpandPending) return;
+    const isCardBag = this.mode === 'card';
+    const button = root.querySelector('#bag-expand');
+    this._bagExpandPending = true;
+    if (button) button.disabled = true;
     try {
-      const data = await authStore.api.post('/player/inventory/expand', {});
+      // 卡牌页的「扩容卡牌背包」必须扩卡牌背包；之前不分页签一律调道具背包接口，
+      // 会出现点了卡牌扩容却只加道具格、卡牌格仍停在 200 的问题。
+      const data = await authStore.api.post(
+        isCardBag ? '/player/card-inventory/expand' : '/player/inventory/expand',
+        {},
+      );
       applyServerData(this, data);
       this.refresh(root);
-      this.toast(root, `扩容成功！当前 ${data.itemBag?.slotCount ?? data.slotCount ?? this.inventory.getSlotCount()} 格`);
+      const current = isCardBag
+        ? (data.cardInventory?.slotCount ?? data.slotCount ?? this.cardInventory.getSlotCount())
+        : (data.itemBag?.slotCount ?? data.slotCount ?? this.inventory.getSlotCount());
+      this.toast(root, `扩容成功！当前 ${current} 格`);
     } catch (error) {
       this.toast(root, error?.message || '扩容失败');
+    } finally {
+      this._bagExpandPending = false;
+      if (button?.isConnected) button.disabled = false;
     }
   };
 
