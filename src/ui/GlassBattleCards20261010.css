@@ -495,3 +495,22 @@ body .card-cost {
     0.15em 0.055em 0.025em #101816ef,
     0.20em 0.075em 0.07em #06100eb8 !important;
 }
+
+/* 2026-12-16：战斗手牌卡槽费用数字试验黑色描边（含字体外圈与字形轮廓）。 */
+body #hand .slot-cost,
+body #hand .slot-cost b,
+body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost,
+body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost b {
+  -webkit-text-stroke: .07em #000 !important;
+  paint-order: stroke fill !important;
+  text-shadow:
+    -.05em 0 #000,
+    .05em 0 #000,
+    0 -.05em #000,
+    0 .05em #000,
+    -.05em -.05em #000,
+    .05em -.05em #000,
+    -.05em .05em #000,
+    .05em .05em #000,
+    0 .12em .09em rgba(0, 0, 0, .75) !important;
+}
