@@ -40,7 +40,7 @@ const PROFILE_BASE = Object.freeze({
   side_growth:     { gold: [380,560,760,980,1300], exp: [100,150,210,280,360], honor: [0,6,10,16,24], gem: [0,0,0,2,3] },
   side_social:     { gold: [400,600,800,1050,1350], exp: [90,130,180,230,300], honor: [12,20,30,42,58], gem: [0,0,2,3,5] },
   daily:           { gold: [220,280,340,400,460], exp: [55,70,85,100,120], honor: [0,0,0,0,0], gem: [0,0,0,0,0] },
-  weekly:          { gold: [1300,1700,2200,2800,3500], exp: [280,360,470,600,760], honor: [20,30,45,65,90], gem: [0,0,3,5,8] },
+  weekly:          { gold: [1000,1300,1600,2000,2600], exp: [220,280,350,450,580], honor: [15,20,30,40,55], gem: [0,0,2,3,5] },
   achievement:     { gold: [1000,1800,3000,4800,7500], exp: [0,0,0,0,0], honor: [35,65,110,180,300], gem: [3,6,10,18,30] },
   challenge:       { gold: [1200,2000,3200,4800,6800], exp: [300,450,650,900,1200], honor: [35,60,95,145,220], gem: [3,6,10,16,25] },
   challenge_boss:  { gold: [1800,2700,3900,5400,7200], exp: [420,600,820,1080,1400], honor: [55,80,120,170,240], gem: [5,8,12,18,28] },
@@ -60,34 +60,36 @@ function profileBase(profile, tier) {
 function themedItems(theme, tier, profile) {
   const t = clampTier(tier);
   const mt = clampTier(t, 4);
+  const weekly = profile === 'weekly';
   const items = [];
   const ids = QUEST_ITEM_IDS;
 
   // 普通任务只给“一小步”养成资源，不再按数组位置自动发大礼包。
   if (theme === 'adventure') {
-    pushItem(items, ids.powder[t], 2 + t);
+    pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
   } else if (theme === 'strengthen') {
-    pushItem(items, ids.powder[t], 3 + t * 2);
-    if (t >= 3 && !profile.startsWith('daily')) pushItem(items, ids.charm[Math.min(4, t - 1)], 1);
+    pushItem(items, ids.powder[t], weekly ? 1 + t : 3 + t * 2);
+    if (t >= 3 && !profile.startsWith('daily') && !weekly) pushItem(items, ids.charm[Math.min(4, t - 1)], 1);
   } else if (theme === 'craft') {
     // 每日卡牌制作只给一级羊皮纸；三级羊皮纸不再出现在日常奖励里。
     const craftTier = profile === 'daily' ? 1 : mt;
-    pushItem(items, ids.parchment[craftTier], 2);
-    pushItem(items, ids.gem[craftTier], 3);
+    pushItem(items, ids.parchment[craftTier], weekly ? 1 : 2);
+    pushItem(items, ids.gem[craftTier], weekly ? 2 : 3);
     if (t >= 4) pushItem(items, ids.dna[craftTier], 1);
   } else if (theme === 'material') {
     const sourceTier = Math.max(1, mt - 1);
-    pushItem(items, ids.parchment[sourceTier], 5 + t);
-    pushItem(items, ids.gem[sourceTier], 5 + t);
+    const amount = weekly ? 3 + t : 5 + t;
+    pushItem(items, ids.parchment[sourceTier], amount);
+    pushItem(items, ids.gem[sourceTier], amount);
   } else if (theme === 'boss') {
-    pushItem(items, ids.dna[mt], 1 + Math.ceil(t / 2));
+    pushItem(items, ids.dna[mt], weekly ? 1 : 1 + Math.ceil(t / 2));
     pushItem(items, ids.charm[mt], 1);
   } else if (theme === 'collection') {
     // 收集任务不给同类材料，改给强化粉，避免“交材料又返同材料”的空转。
-    pushItem(items, ids.powder[t], 2 + t);
+    pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
   } else if (theme === 'workshop') {
-    pushItem(items, ids.powder[t], 2 + t);
-    pushItem(items, ids.parchment[mt], 1 + Math.floor(t / 2));
+    pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
+    pushItem(items, ids.parchment[mt], weekly ? 1 : 1 + Math.floor(t / 2));
   }
 
   // 日常只保留轻量补给；周常和大节点才可能给额外物品。

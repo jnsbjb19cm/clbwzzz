@@ -582,13 +582,13 @@ const WEEKLY_QUESTS=[
   q('wq3','常胜将军','本周获得6场胜利。','',6,'battle_win',{...R('weekly',3,'adventure')}),
   q('wq4','本周百人斩','本周击败100名敌对单位。','',100,'kill_enemy',{...R('weekly',2,'adventure')}),
   q('wq5','千锤百炼','本周成功制作或强化5次。','',5,'card_upgrade',{...R('weekly',3,'workshop')}),
-  q('wq6','迎战强敌','本周挑战任意BOSS 1次。','',1,'boss_challenge',{...R('weekly',3,'boss')}),
+  q('wq6','迎战强敌','本周挑战任意BOSS 1次。','',1,'boss_challenge',{...R('weekly',2,'boss')}),
   q('wq7','技能连发','本周释放20次技能。','',20,'skill_cast',{...R('weekly',3,null)}),
   q('wq8','周常采购','本周购买8次商品。','',8,'shop_buy',{...R('weekly',3,null)}),
-  q('wq9','转盘常客','本周参与5次大转盘。','',5,'lucky_wheel',{...R('weekly',3,null)}),
+  q('wq9','转盘常客','本周参与5次大转盘。','',5,'lucky_wheel',{...R('weekly',2,null)}),
   q('wq10','加工流水线','本周加工10次材料。','',10,'material_combine',{...R('weekly',3,null)}),
   q('wq11','社交周','本周添加2次好友。','',2,'friend_add',{...R('weekly',2,null)}),
-  q('wq12','世界频道','本周世界频道发言5次。','',5,'world_chat',{...R('weekly',3,null)}),
+  q('wq12','世界频道','本周世界频道发言5次。','',5,'world_chat',{...R('weekly',2,null)}),
 ];
 
 const ACHIEVEMENT_QUESTS=[
