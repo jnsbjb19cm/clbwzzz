@@ -87,6 +87,7 @@ import { installBattlefieldFullscreenFinal } from './ui/BattlefieldFullscreenFin
 import { installBattlefieldReferenceGridFinal } from './ui/BattlefieldReferenceGridFinal.js';
 import { installBattlefieldMinimalHudFinal } from './ui/BattlefieldMinimalHudFinal.js';
 import { installMainCityBottomNavFinal } from './ui/MainCityBottomNavFinal.js';
+import { installSmithyStarCostPlacement20261216 } from './ui/SmithyStarCostPlacement20261216.js';
 import { installBattlefieldCombatPresentationFinal } from './ui/BattlefieldCombatPresentationFinal.js';
 import { installBattleRoomDeckUiV3 } from './ui/BattleRoomDeckUiV3.js';
 import { installBattleRoomDeckResetV4 } from './ui/BattleRoomDeckResetV4.js';
@@ -273,4 +274,5 @@ installBattlePerfProbe20261012();
 // 最后安装阴影，确保不会被任何旧的单位绘制补丁覆盖。
 installChatChannelPersistence20261213();
 installBattleQualityPngFinal();
+installSmithyStarCostPlacement20261216();
 app.mount();
