@@ -71,6 +71,28 @@ export function installQuestRewardDatabaseAuthority20260908() {
       this.toast(root, '任务ID无效');
       return;
     }
+    // 兑换类任务必须真的持有当前背包材料；进度来自累计统计时也不能空手领奖。
+    const missingItems = [];
+    for (const raw of entry?.consumeItems || []) {
+      const itemId = Number(raw?.id ?? raw?.itemId);
+      const need = Math.max(0, Math.floor(Number(raw?.count) || 0));
+      if (!Number.isInteger(itemId) || itemId <= 0 || !need) continue;
+      const have = Math.max(0, Math.floor(Number(this.inventory?.countItem?.(itemId)) || 0));
+      if (have < need) missingItems.push({ itemId, need, have });
+    }
+    if (missingItems.length) {
+      const detail = missingItems.map(({ itemId, need, have }) => {
+        const name = this.itemDb?.getById?.(itemId)?.name || `道具 ${itemId}`;
+        return `${name} ${have}/${need}`;
+      }).join('、');
+      this.toast(root, `提交的材料不足：${detail}`);
+      return;
+    }
+    const needGold = Math.max(0, Math.floor(Number(entry?.consumeGold) || 0));
+    if (needGold && Math.max(0, Number(this.player?.gold) || 0) < needGold) {
+      this.toast(root, `金币不足，需要 ${needGold} 金币`);
+      return;
+    }
     const claimKey = `${category}:${questId}:${period}`;
     this._pendingQuestClaims ??= new Set();
     if (this._pendingQuestClaims.has(claimKey)) return;

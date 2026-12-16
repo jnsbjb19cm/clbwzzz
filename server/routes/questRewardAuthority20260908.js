@@ -90,6 +90,50 @@ async function addItem(conn, userId, itemId, count) {
   }
 }
 
+// 兑换/提交类任务：按非绑定优先、绑定兜底的顺序扣除，确保材料真的从背包消失。
+async function consumeQuestItems(conn, userId, consumeItems) {
+  const consume = Array.isArray(consumeItems) ? consumeItems : [];
+  for (const entry of consume) {
+    const itemId = Number(entry?.id ?? entry?.itemId);
+    const need = Math.max(0, Math.floor(Number(entry?.count) || 0));
+    if (!Number.isInteger(itemId) || itemId <= 0 || !need) continue;
+    const rows = await conn.all(`
+      SELECT is_bound AS isBound, count
+      FROM player_items
+      WHERE user_id=? AND item_id=? AND count>0
+      ORDER BY is_bound ASC
+    `, [userId, itemId]);
+    const total = rows.reduce((sum, row) => sum + Math.max(0, Number(row.count) || 0), 0);
+    if (total < need) throw new Error('提交的材料不够，先去打够再来');
+    let left = need;
+    for (const row of rows) {
+      if (left <= 0) break;
+      const bound = Number(row.isBound) ? 1 : 0;
+      const have = Math.max(0, Number(row.count) || 0);
+      const take = Math.min(left, have);
+      if (have - take > 0) {
+        await conn.run(
+          'UPDATE player_items SET count=? WHERE user_id=? AND item_id=? AND is_bound=?',
+          [have - take, userId, itemId, bound],
+        );
+      } else {
+        await conn.run(
+          'DELETE FROM player_items WHERE user_id=? AND item_id=? AND is_bound=?',
+          [userId, itemId, bound],
+        );
+      }
+      left -= take;
+    }
+    if (left > 0) throw new Error('提交的材料不够，先去打够再来');
+    const afterRows = await conn.all(
+      'SELECT count FROM player_items WHERE user_id=? AND item_id=?',
+      [userId, itemId],
+    );
+    const after = afterRows.reduce((sum, row) => sum + Math.max(0, Number(row.count) || 0), 0);
+    if (after > total - need) throw new Error('材料扣除失败，请重试');
+  }
+}
+
 async function addCard(conn, userId, cardId, craftQuality = 1) {
   const bag = await conn.get('SELECT slot_count AS slotCount FROM player_card_bags WHERE user_id=?', [userId]);
   const slotCount = Math.max(1, Math.min(500, Number(bag?.slotCount) || 200));
@@ -172,6 +216,8 @@ questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res)
       if (consumeGold && Math.max(0, Number(profile.gold) || 0) < consumeGold) {
         throw new Error(`金币不足，需要 ${consumeGold} 金币`);
       }
+      // 先扣提交物品，再发金币/经验/卡牌/道具；任何一步失败整个事务回滚。
+      await consumeQuestItems(conn, userId, definition.consumeItems);
       const progress = { level: Number(profile.level) || 1, exp: Number(profile.exp) || 0 };
       if (reward.exp > 0) grantPlayerExp(progress, reward.exp);
 
@@ -180,26 +226,6 @@ questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res)
         SET gold=gold+?-?, diamond=diamond+?, honor=honor+?, level=?, exp=?, updated_at=CURRENT_TIMESTAMP
         WHERE user_id=?
       `, [reward.gold, consumeGold, reward.diamond, reward.honor, progress.level, progress.exp, userId]);
-
-      // 2026-10-06：材料提交类任务 —— 领奖时先扣掉目标材料（不足直接抛错，整个事务回滚）。
-      const consume = Array.isArray(definition.consumeItems) ? definition.consumeItems : [];
-      for (const entry of consume) {
-        const itemId = Number(entry?.id ?? entry?.itemId);
-        const need = Math.max(0, Math.floor(Number(entry?.count) || 0));
-        if (!Number.isInteger(itemId) || itemId <= 0 || !need) continue;
-        const ownedRow = await conn.get(
-          'SELECT count FROM player_items WHERE user_id=? AND item_id=? AND is_bound=0',
-          [userId, itemId],
-        );
-        const owned = Math.max(0, Number(ownedRow?.count || 0));
-        if (owned < need) throw new Error('提交的材料不够，先去打够再来');
-        const left = owned - need;
-        if (left > 0) {
-          await conn.run('UPDATE player_items SET count=? WHERE user_id=? AND item_id=? AND is_bound=0', [left, userId, itemId]);
-        } else {
-          await conn.run('DELETE FROM player_items WHERE user_id=? AND item_id=? AND is_bound=0', [userId, itemId]);
-        }
-      }
 
       for (const card of reward.cards) await addCard(conn, userId, card.id, card.craftQuality);
       for (const item of reward.items) await addItem(conn, userId, item.itemId, item.count);
