@@ -88,6 +88,7 @@ import { installBattlefieldReferenceGridFinal } from './ui/BattlefieldReferenceG
 import { installBattlefieldMinimalHudFinal } from './ui/BattlefieldMinimalHudFinal.js';
 import { installMainCityBottomNavFinal } from './ui/MainCityBottomNavFinal.js';
 import { installSmithyStarCostPlacement20261216 } from './ui/SmithyStarCostPlacement20261216.js';
+import { installBagProfileDetails20261216 } from './ui/BagProfileDetails20261216.js';
 import { installBattlefieldCombatPresentationFinal } from './ui/BattlefieldCombatPresentationFinal.js';
 import { installBattleRoomDeckUiV3 } from './ui/BattleRoomDeckUiV3.js';
 import { installBattleRoomDeckResetV4 } from './ui/BattleRoomDeckResetV4.js';
@@ -275,4 +276,5 @@ installBattlePerfProbe20261012();
 installChatChannelPersistence20261213();
 installBattleQualityPngFinal();
 installSmithyStarCostPlacement20261216();
+installBagProfileDetails20261216();
 app.mount();
