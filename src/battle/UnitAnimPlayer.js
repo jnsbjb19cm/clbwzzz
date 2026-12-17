@@ -455,6 +455,10 @@ export function resolveUnitAnimState(unit, engine) {
   // 仅真正出手的动画窗口进入 attacking，避免 PVE/PVP 两侧基地攻击时末帧→首帧反复“回弹”。
   if (unit._jumpUntil && engine.time < unit._jumpUntil) return 'jump';
   if (unit._attackAnimUntil && engine.time < unit._attackAnimUntil) return 'attacking';
+  // 多特是原地指挥的 BOSS，网络同步修正列坐标不能触发行走帧。
+  // 已显式触发的攻击、受控和死亡动作仍优先，普通同图卡保留移动。
+  if (Number(unit.res) === 75 && (unit.bossCommanderOnly || unit.isBoss || unit.pvpBoss)
+      && (unit.bossCommanderOnly || unit.immobile)) return 'default';
   if (unit.isMovable?.()) {
     const prev = unit._prevRenderX ?? unit.col;
     // 减速单位每帧位移很小，但仍应继续播放 moving，不能退回静态 default。

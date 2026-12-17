@@ -137,9 +137,8 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     player.clocks.set(clockKey, clock);
   }
 
-  const plantedBossIdle = Number(unit.res) === 75 && state === 'default'
-    && Boolean(unit.isBoss || unit.pvpBoss || unit.bossCommanderOnly);
-  const frameIndex = plantedBossIdle ? 0 : (anim.loop || state === 'underMoving')
+  // 多特待机播放完整的 default 待机动画；双脚位置由 bossFootLock 按当前帧锚定。
+  const frameIndex = (anim.loop || state === 'underMoving')
     ? Math.floor(clock / frameDuration) % frameCount
     : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration)));
   const frame = anim.frames[frameIndex];
@@ -187,12 +186,10 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     && footY != null
     && Number.isFinite(Number(frame.footX))
     && Number.isFinite(Number(frame.footY));
-  const fixedBossIdle = bossFootLock && state === 'default';
-  const footFrame = fixedBossIdle ? anim.frames[0] : frame;
   const placeWithFoot = (nextScale) => {
     if (!bossFootLock) return placeAtScale(nextScale);
-    const sourceFootX = Number(footFrame.footX);
-    const sourceFootY = Number(footFrame.footY);
+    const sourceFootX = Number(frame.footX);
+    const sourceFootY = Number(frame.footY);
     const desiredX = boxX + boxW / 2;
     const desiredY = footY + offsetY;
     const nextDw = frameW * nextScale;
@@ -289,46 +286,15 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     && screenDest.right <= viewport.canvasW + 0.5
     && screenDest.bottom <= viewport.canvasH + 0.5;
 
-  const transformOrFade = flipX || alpha !== 1 || fixedBossIdle;
+  const transformOrFade = flipX || alpha !== 1;
   if (transformOrFade) ctx.save();
   if (alpha !== 1) ctx.globalAlpha *= alpha;
   if (flipX) ctx.transform(-1, 0, 0, 1, dx + dw, dy);
   const originX = flipX ? 0 : dx;
   const originY = flipX ? 0 : dy;
-  if (fixedBossIdle) {
-    // A single complete pose: continuously deform its upper body for breathing.
-    // Every band shares its boundary with the next, so the torso cannot detach
-    // from the fixed legs. Never splice two different animation frames.
-    const hipsY = 214;
-    const breath = Math.sin(clock * Math.PI * 2 / 3.125) * .55;
-    const deformY = (y) => {
-      const t = Math.max(0, Math.min(1, (hipsY - y) / 103));
-      return y + breath * t * t * (3 - 2 * t);
-    };
-    const sourceOriginY = Number(source.originY);
-    const bottom = sourceOriginY + sourceH;
-    const cuts = [sourceOriginY];
-    for (let y = 111; y < hipsY; y += 13) {
-      if (y > sourceOriginY && y < bottom) cuts.push(y);
-    }
-    if (hipsY > sourceOriginY && hipsY < bottom) cuts.push(hipsY);
-    cuts.push(bottom);
-    for (let i = 0; i < cuts.length - 1; i++) {
-      // Overlap sampling by half a source pixel so fractional destination
-      // edges cannot expose background hairlines between continuous bands.
-      const top = Math.max(sourceOriginY, cuts[i] - .5);
-      const end = Math.min(bottom, cuts[i + 1] + .5);
-      drawFrameRegion(ctx, source.sheet, source.frame,
-        srcX, srcY + top - sourceOriginY, sourceW, end - top,
-        originX + sourceDestX, originY + deformY(top) * scale,
-        sourceW * scale, (deformY(end) - deformY(top)) * scale,
-        drawStatusSpriteFrame);
-    }
-  } else {
-    drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, sourceW, sourceH,
-      originX + sourceDestX, originY + sourceDestY,
-      sourceW * scale, sourceH * scale, drawStatusSpriteFrame);
-  }
+  drawFrameRegion(ctx, source.sheet, source.frame, srcX, srcY, sourceW, sourceH,
+    originX + sourceDestX, originY + sourceDestY,
+    sourceW * scale, sourceH * scale, drawStatusSpriteFrame);
   if (transformOrFade) ctx.restore();
 
   player.__viewportAttackAudit = {
