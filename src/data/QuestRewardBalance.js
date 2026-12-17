@@ -16,6 +16,8 @@ export const QUEST_ITEM_IDS = Object.freeze({
   bossSkillBook: 53005,
 });
 
+const PARCHMENT_ITEM_IDS = new Set(Object.values(QUEST_ITEM_IDS.parchment));
+
 function clampTier(value, max = 5) {
   return Math.max(1, Math.min(max, Math.floor(Number(value) || 1)));
 }
@@ -160,6 +162,13 @@ export function balanceQuestReward(entry, category) {
   const items = exact && Array.isArray(entry.items)
     ? exactRewardItems(entry.items)
     : mergeItems(themed, entry.items);
+
+  // 2026-12-17：日常任务的羊皮纸奖励统一为 1 个，加工/造卡等主题都不能一次发多个。
+  if (profile === 'daily') {
+    for (const item of items) {
+      if (PARCHMENT_ITEM_IDS.has(Number(item.id))) item.count = 1;
+    }
+  }
 
   return {
     ...entry,
