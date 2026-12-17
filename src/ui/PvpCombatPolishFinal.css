@@ -276,3 +276,62 @@ body.pvp-battle-active .battle-game-wrap[data-round3-scene="ice"] .pvp-player-st
     --stand-h: clamp(72px, 9vw, 96px);
   }
 }
+
+/* 2026-12-17：沙滩场景——玩家人物站在左右三座鼓台上。 */
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id] {
+  --stand-x: 0.1565;
+  --stand-y: 0.4006;
+  --stand-scale: 1;
+  --stand-w: clamp(64px, 6.2vw, 106px);
+  --stand-h: clamp(88px, 10vw, 150px);
+  top: calc(-4vh + 108vh * var(--stand-y) - var(--stand-h) + 18px * var(--stand-scale)) !important;
+  width: var(--stand-w) !important;
+  height: var(--stand-h) !important;
+  transform-origin: 50% 100% !important;
+  transform: translateX(-50%) scale(var(--stand-scale)) !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id] img {
+  bottom: 8px !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].left {
+  left: calc(clamp(18px, 2.2vw, 44px) * -1 + var(--column-left-width, 80vh) * var(--stand-x)) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].right {
+  left: calc(100% + clamp(18px, 2.2vw, 44px) - var(--column-right-width, 80vh) * (1 - var(--stand-x))) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0 {
+  --stand-x: 0.1565; --stand-y: 0.4006; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1 {
+  --stand-x: 0.1750; --stand-y: 0.5869; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2 {
+  --stand-x: 0.1704; --stand-y: 0.7907; --stand-scale: 0.74;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0 {
+  --stand-x: 0.8425; --stand-y: 0.4006; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1 {
+  --stand-x: 0.8380; --stand-y: 0.5836; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2 {
+  --stand-x: 0.8425; --stand-y: 0.7907; --stand-scale: 0.74;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="beach"] .pvp-player-stands .pvp-column-player[data-user-id] {
+    --stand-w: clamp(52px, 6vw, 72px);
+    --stand-h: clamp(72px, 9vw, 96px);
+  }
+}
