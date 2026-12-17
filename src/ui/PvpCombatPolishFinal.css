@@ -136,3 +136,94 @@ body.pvp-battle-active .deploy-tip {
 body.pvp-battle-active .pvp-authority-column.right {
   transform: none !important;
 }
+/* 2026-12-17：草地新版蘑菇柱（三朵蘑菇站台）——玩家人物站在对应蘑菇顶面。 */
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id],
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id],
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id] {
+  --stand-x: 0.37;
+  --stand-y: 0.396;
+  --stand-scale: 1;
+  --stand-w: clamp(64px, 6.2vw, 106px);
+  --stand-h: clamp(88px, 10vw, 150px);
+  top: calc(-4vh + 108vh * var(--stand-y) - var(--stand-h) + 18px * var(--stand-scale)) !important;
+  width: var(--stand-w) !important;
+  height: var(--stand-h) !important;
+  transform-origin: 50% 100% !important;
+  transform: translateX(-50%) scale(var(--stand-scale)) !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id] img,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id] img,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id] img {
+  bottom: 8px !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].left,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].left,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].left {
+  left: calc(clamp(18px, 2.2vw, 44px) * -1 + var(--column-left-width, 42.4vh) * var(--stand-x)) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].right,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].right,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].right {
+  left: calc(100% + clamp(18px, 2.2vw, 44px) - var(--column-right-width, 42.4vh) * (1 - var(--stand-x))) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0 {
+  --stand-x: 0.370; --stand-y: 0.396; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1 {
+  --stand-x: 0.410; --stand-y: 0.530; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2 {
+  --stand-x: 0.433; --stand-y: 0.713; --stand-scale: 0.74;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0 {
+  --stand-x: 0.642; --stand-y: 0.404; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1 {
+  --stand-x: 0.587; --stand-y: 0.531; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2,
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2,
+body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2 {
+  --stand-x: 0.562; --stand-y: 0.716; --stand-scale: 0.74;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id],
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id],
+  body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id] {
+    --stand-w: clamp(52px, 6vw, 72px);
+    --stand-h: clamp(72px, 9vw, 96px);
+  }
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].left,
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].left,
+  body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].left {
+    left: calc(clamp(18px, 2.2vw, 44px) * -1 + clamp(140px, 16vw, 220px) * var(--stand-x)) !important;
+  }
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="default"] .pvp-player-stands .pvp-column-player[data-user-id].right,
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="boss-dot"] .pvp-player-stands .pvp-column-player[data-user-id].right,
+  body.pvp-battle-active.coop-pve-active .pvp-player-stands .pvp-column-player[data-user-id].right {
+    left: calc(100% + clamp(18px, 2.2vw, 44px) - clamp(140px, 16vw, 220px) * (1 - var(--stand-x))) !important;
+  }
+}
+
