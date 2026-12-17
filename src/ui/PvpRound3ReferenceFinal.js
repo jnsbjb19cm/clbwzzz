@@ -43,8 +43,9 @@ const SCENES = Object.freeze({
     map: '/battle/background/backfire.png',
     left: '/battle/background/leftfire.png',
     right: '/battle/background/rightfire.png',
-    leftWidth: '80vh',
-    rightWidth: '80vh',
+    // Native 887x1774 images at 108vh (1:2).
+    leftWidth: '54vh',
+    rightWidth: '54vh',
   },
   beach: {
     key: 'beach',
@@ -61,8 +62,9 @@ const SCENES = Object.freeze({
     map: '/battle/background/backtemple.png',
     left: '/battle/background/lefttemple.png',
     right: '/battle/background/righttemple.png',
-    leftWidth: '80vh',
-    rightWidth: '80vh',
+    // Native 887x1774 images at 108vh (1:2).
+    leftWidth: '54vh',
+    rightWidth: '54vh',
   },
   ice: {
     key: 'ice',
@@ -80,8 +82,9 @@ const SCENES = Object.freeze({
     map: '/battle/background/backrock.png',
     left: '/battle/background/leftrock-column.png',
     right: '/battle/background/rightrock-column.png',
-    leftWidth: 'clamp(210px, 17vw, 360px)',
-    rightWidth: 'clamp(210px, 17vw, 360px)',
+    // Native 724x2172 images at 108vh (1:3).
+    leftWidth: '36vh',
+    rightWidth: '36vh',
   },
   bossDot: {
     key: 'boss-dot',
@@ -99,8 +102,9 @@ const SCENES = Object.freeze({
     // BOSS 战不显示右柱；仍保留正确的左右资源供场景审计与回退。
     left: '/battle/background/leftrock-column.png',
     right: '/battle/background/rightrock-column.png',
-    leftWidth: 'clamp(210px, 17vw, 360px)',
-    rightWidth: 'clamp(210px, 17vw, 360px)',
+    // Same native 724x2172 rock columns as the sand scene.
+    leftWidth: '36vh',
+    rightWidth: '36vh',
   },
 });
 

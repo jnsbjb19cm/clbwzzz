@@ -394,3 +394,180 @@ body.pvp-battle-active .battle-game-wrap[data-round3-scene="forest"] .pvp-player
     --stand-h: clamp(72px, 9vw, 96px);
   }
 }
+
+/* 2026-12-17：temple 新版三层站台柱——玩家人物站在对应平台表面。 */
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id] {
+  --stand-x: 0.1804;
+  --stand-y: 0.3241;
+  --stand-scale: 1;
+  --stand-w: clamp(64px, 6.2vw, 106px);
+  --stand-h: clamp(88px, 10vw, 150px);
+  top: calc(-4vh + 108vh * var(--stand-y) - var(--stand-h) + 18px * var(--stand-scale)) !important;
+  width: var(--stand-w) !important;
+  height: var(--stand-h) !important;
+  transform-origin: 50% 100% !important;
+  transform: translateX(-50%) scale(var(--stand-scale)) !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id] img {
+  bottom: 8px !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].left {
+  left: calc(clamp(18px, 2.2vw, 44px) * -1 + var(--column-left-width, 54vh) * var(--stand-x)) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].right {
+  left: calc(100% + clamp(18px, 2.2vw, 44px) - var(--column-right-width, 54vh) * (1 - var(--stand-x))) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0 {
+  --stand-x: 0.1804; --stand-y: 0.3241; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1 {
+  --stand-x: 0.2198; --stand-y: 0.4961; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2 {
+  --stand-x: 0.2255; --stand-y: 0.668; --stand-scale: 0.74;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0 {
+  --stand-x: 0.7779; --stand-y: 0.3439; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1 {
+  --stand-x: 0.7497; --stand-y: 0.513; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2 {
+  --stand-x: 0.7441; --stand-y: 0.6595; --stand-scale: 0.74;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="temple"] .pvp-player-stands .pvp-column-player[data-user-id] {
+    --stand-w: clamp(52px, 6vw, 72px);
+    --stand-h: clamp(72px, 9vw, 96px);
+  }
+}
+
+/* 2026-12-17：fire 新版三层站台柱——玩家人物站在对应平台表面。 */
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id] {
+  --stand-x: 0.1973;
+  --stand-y: 0.3523;
+  --stand-scale: 1;
+  --stand-w: clamp(64px, 6.2vw, 106px);
+  --stand-h: clamp(88px, 10vw, 150px);
+  top: calc(-4vh + 108vh * var(--stand-y) - var(--stand-h) + 18px * var(--stand-scale)) !important;
+  width: var(--stand-w) !important;
+  height: var(--stand-h) !important;
+  transform-origin: 50% 100% !important;
+  transform: translateX(-50%) scale(var(--stand-scale)) !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id] img {
+  bottom: 8px !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].left {
+  left: calc(clamp(18px, 2.2vw, 44px) * -1 + var(--column-left-width, 54vh) * var(--stand-x)) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].right {
+  left: calc(100% + clamp(18px, 2.2vw, 44px) - var(--column-right-width, 54vh) * (1 - var(--stand-x))) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0 {
+  --stand-x: 0.1973; --stand-y: 0.3523; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1 {
+  --stand-x: 0.2424; --stand-y: 0.5299; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2 {
+  --stand-x: 0.2424; --stand-y: 0.7046; --stand-scale: 0.74;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0 {
+  --stand-x: 0.7892; --stand-y: 0.3467; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1 {
+  --stand-x: 0.7384; --stand-y: 0.5073; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2 {
+  --stand-x: 0.6877; --stand-y: 0.6877; --stand-scale: 0.74;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="fire"] .pvp-player-stands .pvp-column-player[data-user-id] {
+    --stand-w: clamp(52px, 6vw, 72px);
+    --stand-h: clamp(72px, 9vw, 96px);
+  }
+}
+
+/* 2026-12-17：rock 新版三层站台柱——玩家人物站在对应平台表面。 */
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id] {
+  --stand-x: 0.442;
+  --stand-y: 0.2555;
+  --stand-scale: 1;
+  --stand-w: clamp(64px, 6.2vw, 106px);
+  --stand-h: clamp(88px, 10vw, 150px);
+  top: calc(-4vh + 108vh * var(--stand-y) - var(--stand-h) + 18px * var(--stand-scale)) !important;
+  width: var(--stand-w) !important;
+  height: var(--stand-h) !important;
+  transform-origin: 50% 100% !important;
+  transform: translateX(-50%) scale(var(--stand-scale)) !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id] img {
+  bottom: 8px !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].left {
+  left: calc(clamp(18px, 2.2vw, 44px) * -1 + var(--column-left-width, 36vh) * var(--stand-x)) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].right {
+  left: calc(100% + clamp(18px, 2.2vw, 44px) - var(--column-right-width, 36vh) * (1 - var(--stand-x))) !important;
+  right: auto !important;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-0 {
+  --stand-x: 0.442; --stand-y: 0.2555; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-1 {
+  --stand-x: 0.4351; --stand-y: 0.4834; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].left.slot-2 {
+  --stand-x: 0.4834; --stand-y: 0.6768; --stand-scale: 0.74;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-0 {
+  --stand-x: 0.6423; --stand-y: 0.3361; --stand-scale: 1;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-1 {
+  --stand-x: 0.6354; --stand-y: 0.4641; --stand-scale: 0.86;
+}
+
+body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id].right.slot-2 {
+  --stand-x: 0.5594; --stand-y: 0.6446; --stand-scale: 0.74;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-stands .pvp-column-player[data-user-id] {
+    --stand-w: clamp(52px, 6vw, 72px);
+    --stand-h: clamp(72px, 9vw, 96px);
+  }
+}
