@@ -9,8 +9,8 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 export function classicCardTooltipMarkup(card, instance = {}) {
   const stars = Math.max(0, Math.min(12, Number(instance.star) || 0));
   const stats = calculateCardStats(card, instance.craftQuality ?? 1, stars, instance.attributeRoll);
-  // 12星上限：最多显示12颗；每行6颗，最多两行。
-  const starCount = Math.max(6, Math.min(12, Math.ceil(stars / 6) * 6));
+  // 星级栏固定 12 个星位（每行 6 颗，共两行），0 星也显示完整的 12 个空位。
+  const starCount = 12;
   const title = instance.customName || formatCraftCardName(instance.craftQuality ?? 1, card.name);
   const nameColor = resolveCraftQuality(instance.craftQuality ?? 1).color;
   const lines = value => wrapTooltipText(value).map(esc).join('<br>');
