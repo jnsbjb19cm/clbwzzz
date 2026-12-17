@@ -158,12 +158,51 @@ async function readProfile(userId) {
   `, [userId]);
 }
 
+const ARMOR_QUEST_CARD_FIX_MARKER = 'sq29_card76_20261217';
+
+/**
+ * 2026-12-17：修复「铠甲的研发」此前漏发带刀中尉(76)。
+ * 对已经领取过 sq29 的老账号做一次性补发：只在卡包有空位时发卡并写标记；
+ * 卡包满时本次跳过，下次打开任务面板再尝试。
+ */
+async function backfillArmorQuestCard(conn, userId) {
+  const claim = await conn.get(
+    "SELECT 1 AS claimed FROM player_quest_reward_claims WHERE user_id=? AND category='side' AND quest_id='sq29'",
+    [userId],
+  );
+  if (!claim) return false;
+  const done = await conn.get(
+    "SELECT 1 AS done FROM player_quest_reward_claims WHERE user_id=? AND category='reward_fix' AND quest_id=?",
+    [userId, ARMOR_QUEST_CARD_FIX_MARKER],
+  );
+  if (done) return false;
+  const bag = await conn.get('SELECT slot_count AS slotCount FROM player_card_bags WHERE user_id=?', [userId]);
+  const slotCount = Math.max(1, Math.min(500, Number(bag?.slotCount) || 200));
+  const rows = await conn.all('SELECT slot_index AS slotIndex FROM player_cards WHERE user_id=?', [userId]);
+  const occupied = new Set(rows.map((row) => Number(row.slotIndex)));
+  let freeSlot = -1;
+  for (let index = 0; index < slotCount; index += 1) {
+    if (!occupied.has(index)) { freeSlot = index; break; }
+  }
+  if (freeSlot < 0) return false;
+  await addCard(conn, userId, 76, 1);
+  await conn.run(
+    'INSERT INTO player_quest_reward_claims(user_id,category,quest_id) VALUES(?,?,?)',
+    [userId, 'reward_fix', ARMOR_QUEST_CARD_FIX_MARKER],
+  );
+  return true;
+}
+
 questRewardAuthorityRouter20260908.get('/quests/claimed', async (req, res) => {
   try {
     await ensureClaimTable();
+    const userId = Number(req.user.id);
+    try {
+      await withTransaction(async (conn) => { await backfillArmorQuestCard(conn, userId); });
+    } catch { /* 补发失败不影响领取记录读取，下次再试 */ }
     const rows = await db.all(
-      'SELECT category, quest_id AS storageId, claimed_at AS claimedAt FROM player_quest_reward_claims WHERE user_id=?',
-      [Number(req.user.id)],
+      "SELECT category, quest_id AS storageId, claimed_at AS claimedAt FROM player_quest_reward_claims WHERE user_id=? AND category<>'reward_fix'",
+      [userId],
     );
     const claims = rows.map((row) => {
       const raw = String(row.storageId || '');
@@ -234,6 +273,19 @@ questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res)
         'INSERT INTO player_quest_reward_claims(user_id,category,quest_id) VALUES(?,?,?)',
         [userId, category, storageId],
       );
+      // 新领取的 sq29 已按修复后的奖励拿到带刀中尉，写入补发标记，避免后续再被一次性补发重复发卡。
+      if (category === 'side' && questId === 'sq29') {
+        const fixDone = await conn.get(
+          "SELECT 1 AS done FROM player_quest_reward_claims WHERE user_id=? AND category='reward_fix' AND quest_id=?",
+          [userId, ARMOR_QUEST_CARD_FIX_MARKER],
+        );
+        if (!fixDone) {
+          await conn.run(
+            'INSERT INTO player_quest_reward_claims(user_id,category,quest_id) VALUES(?,?,?)',
+            [userId, 'reward_fix', ARMOR_QUEST_CARD_FIX_MARKER],
+          );
+        }
+      }
 
       const legacyQuestId = `${category}:${questId}`;
       const legacyProgress = await conn.get('SELECT quest_id FROM player_quests WHERE user_id=? AND quest_id=?', [userId, legacyQuestId]);

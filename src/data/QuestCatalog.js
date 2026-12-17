@@ -510,7 +510,7 @@ const SIDE_MATERIAL_QUESTS = [
     requiresMain: 'mq55', itemId: QUEST_ITEM_IDS.bossMaterial.gravo, lifetimeItemId: QUEST_ITEM_IDS.bossMaterial.gravo,
     consumeItems: [{ id: QUEST_ITEM_IDS.bossMaterial.gravo, count: 100 }],
     rewardProfile: 'side_social', rewardTier: 3, rewardTheme: 'strengthen', exactReward: true,
-    gold: 1500, exp: 800,
+    gold: 1500, exp: 800, cards: [76],
     items: [{ id: QUEST_ITEM_IDS.powder[3], count: 9 }, { id: QUEST_ITEM_IDS.charm[2], count: 1 }, { id: QUEST_ITEM_IDS.rerollStat, count: 1 }],
   },
   {
