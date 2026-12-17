@@ -69,9 +69,13 @@ function themedItems(theme, tier, profile) {
 
   // 普通任务只给“一小步”养成资源，不再按数组位置自动发大礼包。
   if (theme === 'adventure') {
-    pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
+    const powderTier = daily ? (t === 2 ? 2 : 1) : t;
+    const powderCount = daily ? 1 : (weekly ? 1 + t : 2 + t);
+    pushItem(items, ids.powder[powderTier], powderCount);
   } else if (theme === 'strengthen') {
-    pushItem(items, ids.powder[t], weekly ? 1 + t : 3 + t * 2);
+    const powderTier = daily ? (t === 2 ? 2 : 1) : t;
+    const powderCount = daily ? 1 : (weekly ? 1 + t : 3 + t * 2);
+    pushItem(items, ids.powder[powderTier], powderCount);
     if (t >= 3 && !profile.startsWith('daily') && !weekly) pushItem(items, ids.charm[Math.min(4, t - 1)], 1);
   } else if (theme === 'craft') {
     // 2026-12-17：日常任务不再给羊皮纸，也不再用宝石占位；周常仍只给 1 张羊皮纸。
@@ -97,9 +101,13 @@ function themedItems(theme, tier, profile) {
     pushItem(items, ids.charm[mt], 1);
   } else if (theme === 'collection') {
     // 收集任务不给同类材料，改给强化粉，避免“交材料又返同材料”的空转。
-    pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
+    const powderTier = daily ? (t === 2 ? 2 : 1) : t;
+    const powderCount = daily ? 1 : (weekly ? 1 + t : 2 + t);
+    pushItem(items, ids.powder[powderTier], powderCount);
   } else if (theme === 'workshop') {
-    pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
+    const powderTier = daily ? (t === 2 ? 2 : 1) : t;
+    const powderCount = daily ? 1 : (weekly ? 1 + t : 2 + t);
+    pushItem(items, ids.powder[powderTier], powderCount);
     if (!daily) pushItem(items, ids.parchment[mt], weekly ? 1 : 1 + Math.floor(t / 2));
   }
 
@@ -194,6 +202,34 @@ export function balanceQuestReward(entry, category) {
     cards: Array.isArray(entry.cards) ? normalizeRewardCards(entry.cards) : [],
     items,
   };
+}
+
+/** Daily powder cap: level1=6, level2=3, level3+=0 (2026-12-17). */
+export function limitDailyPowderTotals(quests, { level1 = 6, level2 = 3 } = {}) {
+  const groups = { 1: [], 2: [] };
+  for (const quest of quests || []) {
+    const items = Array.isArray(quest.items) ? quest.items : (quest.items = []);
+    for (let index = items.length - 1; index >= 0; index -= 1) {
+      const id = Number(items[index]?.id);
+      if (id === 10001) groups[1].push({ quest, items, index });
+      else if (id === 10002) groups[2].push({ quest, items, index });
+      else if (id >= 10003 && id <= 10005) items.splice(index, 1);
+    }
+  }
+  const applyTarget = (entries, target) => {
+    for (const entry of entries) entry.items[entry.index].count = 1;
+    if (entries.length > target) {
+      for (const entry of entries.slice(target)) entry.items.splice(entry.index, 1);
+      return;
+    }
+    let remaining = Math.max(0, target - entries.length);
+    for (let i = 0; remaining > 0 && entries.length > 0; i = (i + 1) % entries.length, remaining -= 1) {
+      entries[i].items[entries[i].index].count += 1;
+    }
+  };
+  applyTarget(groups[1], Math.max(0, Number(level1) || 0));
+  applyTarget(groups[2], Math.max(0, Number(level2) || 0));
+  return quests;
 }
 
 function levelTier(lv) {

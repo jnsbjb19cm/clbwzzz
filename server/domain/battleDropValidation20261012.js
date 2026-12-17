@@ -1,4 +1,4 @@
-const MAX_BATTLE_DROPS_PER_RESULT = 40;
+const MAX_BATTLE_DROPS_PER_RESULT = 6; // 2026-12-17：每场战斗掉落上限与战斗引擎一致
 const BATTLE_DROP_ITEM_IDS = new Set([
   1, 2,                           // 金币礼盒、钻石礼盒
   10001, 10002, 10003, 10004, 10005,

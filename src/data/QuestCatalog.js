@@ -1,4 +1,4 @@
-import { balanceQuestReward, levelReward, CARD_EGG_IDS, QUEST_ITEM_IDS } from './QuestRewardBalance.js';
+import { balanceQuestReward, limitDailyPowderTotals, levelReward, CARD_EGG_IDS, QUEST_ITEM_IDS } from './QuestRewardBalance.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -566,7 +566,7 @@ const DAILY_QUESTS=[
   q('dq4','清剿','击败20名敌对单位。','',20,'kill_enemy',{...R('daily',1,'adventure')}),
   q('dq5','切磋琢磨','成功制作或强化1次。','',1,'card_upgrade',{...R('daily',2,'workshop')}),
   q('dq6','多多益善','获得8件道具或材料。','',8,'item_gain',{...R('daily',1,'collection')}),
-  q('dq7','强化能手','强化卡牌1次。','',1,'card_strengthen',{...R('daily',5,null,{gold:1800,gem:15,exp:380,items:[],exactReward:true})}),
+  q('dq7','强化能手','强化卡牌1次。','',1,'card_strengthen',{...R('daily',5,null,{gold:400,gem:1,exp:80,items:[],exactReward:true})}),
   q('dq8','技能演练','释放3次技能。','',3,'skill_cast',{...R('daily',2,null)}),
   q('dq9','商店常客','购买1次商品。','',1,'shop_buy',{...R('daily',2,null)}),
   q('dq10','转盘手气','参与1次大转盘。','',1,'lucky_wheel',{...R('daily',3,null)}),
@@ -577,18 +577,17 @@ const DAILY_QUESTS=[
 ];
 
 const WEEKLY_QUESTS=[
-  q('wq1','战斗训练','本周完成12场战斗。','',12,'battle_complete',{...R('weekly',2,'adventure')}),
-  q('wq2','探索专家','本周完成8个野外冒险关卡。','',8,'adventure_complete',{...R('weekly',2,'adventure')}),
-  q('wq3','常胜将军','本周获得6场胜利。','',6,'battle_win',{...R('weekly',3,'adventure')}),
-  q('wq4','本周百人斩','本周击败100名敌对单位。','',100,'kill_enemy',{...R('weekly',2,'adventure')}),
+  q('wq1','战斗训练','本周完成20场战斗。','',20,'battle_complete',{...R('weekly',2,'adventure')}),
+  q('wq2','探索专家','本周完成12个野外冒险关卡。','',12,'adventure_complete',{...R('weekly',2,'adventure')}),
+  q('wq3','常胜将军','本周获得10场胜利。','',10,'battle_win',{...R('weekly',3,'adventure')}),
+  q('wq4','本周两百人斩','本周击败200名敌对单位。','',200,'kill_enemy',{...R('weekly',2,'adventure')}),
   q('wq5','千锤百炼','本周成功制作或强化5次。','',5,'card_upgrade',{...R('weekly',3,'workshop')}),
-  q('wq6','迎战强敌','本周挑战任意BOSS 1次。','',1,'boss_challenge',{...R('weekly',2,'boss')}),
-  q('wq7','技能连发','本周释放20次技能。','',20,'skill_cast',{...R('weekly',3,null)}),
-  q('wq8','周常采购','本周购买8次商品。','',8,'shop_buy',{...R('weekly',3,null)}),
-  q('wq9','转盘常客','本周参与5次大转盘。','',5,'lucky_wheel',{...R('weekly',2,null)}),
-  q('wq10','加工流水线','本周加工10次材料。','',10,'material_combine',{...R('weekly',3,null)}),
-  q('wq11','社交周','本周添加2次好友。','',2,'friend_add',{...R('weekly',2,null)}),
-  q('wq12','世界频道','本周世界频道发言5次。','',5,'world_chat',{...R('weekly',2,null)}),
+  q('wq6','迎战强敌','本周挑战任意BOSS 2次。','',2,'boss_challenge',{...R('weekly',2,'boss')}),
+  q('wq7','技能连发','本周释放30次技能。','',30,'skill_cast',{...R('weekly',3,null)}),
+  q('wq8','周常采购','本周购买5次商品。','',5,'shop_buy',{...R('weekly',3,null)}),
+  q('wq9','转盘常客','本周参与3次大转盘。','',3,'lucky_wheel',{...R('weekly',2,null)}),
+  q('wq10','加工流水线','本周加工5次材料。','',5,'material_combine',{...R('weekly',3,null)}),
+  q('wq12','并肩作战','本周完成3场合作战斗。','',3,'coop_battle_complete',{...R('weekly',2,null)}),
 ];
 
 const ACHIEVEMENT_QUESTS=[
@@ -614,7 +613,7 @@ const ACHIEVEMENT_QUESTS=[
   q('aq20','初具规模','累计成功制作10张卡牌。','',10,'craft_total',{...R('achievement',2,null)}),
   q('aq21','炉火纯青','累计成功制作30张卡牌。','',30,'craft_total',{...R('achievement',4,null,{items:[{id:QUEST_ITEM_IDS.rerollQuality,count:1}]})}),
   q('aq22','所向披靡','累计击败4次BOSS。','',4,'boss_defeat_total',{...R('achievement',3,null,{items:[{id:CARD_EGG_IDS[3],count:1}]})}),
-  q('aq23','战无不胜','累计击败10次BOSS。','',10,'boss_defeat_total',{...R('achievement',5,null,{items:[{id:QUEST_ITEM_IDS.qualityStone,count:1}]})}),
+  q('aq23','战无不胜','累计击败20次BOSS。','',20,'boss_defeat_total',{...R('achievement',5,null,{items:[{id:QUEST_ITEM_IDS.qualityStone,count:1}]})}),
   q('aq24','积少成多','累计获得10场PVP胜利。','',10,'pvp_win_total',{...R('achievement',3,null)}),
   q('aq25','老战友','累计完成20场多人PVE。','',20,'coop_total',{...R('achievement',3,null)}),
 ];
@@ -631,18 +630,18 @@ const CHALLENGE_QUESTS=[
   q('cq6','龙虾战士','击败海底神殿BOSS「龙虾战士」。','它一突袭就能咬穿前排！手里留一张卡，随时补位！',1,'boss_defeated',{requiresMain:'mq49',bossId:'boss_lobster',bossDefeatId:'boss_lobster',...R('challenge_boss',4,'boss')}),
   q('cq7','失控的蓝贝贝','击败海底神殿BOSS“失控的蓝贝贝”。','它会开海之门放小怪，还会布幻境！先堵住门口，别被幻影骗了！',1,'boss_defeated',{requiresMain:'mq49',bossId:'boss_bluebaby',bossDefeatId:'boss_bluebaby',...R('challenge_boss',4,'boss')}),
   q('cq8','龟老师','击败海底神殿BOSS“龟老师”。','铁壳功一开，输出全白打！等它技能间隙再压上去！',1,'boss_defeated',{requiresMain:'mq49',bossId:'boss_turtle',bossDefeatId:'boss_turtle',...R('challenge_boss',5,'boss')}),
-  q('cq9','琴音','击败海底神殿BOSS“人鱼公主琴音”。','她的歌声会让你的卡停手！关键卡别一次全摆上去！',1,'boss_defeated',{requiresMain:'mq49',bossId:'boss_princess',bossDefeatId:'boss_princess',...R('challenge_boss',5,'boss',{items:[{id:CARD_EGG_IDS[5],count:1}]})}),
+  q('cq9','琴音','在困难难度击败海底神殿BOSS「人鱼公主琴音」。','她的歌声会让你的卡停手！困难难度下更要留好关键卡，别一次全摆上去！',1,'boss_defeated',{requiresMain:'mq49',bossId:'boss_princess',bossDefeatId:'boss_princess',bossDifficulty:'困难',...R('challenge_boss',5,'boss',{items:[{id:CARD_EGG_IDS[5],count:1}]})}),
   q('cq10','战争与和平','累计完成5场零阵亡战斗。','大家都要活下去啊。',5,'battle_nodeath',{cumulativeKey:'totalNoDeath',...R('challenge',3,'adventure')}),
   q('cq11','「闪」击战','完成3场120秒内结束的胜利。','两分钟？！我突破防线都要五分钟，你怎么做到的？？？',3,'battle_duration',{maxDuration:120,...R('challenge',4,'adventure')}),
-  q('cq12','首领猎手','累计击败8次BOSS。','今天要「特殊照顾」哪位呢？',8,'boss_defeated',{cumulativeKey:'totalBossDefeats',...R('challenge',5,'boss',{items:[{id:CARD_EGG_IDS[4],count:1},{id:QUEST_ITEM_IDS.reverse,count:2}]})}),
+  q('cq12','首领猎手','累计击败15次BOSS。','今天要「特殊照顾」哪位呢？',15,'boss_defeated',{cumulativeKey:'totalBossDefeats',...R('challenge',5,'boss',{items:[{id:CARD_EGG_IDS[4],count:1},{id:QUEST_ITEM_IDS.reverse,count:2}]})}),
   q('cq13','技能大师','累计释放500次技能。','',500,'skill_cast',{cumulativeKey:'totalSkillCasts',...R('challenge',4,null)}),
-  q('cq14','购物达人','累计购买200次商品。','',200,'shop_buy',{cumulativeKey:'totalShopBuys',...R('challenge',4,null)}),
-  q('cq15','转盘老手','累计参与100次大转盘。','',100,'lucky_wheel',{cumulativeKey:'totalWheelSpins',...R('challenge',4,null)}),
+  q('cq14','购物达人','累计购买100次商品。','',100,'shop_buy',{cumulativeKey:'totalShopBuys',...R('challenge',4,null)}),
+  q('cq15','转盘老手','累计参与50次大转盘。','',50,'lucky_wheel',{cumulativeKey:'totalWheelSpins',...R('challenge',4,null)}),
   q('cq16','社交达人','累计添加10名好友。','',10,'friend_add',{cumulativeKey:'totalFriendAdds',...R('challenge',3,null)}),
-  q('cq17','世界之声','累计世界频道发言50次。','',50,'world_chat',{cumulativeKey:'totalWorldChats',...R('challenge',3,null)}),
-  q('cq18','公会成员','累计加入1次公会。','',1,'guild_join',{cumulativeKey:'totalGuildJoins',...R('challenge',2,null)}),
+  q('cq17','合作先锋','累计完成30场合作战斗。','',30,'coop_battle_complete',{cumulativeKey:'totalCoopBattles',...R('challenge',3,null)}),
+  q('cq18','公会成员','累计加入1次公会。','',1,'guild_join',{cumulativeKey:'totalGuildJoins',gold:800,...R('challenge',2,null)}),
   q('cq19','勤奋学徒','累计学习20次技能。','',20,'skill_learn',{cumulativeKey:'totalSkillLearns',...R('challenge',3,null)}),
-  q('cq20','冒险常客','累计尝试100次野外冒险。','',100,'adventure_attempt',{cumulativeKey:'totalAdventureAttempts',...R('challenge',4,null)}),
+  q('cq20','冒险常客','累计成功通关60个野外冒险关卡。','',60,'adventure_complete',{cumulativeKey:'totalAdventures',...R('challenge',4,null)}),
 ];
 
 const QUEST_GROUPS={
@@ -689,6 +688,7 @@ const LEVEL_REWARDS = Array.from(
 
 for(const [category,quests] of Object.entries(QUEST_GROUPS)){
   quests.forEach((quest)=>Object.assign(quest,balanceQuestReward(quest,category)));
+  if(category==='daily') limitDailyPowderTotals(quests);
 }
 
 // 2026-10-23：前置引用体检 —— 2026-10-09 重写时海底神殿挑战写成了旧目录的 'mf01'，

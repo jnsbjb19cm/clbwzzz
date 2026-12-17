@@ -376,7 +376,7 @@ export class App {
       }).then(async result => {
         if (authStore.token !== rewardToken) return { ok: false, accountChanged: true };
         if (!result?.ok) throw new Error('结算未完成');
-        if (result.firstClear) {
+        if (result.firstClear || result.pityItemId) {
           // First-clear rewards may include cards, absent from stage-result's
           // item snapshot. A refresh failure must not retry an already paid reward.
           try { await authStore.api.get('/player/snapshot'); }

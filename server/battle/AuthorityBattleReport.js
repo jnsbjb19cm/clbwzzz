@@ -10,8 +10,8 @@ function rollUpgradeMaterial(maxTier = 1, rng = Math.random) {
   const tier = 1 + Math.floor(rng() * Math.max(1, Math.min(4, Math.floor(maxTier))));
   const material = craftMaterials.levels.find(row => row.level === tier) ?? craftMaterials.levels[0];
   const roll = rng();
-  // 2026-12-17 稀有道具概率下调：强化粉15→10、DNA10→5、保护符5→3、四叶草5→2。
-  if (roll < 0.45) return material.parchment;
+  // 2026-12-17 PVP/BOSS fixed material table: parchment27 / gem53 / powder10 / DNA5 / charm3 / clover2.
+  if (roll < 0.27) return material.parchment;
   if (roll < 0.80) return material.gem;
   if (roll < 0.90) return 10000 + tier;
   if (roll < 0.95) return material.dna;
@@ -171,11 +171,15 @@ export async function settleBattleReport(conn, battle) {
         else row.items.push({ itemId: id, count });
       }
     }
-    const itemId = rollUpgradeMaterial(tier);
-    const existing = row.items.find(item => item.itemId === itemId);
-    if (existing) existing.count += 1;
-    else row.items.push({ itemId, count: 1 });
-    row.exp = won ? 1000 : 500;
+    // PVP: win always grants fixed material, loss 50%; kill drops are retained separately.
+    const fixedMaterialChance = report.mode === 'pvp' ? (won ? 1 : 0.5) : 1;
+    if (fixedMaterialChance >= 1 || Math.random() < fixedMaterialChance) {
+      const itemId = rollUpgradeMaterial(tier);
+      const existing = row.items.find(item => item.itemId === itemId);
+      if (existing) existing.count += 1;
+      else row.items.push({ itemId, count: 1 });
+    }
+    row.exp = report.mode === 'pvp' ? (won ? 1000 : 300) : (won ? 1000 : 500);
     row.honor = won ? 20 : 5;
     const progress = { level: row.level, exp: Number(profile.exp) || 0 };
     grantPlayerExp(progress, row.exp);

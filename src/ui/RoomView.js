@@ -409,7 +409,7 @@ export class RoomView {
         if (this.room.mode === 'boss') {
           QuestView.dispatch('boss_challenge', { bossId: this.room.bossId, count: 1 });
           if (won) {
-            QuestView.dispatch('boss_defeated', { bossId: this.room.bossId, count: 1 });
+            QuestView.dispatch('boss_defeated', { bossId: this.room.bossId, count: 1, difficulty: this.room.difficulty || '简单' });
             markBossCleared(this.room.bossId, this.room.difficulty || '简单');
           }
           return;

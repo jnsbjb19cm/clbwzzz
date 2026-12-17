@@ -71,6 +71,7 @@ async function reportCoopSettlement(view, result) {
   const gold = Math.max(0, Number(row?.gold) || 0);
   const exp = Math.max(0, Number(row?.exp) || 0);
   const honor = Math.max(0, Number(row?.honor) || 0);
+  if (report?.status === 'settled' && row) QuestView.dispatch('coop_battle_complete', { count: 1 });
   if (gold > 0) QuestView.dispatch('gold_gain', { amount: gold });
   if (honor > 0) QuestView.dispatch('honor_gain', { amount: honor });
   // 服务端已入账，这里拉回最新金币/经验/背包（PlayerSnapshotAuthority 会应用到界面）。

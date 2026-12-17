@@ -26,8 +26,8 @@ function eligible(engine, unit) {
 function chooseMaterial(engine, tier) {
   const table = MATERIAL_BY_TIER[tier] ?? MATERIAL_BY_TIER[1];
   const roll = Number(engine.rng?.() ?? Math.random());
-  // 2026-12-17：羊皮纸 30%、宝石 25%、DNA 15%、保护符 5%，剩余 25% 为空落。
-  if (roll < 0.30) return { itemId: table.parchment, label: `${tier}级羊皮纸` };
+  // 2026-12-17 调整：羊皮纸 18%、宝石 37%、DNA 15%、保护符 5%，剩余 25% 为空落。
+  if (roll < 0.18) return { itemId: table.parchment, label: `${tier}级羊皮纸` };
   if (roll < 0.55) return { itemId: table.gem, label: `${tier}级宝石` };
   if (roll < 0.70) return { itemId: table.dna, label: `${tier}级卡牌DNA` };
   if (roll < 0.75) return { itemId: table.charm, label: `${tier}级保护符` };

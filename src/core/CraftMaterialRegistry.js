@@ -30,8 +30,11 @@ export class CraftMaterialRegistry {
     }));
   }
 
-  getCombineRatio() {
-    return this.config.combineRatio ?? 10;
+  getCombineRatio(type = '', fromLevel = 1) {
+    const table = this.config.combineRatios?.[String(type || '')];
+    const value = Number(table?.[String(Number(fromLevel) || 1)]);
+    if (Number.isFinite(value) && value > 0) return Math.round(value);
+    return Math.max(1, Math.round(Number(this.config.combineRatio ?? 10) || 10));
   }
 
   /**

@@ -6,6 +6,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { getBattleRewards, grantPlayerExp } from '../../src/core/PlayerProgression.js';
 import { readPlayerItems20260908 } from '../domain/playerInventoryAuthority20260908.js';
 import { normalizeBattleDrops20260908 } from '../domain/battleDropValidation20261012.js';
+import { applyPveDropPity } from '../domain/PveDropPity20261217.js';
 export { normalizeBattleDrops20260908 } from '../domain/battleDropValidation20261012.js';
 
 const require = createRequire(import.meta.url);
@@ -133,6 +134,15 @@ stageResultAuthorityRouter20260908.post('/stage-result', async (req, res) => {
     for (const drop of drops) {
       await addItem(conn, userId, drop.itemId, 1, 0);
     }
+    let pityItemId = 0;
+    if (stage) {
+      const pity = await applyPveDropPity(conn, userId, { won, drops, stage, valid: true });
+      if (pity.pityItemId) {
+        await addItem(conn, userId, pity.pityItemId, 1, 0);
+        drops.push({ itemId: pity.pityItemId, count: 1, pity: true });
+        pityItemId = pity.pityItemId;
+      }
+    }
 
     const player = {
       level: Number(profile.level) || 1,
@@ -158,6 +168,7 @@ stageResultAuthorityRouter20260908.post('/stage-result', async (req, res) => {
       goldGain,
       expGain,
       persistedDrops: drops,
+      pityItemId,
       profile: freshProfile,
     };
   });

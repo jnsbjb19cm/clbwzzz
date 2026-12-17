@@ -752,7 +752,7 @@ export class SmithyView {
   }
 
   renderMaterial(root, body) {
-    const ratio = this.itemDb.craftRegistry.getCombineRatio();
+    const ratio = this.itemDb.craftRegistry.getCombineRatio(this.matType, this.matFromLevel);
     const chain = this.itemDb.craftRegistry.getMaterialChain(this.matType);
     const from = chain.find((c) => c.level === this.matFromLevel);
     const to = chain.find((c) => c.level === this.matFromLevel + 1);

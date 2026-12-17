@@ -8,7 +8,7 @@ export class MaterialCombineSystem {
     const from = chain.find((c) => c.level === fromLevel);
     const to = chain.find((c) => c.level === fromLevel + 1);
     if (!from || !to) return { ok: false, error: '已达最高等级' };
-    const ratio = this.materials.getCombineRatio();
+    const ratio = this.materials.getCombineRatio(type, fromLevel);
     const have = inventory.countItem(from.itemId);
     if (have < ratio) return { ok: false, error: `需要 ${ratio} 个低级材料` };
     return { ok: true, fromId: from.itemId, toId: to.itemId, ratio, toLevel: to.level };

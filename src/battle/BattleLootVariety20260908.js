@@ -5,11 +5,11 @@ import { BATTLE_LOOT_DROP_CAP, normalDropChanceForQuality } from './BattleConfig
 const INSTALL_FLAG = Symbol.for('clbwz.battleLootVariety20260908');
 
 const DROP_TYPES = Object.freeze([
-  // 2026-12-17：强化粉权重 45%→20%；后四项合计 75%，剩余 25% 为空落。
+  // 2026-12-17：强化粉20%、羊皮纸13%、宝石18%、DNA14%，剩余35%为空落。
   { max: 0.20, kind: 'strengthen-powder', label: '强化粉', itemId: (level) => 10000 + level },
-  { max: 0.43, kind: 'craft-material', label: '羊皮纸', itemId: (level) => 50000 + Math.min(4, level) },
-  { max: 0.61, kind: 'craft-material', label: '宝石', itemId: (level) => 50010 + Math.min(4, level) },
-  { max: 0.75, kind: 'craft-material', label: '卡牌DNA', itemId: (level) => 50030 + Math.min(4, level) },
+  { max: 0.33, kind: 'craft-material', label: '羊皮纸', itemId: (level) => 50000 + Math.min(4, level) },
+  { max: 0.51, kind: 'craft-material', label: '宝石', itemId: (level) => 50010 + Math.min(4, level) },
+  { max: 0.65, kind: 'craft-material', label: '卡牌DNA', itemId: (level) => 50030 + Math.min(4, level) },
 ]);
 
 function chooseDropType(roll) {

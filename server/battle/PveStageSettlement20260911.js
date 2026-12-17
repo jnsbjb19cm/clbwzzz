@@ -8,6 +8,8 @@
  * 掉落入库；额外补上单机一直在发但服务端没有的金币/经验/首通特殊奖励。
  */
 import { getBattleRewards, grantPlayerExp } from '../../src/core/PlayerProgression.js';
+import { NIGHTMARE_DIFFICULTY, NIGHTMARE_GOLD_EXP_MULT, NIGHTMARE_MATERIAL_MULT, NIGHTMARE_DROP_MULT } from '../../src/data/NightmareReward20261011.js';
+import { applyPveDropPity } from '../domain/PveDropPity20261217.js';
 
 function clampInt(value, min, max) {
   const number = Math.floor(Number(value) || 0);
@@ -67,23 +69,14 @@ async function grantCard(conn, userId, cardId) {
  */
 export async function settlePveStageForPlayer(conn, userId, { stageId, stage, won, durationMs = 0, drops = [] } = {}) {
   const id = String(stageId ?? stage?.stage_id ?? '').trim();
-  const summary = { gold: 0, exp: 0, honor: 0, items: [], firstClear: false, level: 1 };
+  const summary = { gold: 0, exp: 0, honor: 0, items: [], firstClear: false, level: 1, pityItemId: 0 };
 
-  // 2026-10-11 噩梦模式奖励（：奖励 x2.5、材料 x1.6、材料爆率更高、专属材料）
-  const NIGHTMARE = {
-    difficulty: 3,
-    goldExpMult: 2.5,
-    materialMult: 1.6,
-    dropMult: 1.5,
-    exclusiveItemId: 10005,   // 噩梦专属材料（暂用 5级强化粉 10005，要换只改这个 id）
-    exclusiveFirst: 1,        // 首通必给 1
-    exclusiveRepeatRate: 0.35 // 重复挑战 35%
-  };
-  const isNightmare = Number(stage?.adventure?.difficulty) === NIGHTMARE.difficulty;
+  // 2026-10-11 nightmare rewards; values share one source with the client.
+  const isNightmare = Number(stage?.adventure?.difficulty) === NIGHTMARE_DIFFICULTY;
 
   // 1) 基础奖励（胜负都给，与单机 App.handleBattleResult 一致）
   const base = getBattleRewards(stage, Boolean(won));
-  const goldExpMult = isNightmare ? NIGHTMARE.goldExpMult : 1;
+  const goldExpMult = isNightmare ? NIGHTMARE_GOLD_EXP_MULT : 1;
   summary.gold += Math.round((Number(base?.gold) || 0) * goldExpMult);
   summary.exp += Math.round((Number(base?.exp) || 0) * goldExpMult);
 
@@ -125,7 +118,7 @@ export async function settlePveStageForPlayer(conn, userId, { stageId, stage, wo
           if (await grantCard(conn, userId, reward.amount)) summary.items.push({ itemId: reward.amount, count: 1 });
         } else if (reward.type === 1) {
           // 首通道具（噩梦：数量 x1.6）
-          const itemCount = isNightmare ? Math.max(1, Math.round(NIGHTMARE.materialMult)) : 1;
+          const itemCount = isNightmare ? Math.max(1, Math.round(NIGHTMARE_MATERIAL_MULT)) : 1;
           if (await grantItem(conn, userId, reward.amount, itemCount)) summary.items.push({ itemId: reward.amount, count: itemCount });
         }
       }
@@ -136,12 +129,28 @@ export async function settlePveStageForPlayer(conn, userId, { stageId, stage, wo
   for (const drop of Array.isArray(drops) ? drops : []) {
     const itemId = Number(drop?.itemId);
     const rawCount = clampInt(drop?.count ?? 1, 1, 99);
-    const count = isNightmare ? Math.max(1, Math.round(rawCount * NIGHTMARE.dropMult)) : rawCount;
+    const count = isNightmare ? Math.max(1, Math.round(rawCount * NIGHTMARE_DROP_MULT)) : rawCount;
     if (!Number.isInteger(itemId) || itemId <= 0) continue;
     if (!(await grantItem(conn, userId, itemId, count))) continue;
     const existing = summary.items.find((item) => Number(item.itemId) === itemId);
     if (existing) existing.count += count;
     else summary.items.push({ itemId, count });
+  }
+
+  // 3.5) PVE 掉落保底：连续3场有效胜利无击杀掉落时补发1个普通材料（PVP 不走这里）。
+  const pity = await applyPveDropPity(conn, userId, {
+    won: Boolean(won),
+    drops,
+    stage,
+    valid: Boolean(stage) && (stage?.adventure != null || Number(stage?.stage_id ?? stage?.id ?? 0) > 0),
+  });
+  if (pity.pityItemId) {
+    if (await grantItem(conn, userId, pity.pityItemId, 1)) {
+      const existing = summary.items.find((item) => Number(item.itemId) === pity.pityItemId);
+      if (existing) existing.count += 1;
+      else summary.items.push({ itemId: pity.pityItemId, count: 1 });
+      summary.pityItemId = pity.pityItemId;
+    }
   }
 
   // 4) 入账：金币 / 经验(含升级) / 功勋

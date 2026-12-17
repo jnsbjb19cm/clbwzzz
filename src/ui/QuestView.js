@@ -67,7 +67,7 @@ const NEW_TASK_BACKFILL = Object.freeze({
   dq8:'totalSkillCasts',dq9:'totalShopBuys',dq10:'totalWheelSpins',dq11:'totalMaterialCombines',
   dq12:'totalCrafts',dq14:'totalWorldChats',dq15:'totalAdventureAttempts',
   wq7:'totalSkillCasts',wq8:'totalShopBuys',wq9:'totalWheelSpins',wq10:'totalMaterialCombines',
-  wq11:'totalFriendAdds',wq12:'totalWorldChats',
+  wq12:'totalCoopBattles',
 });
 function backfillNewTasksOnce(state){
   const markerKey='newQuestBackfill20261214b';
@@ -248,7 +248,10 @@ export class QuestView{
     }
     if(event==='boss_defeated'){
       const n=dataCount(data);extra.totalBossDefeats=(extra.totalBossDefeats||0)+n;
-      const bossKey=String(data?.bossId||'');if(bossKey)extra.bossDefeatsById[bossKey]=(extra.bossDefeatsById[bossKey]||0)+n;
+      const bossKey=String(data?.bossId||'');
+      if(bossKey)extra.bossDefeatsById[bossKey]=(extra.bossDefeatsById[bossKey]||0)+n;
+      const difficulty=String(data?.difficulty||'').trim();
+      if(bossKey&&difficulty){const key=bossKey+':'+difficulty;extra.bossDefeatsById[key]=(extra.bossDefeatsById[key]||0)+n;}
     }
     if(event==='quest_complete')extra.totalQuests=(extra.totalQuests||0)+dataCount(data);
     if(event==='gold_gain')extra.totalGold=(extra.totalGold||0)+Math.max(0,Number(data?.amount||0));
@@ -703,8 +706,9 @@ if(!BattleView.prototype.__questBossResultPatched){
     if(!wasReported&&this._resultReported&&bossId){
       QuestView.dispatch('boss_challenge',{bossId,count:1});
       if(this.engine?.status==='win'){
-        QuestView.dispatch('boss_defeated',{bossId,count:1});
-        markBossCleared(bossId,this.pvp?.difficulty??this.boss?.difficulty??'简单');
+        const difficulty=String(this.pvp?.difficulty??this.boss?.difficulty??'简单');
+        QuestView.dispatch('boss_defeated',{bossId,count:1,difficulty});
+        markBossCleared(bossId,difficulty);
       }
     }
   };

@@ -47,6 +47,7 @@ export function progressDelta(quest, event, data) {
   if (quest.event === 'boss_challenge' || quest.event === 'boss_defeated') {
     if (event !== quest.event) return 0;
     if (quest.bossId && String(quest.bossId) !== String(data?.bossId ?? '')) return 0;
+    if (quest.bossDifficulty && String(quest.bossDifficulty) !== String(data?.difficulty ?? '')) return 0;
     return dataCount(data) || 1;
   }
 
@@ -141,7 +142,19 @@ export function cumulativeProgress(quest, state, ownedItemCount = () => 0) {
     return Math.max(tracked, Number(ownedItemCount(quest.lifetimeItemId)) || 0);
   }
   if (quest.bossChallengeId) return Math.max(0, Number(state?._extra?.bossChallengesById?.[String(quest.bossChallengeId)] || 0));
-  if (quest.bossDefeatId) return Math.max(0, Number(state?._extra?.bossDefeatsById?.[String(quest.bossDefeatId)] || 0));
+  if (quest.bossDefeatId) {
+    const difficulty = String(quest.bossDifficulty || '').trim();
+    if (difficulty) {
+      const key = `${quest.bossDefeatId}:${difficulty}`;
+      let value = Math.max(0, Number(state?._extra?.bossDefeatsById?.[key] || 0));
+      try {
+        const saved = JSON.parse(globalThis.localStorage?.getItem?.('clbwz_boss_progress_v1') || '{}');
+        if (saved?.difficulties?.[String(quest.bossDefeatId)]?.[difficulty]) value = Math.max(value, 1);
+      } catch {}
+      return value;
+    }
+    return Math.max(0, Number(state?._extra?.bossDefeatsById?.[String(quest.bossDefeatId)] || 0));
+  }
   if (quest.adventureKey) return Math.max(0, Number(state?._extra?.adventureClears?.[String(quest.adventureKey)] || 0));
   // 指定卡击杀（可能多个 id 求和）、获取、使用、区域到访。
   if (Array.isArray(quest.killCardIds) && quest.killCardIds.length) {
@@ -226,7 +239,8 @@ export function backfillQuestProgressFromHistory(state, { groups = QUEST_GROUPS,
       } else if (quest.event === 'boss_challenge') {
         value = num(extra.bossChallengesById?.[String(quest.bossId)]);
       } else if (quest.event === 'boss_defeated') {
-        value = num(extra.bossDefeatsById?.[String(quest.bossId)]);
+        const bossKey = quest.bossDifficulty ? `${quest.bossId}:${quest.bossDifficulty}` : String(quest.bossId);
+        value = num(extra.bossDefeatsById?.[bossKey]);
       } else if (quest.event === 'kill_card') {
         const map = extra.cardKillsById || {};
         value = (quest.killCardIds || []).reduce((sum, id) => sum + num(map[String(id)]), 0);

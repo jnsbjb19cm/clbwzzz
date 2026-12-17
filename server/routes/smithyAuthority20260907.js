@@ -744,7 +744,8 @@ smithyAuthorityRouter20260907.post('/material-combine', async (req, res) => {
       const from = LEVEL_CONFIG.get(fromLevel);
       const to = LEVEL_CONFIG.get(fromLevel + 1);
       if (!from || !to || !from[type] || !to[type]) throw new Error('已达最高等级');
-      const ratio = Math.max(1, int(craftMaterials.combineRatio, 10));
+      const ratioTable = craftMaterials.combineRatios?.[type];
+      const ratio = Math.max(1, int(ratioTable?.[String(fromLevel)] ?? craftMaterials.combineRatio, 10));
       if (await itemCount(conn, userId, from[type]) < ratio) throw new Error(`需要 ${ratio} 个低级材料`);
       const consumed = await consumeItemTracked(conn, userId, from[type], ratio);
       await addItem(conn, userId, to[type], 1, consumed.usedBound);

@@ -1,19 +1,19 @@
 // Shared by client activity center and the server-authoritative sign-in claim.
 export const SIGN_REWARDS = Object.freeze([
-  Object.freeze({ day: 1, gold: 3000, exp: 3000 }),
-  Object.freeze({ day: 2, gem: 20, gold: 2000 }),
-  Object.freeze({ day: 3, exp: 12000, gold: 5000 }),
-  Object.freeze({ day: 4, gem: 40, gold: 8000 }),
-  Object.freeze({ day: 5, exp: 30000, gem: 20 }),
-  Object.freeze({ day: 6, gold: 12000, gem: 50 }),
-  Object.freeze({ day: 7, gold: 25000, gem: 120, exp: 60000 }),
-  Object.freeze({ day: 8, gold: 32000, exp: 70000 }),
-  Object.freeze({ day: 9, gem: 90, gold: 38000 }),
-  Object.freeze({ day: 10, exp: 90000, gem: 70 }),
-  Object.freeze({ day: 11, gold: 55000, gem: 100 }),
-  Object.freeze({ day: 12, exp: 120000, gem: 110 }),
-  Object.freeze({ day: 13, gold: 80000, exp: 100000 }),
-  Object.freeze({ day: 14, gold: 120000, gem: 220, exp: 180000 }),
+  Object.freeze({ day: 1, gold: 1000, exp: 500 }),
+  Object.freeze({ day: 2, gold: 1500, gem: 10 }),
+  Object.freeze({ day: 3, gold: 2000, exp: 1000 }),
+  Object.freeze({ day: 4, gold: 2500, gem: 15 }),
+  Object.freeze({ day: 5, gem: 15, exp: 1500 }),
+  Object.freeze({ day: 6, gold: 3000, gem: 20 }),
+  Object.freeze({ day: 7, gold: 5000, gem: 40, exp: 3000 }),
+  Object.freeze({ day: 8, gold: 3500, exp: 2000 }),
+  Object.freeze({ day: 9, gold: 4000, gem: 25 }),
+  Object.freeze({ day: 10, gem: 25, exp: 2500 }),
+  Object.freeze({ day: 11, gold: 4500, gem: 30 }),
+  Object.freeze({ day: 12, gem: 35, exp: 3000 }),
+  Object.freeze({ day: 13, gold: 6000, exp: 4000 }),
+  Object.freeze({ day: 14, gold: 10000, gem: 80, exp: 5000 }),
 ]);
 
 export const SIGN_MAX_DAYS = SIGN_REWARDS.length;
