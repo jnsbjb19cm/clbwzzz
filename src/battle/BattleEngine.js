@@ -1,6 +1,6 @@
 import {
+  BATTLE_LOOT_DROP_CAP,
   COLS,
-  DROP_RATE_SCALE,
   ENEMY_BASE_FRAC,
   ENEMY_GRID_EDGE_FRAC,
   ENEMY_MOVABLE_MIN_COL,
@@ -33,6 +33,7 @@ import {
   getProjectileHitFrac,
   getUnitMoveBucket,
   markFirstAttackTriggered,
+  normalDropChanceForQuality,
 
   roundBattleAmount,
   usesFoodCost,
@@ -2288,11 +2289,13 @@ export class BattleEngine {
     ) return null;
 
     unit._lootRolled = true;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return null;
     const dnaDrop = appendDnaDeathDrop(this, unit);
     const level = Math.max(1, Math.min(5, Math.floor(Number(unit.quality) || 1)));
-    const chance = Math.min(0.42, 0.14 + level * 0.055) * DROP_RATE_SCALE;
+    const chance = normalDropChanceForQuality(level);
     const roll = Number(this.rng());
     if (!Number.isFinite(roll) || roll >= chance) return dnaDrop;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return dnaDrop;
 
     const drop = {
       id: ++this._lootDropSeq,

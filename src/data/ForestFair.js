@@ -16,7 +16,7 @@ export const dailyPrizes = {
   lights:{gem:3,item:item(50011,'一级宝石',2)},
 };
 export const stampPrizes = [
-  {need:2,options:[item(10003,'三级强化粉',4),item(50012,'二级宝石',2)]},
+  {need:2,options:[item(10003,'三级强化粉',4)]},
   {need:5,options:[item(50022,'二级保护符',2),item(50013,'三级宝石',3)]},
   {need:8,options:[item(50023,'三级保护符'),item(80,'洗练石·品质')]},
 ];

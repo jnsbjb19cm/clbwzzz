@@ -1,19 +1,20 @@
 import { BattleEngine } from './BattleEngine.js';
 import { appendDnaDeathDrop } from '../core/CardDna.js';
-import { DROP_RATE_SCALE } from './BattleConfig.js';
+import { BATTLE_LOOT_DROP_CAP, normalDropChanceForQuality } from './BattleConfig.js';
 
 const INSTALL_FLAG = Symbol.for('clbwz.battleLootVariety20260908');
 
 const DROP_TYPES = Object.freeze([
-  { max: 0.45, kind: 'strengthen-powder', label: '强化粉', itemId: (level) => 10000 + level },
-  { max: 0.68, kind: 'craft-material', label: '羊皮纸', itemId: (level) => 50000 + Math.min(4, level) },
-  { max: 0.86, kind: 'craft-material', label: '宝石', itemId: (level) => 50010 + Math.min(4, level) },
-  { max: 1.00, kind: 'craft-material', label: '卡牌DNA', itemId: (level) => 50030 + Math.min(4, level) },
+  // 2026-12-17：强化粉权重 45%→20%；后四项合计 75%，剩余 25% 为空落。
+  { max: 0.20, kind: 'strengthen-powder', label: '强化粉', itemId: (level) => 10000 + level },
+  { max: 0.43, kind: 'craft-material', label: '羊皮纸', itemId: (level) => 50000 + Math.min(4, level) },
+  { max: 0.61, kind: 'craft-material', label: '宝石', itemId: (level) => 50010 + Math.min(4, level) },
+  { max: 0.75, kind: 'craft-material', label: '卡牌DNA', itemId: (level) => 50030 + Math.min(4, level) },
 ]);
 
 function chooseDropType(roll) {
   const value = Number.isFinite(Number(roll)) ? Math.max(0, Math.min(0.999999, Number(roll))) : 0;
-  return DROP_TYPES.find((entry) => value < entry.max) ?? DROP_TYPES[0];
+  return DROP_TYPES.find((entry) => value < entry.max) ?? null;
 }
 
 export function installBattleLootVariety20260908() {
@@ -33,14 +34,17 @@ export function installBattleLootVariety20260908() {
     ) return null;
 
     unit._lootRolled = true;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return null;
     const dnaDrop = appendDnaDeathDrop(this, unit);
     const level = Math.max(1, Math.min(5, Math.floor(Number(unit.quality) || 1)));
-    // 2026-12-17：所有难度普通掉落统一走全局系数（DROP_RATE_SCALE = 0.5）
-    const chance = Math.min(0.42, 0.14 + level * 0.055) * DROP_RATE_SCALE;
+    // 2026-12-17：敌人品质越高，普通掉落触发概率越低（1~5级：8%/6.5%/5%/3.5%/2%）。
+    const chance = normalDropChanceForQuality(level);
     const chanceRoll = Number(this.rng());
     if (!Number.isFinite(chanceRoll) || chanceRoll >= chance) return dnaDrop;
 
     const type = chooseDropType(this.rng());
+    if (!type) return dnaDrop;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return dnaDrop;
     const materialLevel = Math.min(4, level);
     const drop = {
       id: ++this._lootDropSeq,

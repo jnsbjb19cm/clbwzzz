@@ -265,11 +265,26 @@ export const STARTER_DECK = [1, 2, 4, 15, 19, 25, 22, 17, 11, 3];
 
 /** 战斗数值全局缩放(缓解数值膨胀) */
 /**
- * 普通掉落概率全局系数（2026-12-17 要求：所有难度掉落概率再次下降；2026-10-09 为 0.75）。
+ * 普通掉落概率全局系数（2026-12-17：所有难度再次下降；2026-10-09 为 0.75）。
  * 1 = 原值；0.5 = 原版基础概率的一半。**Boss 专属掉落不走这个系数**（那些表在别处，未改）。
  * 作用于战斗内的普通掉落：强化粉掉落、制作材料（羊皮纸/宝石/DNA）掉落。
  */
 export const DROP_RATE_SCALE = 0.5;
+
+/** 每场战斗最多产生的战斗掉落数量（普通掉落 + 额外制作材料 + DNA 合计）。 */
+export const BATTLE_LOOT_DROP_CAP = 6;
+
+/** 普通击杀掉落触发概率：敌人品质越高反而越低（1~5级：8%/6.5%/5%/3.5%/2%）。 */
+export function normalDropChanceForQuality(quality) {
+  const level = Math.max(1, Math.min(5, Math.floor(Number(quality) || 1)));
+  return Math.max(0, 0.16 - (level - 1) * 0.03) * DROP_RATE_SCALE;
+}
+
+/** 额外制作材料触发概率：品质越高越低（1~4级：5.5%/4.25%/3%/1.75%）。 */
+export function craftMaterialDropChanceForQuality(quality) {
+  const tier = Math.max(1, Math.min(4, Math.floor(Number(quality) || 1)));
+  return Math.max(0, 0.11 - (tier - 1) * 0.025) * DROP_RATE_SCALE;
+}
 
 export const BATTLE_STAT_SCALE = 0.75;
 

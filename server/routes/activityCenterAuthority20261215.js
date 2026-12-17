@@ -182,10 +182,11 @@ activityCenterAuthorityRouter20261215.post('/activity/fair',async(req,res)=>{
       let reward;
       if(game==='stamps') {
         const tier=stampPrizes.find(t=>t.need===need);
-        if(!tier || ![0,1].includes(choice) || state.stamps.length<need) throw new Error('印章不足或奖品无效');
+        const choiceIndex=Number(choice);
+        if(!tier || !Number.isInteger(choiceIndex) || choiceIndex<0 || choiceIndex>=tier.options.length || state.stamps.length<need) throw new Error('印章不足或奖品无效');
         if(Object.hasOwn(state.claimed,need)) throw new Error('本档奖励已领取');
-        state.claimed[need]=choice;
-        reward={item:tier.options[choice]};
+        state.claimed[need]=choiceIndex;
+        reward={item:tier.options[choiceIndex]};
       } else {
         if(!fairSolved(state.board,game,moves)) throw new Error('请先完成今天的挑战');
         const stamp=day+'/'+game;

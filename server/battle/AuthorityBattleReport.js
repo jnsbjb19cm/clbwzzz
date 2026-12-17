@@ -1,7 +1,7 @@
 import craftRules from '../../src/data/craftRules.json' with { type: 'json' };
 import craftMaterials from '../../src/data/craftMaterials.json' with { type: 'json' };
 import { rollCardDna } from '../../src/core/CardDna.js';
-import { DROP_RATE_SCALE } from '../../src/battle/BattleConfig.js';
+import { BATTLE_LOOT_DROP_CAP, normalDropChanceForQuality } from '../../src/battle/BattleConfig.js';
 import { grantPlayerExp } from '../../src/core/PlayerProgression.js';
 import { settlePveStageForPlayer } from './PveStageSettlement20260911.js';
 import { recordAdventureBossClear } from '../domain/AdventureAccess.js';
@@ -10,12 +10,12 @@ function rollUpgradeMaterial(maxTier = 1, rng = Math.random) {
   const tier = 1 + Math.floor(rng() * Math.max(1, Math.min(4, Math.floor(maxTier))));
   const material = craftMaterials.levels.find(row => row.level === tier) ?? craftMaterials.levels[0];
   const roll = rng();
-  // 直接使用铁匠铺材料表：羊皮纸35%、宝石30%、强化粉15%、DNA10%、保护符5%、四叶草5%。
-  if (roll < 0.35) return material.parchment;
-  if (roll < 0.65) return material.gem;
-  if (roll < 0.80) return 10000 + tier;
-  if (roll < 0.90) return material.dna;
-  if (roll < 0.95) return material.charm;
+  // 2026-12-17 稀有道具概率下调：强化粉15→10、DNA10→5、保护符5→3、四叶草5→2。
+  if (roll < 0.45) return material.parchment;
+  if (roll < 0.80) return material.gem;
+  if (roll < 0.90) return 10000 + tier;
+  if (roll < 0.95) return material.dna;
+  if (roll < 0.98) return material.charm;
   return craftRules.cloverBonus.itemBaseId + tier;
 }
 
@@ -89,13 +89,14 @@ export function attachBattleReport(battle, room) {
   engine.rollDeathDrop = function (unit) {
     if (!report.rewardsEnabled || !unit || unit._lootRolled || unit.pvpNeutral) return null;
     unit._lootRolled = true;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return null;
     const owner = byId.get(Number(unit.pvpOwnerUserId));
     if (!owner) return null;
     const recipients = rows.filter(row => row.team !== owner.team && row.userId > 0 && !row.isBot);
     if (!recipients.length) return null;
     const level = Math.max(1, Math.min(5, Number(unit.quality) || 1));
     const dnaId = rollCardDna(() => this.rng());
-    if (!dnaId && this.rng() >= Math.min(0.42, 0.14 + level * 0.055) * DROP_RATE_SCALE) return null;
+    if (!dnaId && this.rng() >= normalDropChanceForQuality(level)) return null;
     const killerId = Number(battle.__reportSkillCaster || unit.__lastDamageOwner);
     const eligible = recipients.filter(row => row.items.reduce((n, item) => n + item.count, 0) < 5);
     const recipient = eligible.find(row => row.userId === killerId) ?? eligible[(this._lootDropSeq || 0) % eligible.length];

@@ -28,7 +28,7 @@ export function specificDnaIdFor(card) {
   return resetDnaId(card?.id ?? card?.card_id);
 }
 
-export const DNA_DROP_CHANCE = 0.02;
+export const DNA_DROP_CHANCE = 0.01; // 2026-12-17：2% → 1%
 const eligible = cards.filter(c => Number(c.show_card) === 1 && Number(c.card_id) < 500
   && ![122, 123, 124].includes(Number(c.card_id)) && c.card_quality >= 1 && c.card_quality <= 4);
 /**

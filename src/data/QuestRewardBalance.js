@@ -74,9 +74,9 @@ function themedItems(theme, tier, profile) {
     pushItem(items, ids.powder[t], weekly ? 1 + t : 3 + t * 2);
     if (t >= 3 && !profile.startsWith('daily') && !weekly) pushItem(items, ids.charm[Math.min(4, t - 1)], 1);
   } else if (theme === 'craft') {
-    // 2026-12-17：日常任务不再给羊皮纸，改为少量宝石；周常仍只给 1 张羊皮纸。
+    // 2026-12-17：日常任务不再给羊皮纸，也不再用宝石占位；周常仍只给 1 张羊皮纸。
     if (daily) {
-      pushItem(items, ids.gem[1], 1);
+      // 日常卡牌制作不产出羊皮纸/替代宝石
     } else {
       const craftTier = mt;
       pushItem(items, ids.parchment[craftTier], weekly ? 1 : 2);
@@ -86,7 +86,7 @@ function themedItems(theme, tier, profile) {
   } else if (theme === 'material') {
     const sourceTier = Math.max(1, mt - 1);
     if (daily) {
-      pushItem(items, ids.gem[sourceTier], 1);
+      // 日常材料加工不产出羊皮纸/替代宝石
     } else {
       const amount = weekly ? 3 + t : 5 + t;
       pushItem(items, ids.parchment[sourceTier], weekly ? 1 : amount);

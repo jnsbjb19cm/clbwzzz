@@ -111,7 +111,7 @@ export class ForestFair {
       ${stampPrizes.map(({need,options})=>`<div class="fair-tier"><strong>${need} 枚</strong>
         ${options.map((item,i)=>`<button data-need="${need}" data-choice="${i}" ${stamps.length<need||claimed[need]!=null||this.busy?'disabled':''}>
           ${this.chips({item})}<small>${claimed[need]===i?'已领取':claimed[need]!=null?'未选':stamps.length<need?'还差 '+(need-stamps.length)+' 枚':'选这份'}</small></button>`).join('')}
-      </div>`).join('')}<p>每档二选一，领取不消耗印章。活动道具均为绑定。</p></div>`;
+      </div>`).join('')}<p>每档任选一份礼物，领取不消耗印章。活动道具均为绑定。</p></div>`;
   }
   draw() { if(this.active()) this.view.render(this.view.root); }
   turn(id,i) {

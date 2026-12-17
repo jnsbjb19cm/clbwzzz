@@ -1,5 +1,5 @@
 import { BattleEngine } from './BattleEngine.js';
-import { DROP_RATE_SCALE } from './BattleConfig.js';
+import { BATTLE_LOOT_DROP_CAP, craftMaterialDropChanceForQuality } from './BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleCraftMaterialDrops20260905');
 
@@ -26,11 +26,12 @@ function eligible(engine, unit) {
 function chooseMaterial(engine, tier) {
   const table = MATERIAL_BY_TIER[tier] ?? MATERIAL_BY_TIER[1];
   const roll = Number(engine.rng?.() ?? Math.random());
-  // 制作材料掉率内部权重：羊皮纸 38% / 宝石 32% / DNA 20% / 保护符 10%。
-  if (roll < 0.38) return { itemId: table.parchment, label: `${tier}级羊皮纸` };
-  if (roll < 0.70) return { itemId: table.gem, label: `${tier}级宝石` };
-  if (roll < 0.90) return { itemId: table.dna, label: `${tier}级卡牌DNA` };
-  return { itemId: table.charm, label: `${tier}级保护符` };
+  // 2026-12-17：羊皮纸 30%、宝石 25%、DNA 15%、保护符 5%，剩余 25% 为空落。
+  if (roll < 0.30) return { itemId: table.parchment, label: `${tier}级羊皮纸` };
+  if (roll < 0.55) return { itemId: table.gem, label: `${tier}级宝石` };
+  if (roll < 0.70) return { itemId: table.dna, label: `${tier}级卡牌DNA` };
+  if (roll < 0.75) return { itemId: table.charm, label: `${tier}级保护符` };
+  return null;
 }
 
 export function installBattleCraftMaterialDrops20260905() {
@@ -39,18 +40,21 @@ export function installBattleCraftMaterialDrops20260905() {
 
   const previousRollDeathDrop = BattleEngine.prototype.rollDeathDrop;
   BattleEngine.prototype.rollDeathDrop = function rollDeathDropWithCraftMaterials(unit) {
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return null;
     const canRollCraft = eligible(this, unit);
     const primary = previousRollDeathDrop.call(this, unit);
     if (!canRollCraft) return primary;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return primary;
 
     const tier = Math.max(1, Math.min(4, Math.floor(Number(unit?.quality) || 1)));
-    // 制作材料独立掉落：基础 12%~24%，再乘全局 DROP_RATE_SCALE（当前 0.5）；与原有强化粉可同时掉落。
-    // 2026-12-17：所有难度普通掉落统一走全局系数（DROP_RATE_SCALE = 0.5）
-    const chance = (0.08 + tier * 0.04) * DROP_RATE_SCALE;
+    // 2026-12-17：品质越高触发概率越低（1~4级：5.5%/4.25%/3%/1.75%）；与普通掉落可同时触发，但仍受每场上限限制。
+    const chance = craftMaterialDropChanceForQuality(tier);
     const chanceRoll = Number(this.rng?.() ?? Math.random());
     if (!Number.isFinite(chanceRoll) || chanceRoll >= chance) return primary;
 
     const material = chooseMaterial(this, tier);
+    if (!material) return primary;
+    if ((this.lootDrops?.length || 0) >= BATTLE_LOOT_DROP_CAP) return primary;
     const drop = {
       id: ++this._lootDropSeq,
       itemId: material.itemId,
