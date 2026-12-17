@@ -11,6 +11,8 @@ const DEV_HOST = (() => {
 const DEFAULT_BASE_URL = VITE_ENV.VITE_API_BASE_URL
   || (VITE_ENV.DEV ? `http://${DEV_HOST}:3001/api` : '/api');
 
+import { notifySessionReplaced } from '../core/SessionReplaced.js';
+
 export class ApiError extends Error {
   constructor(message, status = 0, data = null) {
     super(message);
@@ -48,6 +50,9 @@ export class ApiClient {
       throw error;
     }
     if (!response.ok) {
+      if (response.status === 401 && data && typeof data === 'object' && data.code === 'SESSION_REPLACED') {
+        notifySessionReplaced(data);
+      }
       throw new ApiError(data?.message || `请求失败(${response.status})`, response.status, data);
     }
     // 2026-10-12：任何接口返回的「权威卡表」都立刻应用到本地与玩家快照 —— 否则会出现

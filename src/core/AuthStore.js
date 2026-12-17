@@ -3,6 +3,7 @@ import { ApiClient } from '../network/ApiClient.js';
 import { setPlayerStorageUser } from './PlayerStorage20261010.js';
 // 2026-10-10：钻地单位规则要拿 token 之后才能跟服务端握手解密。
 import { installBurrowCipher20261010 } from '../battle/BurrowCipher20261010.js';
+import { disconnectAllSocketConnections } from '../network/SocketRegistry.js';
 
 const TOKEN_KEY = 'clbwz_auth_token_v1';
 const NEW_PLAYER_TUTORIAL_PROMPT_KEY = 'clbwz_new_player_tutorial_prompt_v1';
@@ -34,6 +35,7 @@ export class AuthStore {
   }
 
   async register({ username, password, nickname }) {
+    disconnectAllSocketConnections();
     const data = await this.api.post('/auth/register', { username, password, nickname });
     this.setToken(data.token);
     this.user = data.user;
@@ -47,6 +49,7 @@ export class AuthStore {
   }
 
   async login({ username, password }) {
+    disconnectAllSocketConnections();
     const data = await this.api.post('/auth/login', { username, password });
     this.setToken(data.token);
     this.user = data.user;
@@ -85,6 +88,7 @@ export class AuthStore {
 
   logout() {
     this.setToken('');
+    disconnectAllSocketConnections();
     // 2026-10-10：登出后回到「未隔离」命名空间，下一个账号登录时就不会读到上一个号的存档。
     setPlayerStorageUser(null);
     this.user = null;

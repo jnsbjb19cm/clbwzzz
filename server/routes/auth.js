@@ -4,14 +4,16 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db, createPlayerData } from '../database.js';
 import { config } from '../config.js';
+import { startAccountSession } from '../accountSessions.js';
+import { kickUserSockets } from '../online.js';
 import { validateNickname } from '../../src/core/ContentFilter.js';
 /* 此为注册 / 登录 / 密码找回 auth.js */
 export const authRouter = Router();
 
 let recoveryTableReady = null;
 
-function token(user) {
-  return jwt.sign({ id: user.id }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+function token(user, sessionId) {
+  return jwt.sign({ id: user.id, sid: sessionId }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
 }
 
 function normalizeRecoveryCode(value) {
@@ -109,8 +111,10 @@ authRouter.post('/register', async (req, res) => {
   const userId = Number(result.lastInsertRowid);
   await createPlayerData(userId, nickname);
   const recoveryCode = await issueRecoveryCode(userId);
+  const sessionId = startAccountSession(userId);
+  kickUserSockets(userId);
   const user = { id: userId, username, nickname };
-  return res.json({ token: token(user), user, recoveryCode, isNewAccount: true });
+  return res.json({ token: token(user, sessionId), user, recoveryCode, isNewAccount: true });
 });
 
 authRouter.post('/login', async (req, res) => {
@@ -133,8 +137,10 @@ authRouter.post('/login', async (req, res) => {
   // 老账号升级到新版本时，如果还没有恢复码，只在这一次登录时发一个给保存。
   const recoveryCode = await issueRecoveryCodeIfMissing(user.id);
   const profile = await db.get('SELECT nickname FROM player_profiles WHERE user_id=?', [user.id]);
+  const sessionId = startAccountSession(user.id);
+  kickUserSockets(user.id);
   return res.json({
-    token: token(user),
+    token: token(user, sessionId),
     user: { id: user.id, username: user.username, nickname: profile?.nickname ?? user.username },
     ...(recoveryCode ? { recoveryCode } : {}),
   });

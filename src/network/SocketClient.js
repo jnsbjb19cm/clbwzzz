@@ -1,5 +1,7 @@
 import { io } from 'socket.io-client';
 import { decodeUnitColumns } from './AuthorityUnitColumns.js';
+import { notifySessionReplaced } from '../core/SessionReplaced.js';
+import { trackSocketConnection, untrackSocketConnection } from './SocketRegistry.js';
 
 // 2026-09-11 跨机：开发模式用当前主机名（局域网 IP 访问时自动连同一台机器的 3001）。
 const DEV_SOCKET_HOST = (() => {
@@ -17,16 +19,24 @@ export class SocketClient {
     this.url = url;
     this.getToken = getToken;
     this.socket = null;
+    this._socketAuthToken = '';
   }
 
   connect() {
-    if (this.socket?.connected) return this.socket;
+    const token = this.getToken();
+    if (this.socket?.connected) {
+      // Reuse only when the live transport still belongs to the current login token.
+      if (!this._socketAuthToken || this._socketAuthToken === token) return this.socket;
+      try { this.socket.disconnect(); } catch { /* ignore */ }
+    }
     if (!this.socket) {
       this.socket = io(this.url, {
         autoConnect: false,
-        auth: { token: this.getToken(), unitColumns: 1, projectileBatches: 1 },
+        auth: { token, unitColumns: 1, projectileBatches: 1 },
         transports: ['websocket', 'polling'],
       });
+      this.socket.on('session:kicked', (payload) => this.handleSessionKicked(payload));
+      this.socket.on('connect_error', (error) => this.handleConnectError(error));
       this.socket.prependAny((event, snapshot) => {
         if (event === 'pvp:authority:snapshot' && snapshot?.unitColumns) {
           snapshot.units = decodeUnitColumns(snapshot.unitColumns);
@@ -34,12 +44,34 @@ export class SocketClient {
         }
       });
     }
-    this.socket.auth = { token: this.getToken(), unitColumns: 1, projectileBatches: 1 };
+    this._socketAuthToken = token;
+    this.socket.auth = { token, unitColumns: 1, projectileBatches: 1 };
+    trackSocketConnection(this.socket);
     this.socket.connect();
     return this.socket;
   }
 
+  handleSessionKicked(payload = {}) {
+    const tokenStillSame = !this._socketAuthToken || this.getToken() === this._socketAuthToken;
+    untrackSocketConnection(this.socket);
+    try { this.socket?.disconnect(); } catch { /* ignore */ }
+    if (tokenStillSame) notifySessionReplaced(payload);
+  }
+
+  handleConnectError(error) {
+    const code = error?.data?.code || error?.code;
+    const rawMessage = String(error?.description || error?.message || '');
+    if (code !== 'SESSION_REPLACED' && !/^SESSION_REPLACED\b/.test(rawMessage)) return;
+    const tokenStillSame = !this._socketAuthToken || this.getToken() === this._socketAuthToken;
+    untrackSocketConnection(this.socket);
+    try { this.socket?.disconnect(); } catch { /* ignore */ }
+    if (!tokenStillSame) return;
+    const message = error?.data?.message || rawMessage.replace(/^SESSION_REPLACED:\s*/i, '');
+    notifySessionReplaced(message);
+  }
+
   disconnect() {
+    untrackSocketConnection(this.socket);
     this.socket?.disconnect();
   }
 

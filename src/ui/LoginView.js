@@ -10,8 +10,9 @@ import { authStore } from '../core/AuthStore.js';
 import { validateNickname } from '../core/ContentFilter.js';
 
 export class LoginView {
-  constructor({ onSuccess } = {}) {
+  constructor({ onSuccess, initialNotice = '' } = {}) {
     this.onSuccess = onSuccess;
+    this.initialNotice = String(initialNotice || '');
     this.mode = 'login';
     this.busy = false;
     this.recoveryNext = 'game';
@@ -187,6 +188,10 @@ export class LoginView {
     });
 
     this.setMode('login');
+    if (this.initialNotice) {
+      this.setError(this.initialNotice);
+      this.initialNotice = '';
+    }
   }
 
   setMode(mode) {

@@ -11,6 +11,7 @@ import { lobbyMusicSrc } from '../core/BattleClientFlags20260910.js';
 // 首次进大厅的一次性试听选择弹窗。
 import { maybeShowLobbyMusicIntro } from './LobbyMusicIntro20261009.js';
 import { authStore } from '../core/AuthStore.js';
+import { SESSION_REPLACED_EVENT, SESSION_REPLACED_MESSAGE } from '../core/SessionReplaced.js';
 import { CardGallery } from './CardGallery.js';
 import { getCraftMaterialImage, getCraftMaterialAtlasSprite } from './SmithyMaterialArtwork.js';
 import { BattleView } from './BattleView.js';
@@ -92,6 +93,13 @@ export class App {
     this.route = 'main';
     this.stats = this.db.getStats();
     this.resetPlayerState();
+    this.pendingLoginNotice = '';
+    this._lastSessionReplacedAt = 0;
+    if (typeof window !== 'undefined') {
+      window.addEventListener(SESSION_REPLACED_EVENT, (event) => {
+        this.handleSessionReplaced(event?.detail);
+      });
+    }
   }
 
   /**
@@ -113,11 +121,27 @@ export class App {
     this.views = {};
   }
 
+  /** 同一账号在别处登录：清掉本设备的登录态并带着提示回到登录页。 */
+  handleSessionReplaced(detail = {}) {
+    const now = Date.now();
+    if (now - this._lastSessionReplacedAt < 500) return;
+    this._lastSessionReplacedAt = now;
+    this.pendingLoginNotice = String(detail?.message || SESSION_REPLACED_MESSAGE);
+    authStore.logout();
+    this.resetPlayerState();
+    // 清掉可能挂在 body 上的弹窗，避免挡住登录页。
+    document.querySelectorAll('dialog[open], .lobby-music-intro, .new-player-tutorial-choice').forEach((node) => node.remove());
+    this.mount();
+  }
+
   mount() {
     // 登录门：未登录先注册/登录(取名)，登录后才进入主城
     if (!authStore.isLoggedIn()) {
       this.root.innerHTML = '';
+      const initialNotice = this.pendingLoginNotice || '';
+      this.pendingLoginNotice = '';
       const login = new LoginView({
+        initialNotice,
         onSuccess: () => {
           this.root.innerHTML = '';
           // 2026-10-10：换号后必须重建玩家运行时对象，否则看到的还是上一个号的背包/卡牌/任务。
@@ -136,6 +160,10 @@ export class App {
         this.bootstrap();
       }).catch((error) => {
         if (error?.name === 'AbortError') return;
+        if (error?.data?.code === 'SESSION_REPLACED') {
+          this.handleSessionReplaced({ message: error.message });
+          return;
+        }
         if (!authStore.isLoggedIn()) this.mount();
         else this.root.textContent = '恢复账号数据失败，请刷新重试。';
       });

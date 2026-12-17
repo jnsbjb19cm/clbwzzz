@@ -131,7 +131,13 @@ function renderPrivateContactList(root, state = {}) {
 }
 
 function getLobbySocket() {
-  if (lobbySocket) return lobbySocket;
+  if (lobbySocket) {
+    // 登出/被顶号时连接会被统一断开；再次进入主城时用当前 token 重连。
+    if (authStore?.isLoggedIn?.()) {
+      try { lobbySocket.connect(); } catch { /* ignore */ }
+    }
+    return lobbySocket;
+  }
   lobbySocket = new SocketClient({ getToken: () => authStore.token });
   if (typeof window !== 'undefined') window.__lobbySocket = lobbySocket;
   lobbyChatUnsubscribe = lobbySocket.on('lobby:chat', (payload = {}) => {

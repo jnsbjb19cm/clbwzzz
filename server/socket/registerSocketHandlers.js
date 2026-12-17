@@ -4,10 +4,11 @@ import { normalizeEndlessRoomRun, updateEndlessRoomDeck } from '../domain/Endles
 import { readCardInventory } from '../routes/cardInventoryPersistence20260906.js';
 import { buildEndlessEncounter } from '../../src/data/EndlessAdventureRules.js';
 import { verifyToken } from '../middleware/auth.js';
+import { isAccountSessionCurrent, SESSION_REPLACED_MESSAGE } from '../accountSessions.js';
 import { roomManager } from '../rooms/RoomManager.js';
 // 2026-10-11: 暴露给战斗模块，让它能取到**活房间**（避免用建战斗时的旧副本 mapId ✗）
 globalThis.__clbwzRoomManager = roomManager;
-import { registerSocket, unregisterSocket, socketsForUser } from '../online.js';
+import { registerSocket, unregisterSocket, socketsForUser, setSocketServer } from '../online.js';
 import { stopAuthorityBattleByRoom } from './registerPvpAuthorityHandlers.js';
 import { containsBlockedWord } from '../../src/core/ContentFilter.js';
 import { createRequire } from 'node:module';
@@ -61,6 +62,7 @@ function startPvpBattle(roomId, io) {
 }
 
 export function registerSocketHandlers(io) {
+  setSocketServer(io);
   // 2026-09-12：把"这条 socketId 是否还活着"交给 RoomManager 判定，
   // 用于"刷新/重连后接回原房间，而不是报'你已经在其他房间中'"（见 resumeMembershipForUser）。
   roomManager._hasLiveSocket = (socketId) => Boolean(io.sockets.sockets.get(String(socketId))?.connected);
@@ -69,6 +71,11 @@ export function registerSocketHandlers(io) {
       const raw = socket.handshake.auth?.token || socket.handshake.headers.authorization || '';
       const token = String(raw).replace(/^Bearer\s+/i, '').trim();
       const payload = verifyToken(token);
+      if (!isAccountSessionCurrent(payload.id, payload.sid)) {
+        const error = new Error('SESSION_REPLACED: ' + SESSION_REPLACED_MESSAGE);
+        error.data = { code: 'SESSION_REPLACED', message: SESSION_REPLACED_MESSAGE };
+        return next(error);
+      }
       const user = await loadSocketUser(Number(payload.id));
       if (!user) return next(new Error('玩家不存在'));
       socket.user = user;

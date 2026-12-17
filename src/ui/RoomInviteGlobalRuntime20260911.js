@@ -236,7 +236,7 @@ function bindSocket(socket) {
   ];
 }
 
-/** 登录后维持常驻连接：没有 token 时等登录，token 变了则重连。 */
+/** 登录后维持常驻连接：没有 token 时等登录，token 变了或被顶号断开后重连。 */
 function ensureSocket() {
   if (!installed) return;
   const token = String(authStore?.token || '');
@@ -248,11 +248,13 @@ function ensureSocket() {
     return;
   }
   const current = socketClient.socket;
-  if (current && !current.connected && !current.active) return; // 正在重连，交给 socket.io
-  if (current && String(current.auth?.token || '') !== token) {
+  const authToken = String(current?.auth?.token || '');
+  if (current?.connected && authToken === token) return;
+  if (current?.active && authToken === token) return; // socket.io 正在用当前 token 重连
+  if (current) {
     try { current.disconnect(); } catch { /* 忽略 */ }
-    socketClient.connect();
   }
+  socketClient.connect();
 }
 
 export function installRoomInviteGlobalRuntime20260911() {
@@ -264,13 +266,8 @@ export function installRoomInviteGlobalRuntime20260911() {
   ensureSocket();
   // 登录可能晚于本模块安装（登录页 → 进入游戏），轮询到有 token 再连接。
   if (!loginWatchTimer) {
-    loginWatchTimer = setInterval(() => {
-      ensureSocket();
-      if (authStore?.token && socketClient?.socket?.connected && loginWatchTimer) {
-        clearInterval(loginWatchTimer);
-        loginWatchTimer = null;
-      }
-    }, 1000);
+    // 常驻看门狗：登录、登出再登录、被顶号后重新登录都能自动恢复连接。
+    loginWatchTimer = setInterval(() => ensureSocket(), 1000);
     loginWatchTimer.unref?.();
   }
 }
