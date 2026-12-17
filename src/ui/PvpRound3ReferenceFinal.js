@@ -33,8 +33,9 @@ const SCENES = Object.freeze({
     map: '/battle/background/backforest.png',
     left: '/battle/background/leftforest.png',
     right: '/battle/background/rightforest.png',
-    leftWidth: '80vh',
-    rightWidth: '80vh',
+    // Native 887x1774 images at 108vh; keep the 1:2 art ratio (54vh x 108vh).
+    leftWidth: '54vh',
+    rightWidth: '54vh',
   },
   fire: {
     key: 'fire',
@@ -69,9 +70,9 @@ const SCENES = Object.freeze({
     map: '/battle/background/backice.png',
     left: '/battle/background/leftice-column.png',
     right: '/battle/background/rightice-column.png',
-    // Native 766x1536 / 564x1536 images at 108vh. Do not stretch horizontally.
+    // Native 766x1536 / 804x1536 images at 108vh. Do not stretch horizontally.
     leftWidth: '53.859375vh',
-    rightWidth: '39.65625vh',
+    rightWidth: '56.53125vh',
   },
   rock: {
     key: 'rock',
