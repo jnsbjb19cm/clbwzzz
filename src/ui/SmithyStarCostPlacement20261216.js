@@ -18,6 +18,10 @@ function ensureSmithyWalletIconStyle() {
     .classic-smithy-screen .smithy-wallet .smithy-wallet-icon { display:inline-block!important; width:1.2em!important; height:1.2em!important; flex:0 0 auto!important; background-position:center!important; background-size:contain!important; background-repeat:no-repeat!important; filter:drop-shadow(0 2px 2px rgba(3,26,44,.78)); }
     .classic-smithy-screen .smithy-wallet .smithy-wallet-icon-gold { background-image:url("${GOLD_ICON_URL}")!important; }
     .classic-smithy-screen .smithy-wallet .smithy-wallet-icon-gem { background-image:url("${GEM_ICON_URL}")!important; }
+    /* 铁匠铺材料加工页的宝石图标：保持 543:724 原比例并稍微加高，避免被方框横向拉伸。 */
+    .classic-smithy-screen .anvil .combine-art .smithy-material-art[data-smithy-art="gem"],
+    .classic-smithy-screen .anvil .combine-options .smithy-material-art[data-smithy-art="gem"] { width:min(4.65cqw,8.25cqh)!important; height:min(6.2cqw,11cqh)!important; background-size:400% 100%!important; }
+    .classic-smithy-screen .anvil-powder .smithy-material-art[data-smithy-art="gem"] { width:auto!important; height:100%!important; aspect-ratio:543 / 724!important; flex:0 0 auto!important; background-size:400% 100%!important; }
   `;
   document.head.append(style);
 }
