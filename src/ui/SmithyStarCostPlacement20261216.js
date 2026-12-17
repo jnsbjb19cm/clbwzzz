@@ -1,4 +1,5 @@
 import { SmithyView } from './SmithyView.js';
+import { resolveCraftQuality } from '../core/constants.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.smithyStarCostPlacement20261216');
 const WALLET_STYLE_ID = 'smithy-wallet-icons-20261217';
@@ -22,6 +23,7 @@ function ensureSmithyWalletIconStyle() {
     .classic-smithy-screen .anvil .combine-art .smithy-material-art[data-smithy-art="gem"],
     .classic-smithy-screen .anvil .combine-options .smithy-material-art[data-smithy-art="gem"] { width:min(4.65cqw,8.25cqh)!important; height:min(6.2cqw,11cqh)!important; background-size:400% 100%!important; }
     .classic-smithy-screen .anvil-powder .smithy-material-art[data-smithy-art="gem"] { width:auto!important; height:100%!important; aspect-ratio:543 / 724!important; flex:0 0 auto!important; background-size:400% 100%!important; }
+    .classic-smithy-screen .anvil-details .last-craft-name { font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.55); }
   `;
   document.head.append(style);
 }
@@ -57,6 +59,30 @@ export function decorateSmithyWallet(root) {
     span.title = label;
   }
   wallet.dataset.walletIcons = '1';
+  return true;
+}
+
+/** 上次制作：按制作品质给卡名上色（普通/精良/优秀/完美）。 */
+export function paintLastCraftQuality(view, root) {
+  const host = root?.querySelector?.('.classic-smithy-screen')
+    ?? (root?.matches?.('.classic-smithy-screen') ? root : null)
+    ?? root?.closest?.('.classic-smithy-screen')
+    ?? document.querySelector('.classic-smithy-screen');
+  const details = host?.querySelector('.anvil-details');
+  const last = view?.lastCraftResult;
+  if (!details || !last) return false;
+  if (!String(details.textContent || '').includes('上次制作')) return false;
+  const displayName = String(last.displayName ?? last.cardName ?? '').trim();
+  if (!displayName) return false;
+  const quality = last.craftQualityInfo?.name ? last.craftQualityInfo : resolveCraftQuality(last.craftQuality);
+  const color = String(quality?.color || '#fefefe');
+  details.textContent = '上次制作 · ';
+  const label = document.createElement('span');
+  label.className = 'last-craft-name';
+  label.style.color = color;
+  label.textContent = displayName;
+  details.append(label);
+  details.title = displayName;
   return true;
 }
 
@@ -107,6 +133,7 @@ export function installSmithyStarCostPlacement20261216() {
     try {
       decorateSmithyWallet(args[0]);
       placeSmithyStarCostUnderCard(args[0]);
+      paintLastCraftQuality(this, args[0]);
     } catch { /* 不影响铁匠铺正常渲染 */ }
     return result;
   };

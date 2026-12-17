@@ -1,5 +1,6 @@
 import {
   COLS,
+  DROP_RATE_SCALE,
   ENEMY_BASE_FRAC,
   ENEMY_GRID_EDGE_FRAC,
   ENEMY_MOVABLE_MIN_COL,
@@ -2289,7 +2290,7 @@ export class BattleEngine {
     unit._lootRolled = true;
     const dnaDrop = appendDnaDeathDrop(this, unit);
     const level = Math.max(1, Math.min(5, Math.floor(Number(unit.quality) || 1)));
-    const chance = Math.min(0.42, 0.14 + level * 0.055);
+    const chance = Math.min(0.42, 0.14 + level * 0.055) * DROP_RATE_SCALE;
     const roll = Number(this.rng());
     if (!Number.isFinite(roll) || roll >= chance) return dnaDrop;
 

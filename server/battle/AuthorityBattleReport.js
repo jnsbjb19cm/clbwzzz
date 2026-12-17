@@ -1,6 +1,7 @@
 import craftRules from '../../src/data/craftRules.json' with { type: 'json' };
 import craftMaterials from '../../src/data/craftMaterials.json' with { type: 'json' };
 import { rollCardDna } from '../../src/core/CardDna.js';
+import { DROP_RATE_SCALE } from '../../src/battle/BattleConfig.js';
 import { grantPlayerExp } from '../../src/core/PlayerProgression.js';
 import { settlePveStageForPlayer } from './PveStageSettlement20260911.js';
 import { recordAdventureBossClear } from '../domain/AdventureAccess.js';
@@ -94,7 +95,7 @@ export function attachBattleReport(battle, room) {
     if (!recipients.length) return null;
     const level = Math.max(1, Math.min(5, Number(unit.quality) || 1));
     const dnaId = rollCardDna(() => this.rng());
-    if (!dnaId && this.rng() >= Math.min(0.42, 0.14 + level * 0.055)) return null;
+    if (!dnaId && this.rng() >= Math.min(0.42, 0.14 + level * 0.055) * DROP_RATE_SCALE) return null;
     const killerId = Number(battle.__reportSkillCaster || unit.__lastDamageOwner);
     const eligible = recipients.filter(row => row.items.reduce((n, item) => n + item.count, 0) < 5);
     const recipient = eligible.find(row => row.userId === killerId) ?? eligible[(this._lootDropSeq || 0) % eligible.length];

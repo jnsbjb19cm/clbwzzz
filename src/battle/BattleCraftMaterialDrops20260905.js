@@ -44,8 +44,8 @@ export function installBattleCraftMaterialDrops20260905() {
     if (!canRollCraft) return primary;
 
     const tier = Math.max(1, Math.min(4, Math.floor(Number(unit?.quality) || 1)));
-    // 制作材料独立掉落：低品质约 12%，高品质最高 24%；与原有强化粉可同时掉落。
-    // 2026-10-09：普通掉落整体削弱（DROP_RATE_SCALE = 0.75）
+    // 制作材料独立掉落：基础 12%~24%，再乘全局 DROP_RATE_SCALE（当前 0.5）；与原有强化粉可同时掉落。
+    // 2026-12-17：所有难度普通掉落统一走全局系数（DROP_RATE_SCALE = 0.5）
     const chance = (0.08 + tier * 0.04) * DROP_RATE_SCALE;
     const chanceRoll = Number(this.rng?.() ?? Math.random());
     if (!Number.isFinite(chanceRoll) || chanceRoll >= chance) return primary;

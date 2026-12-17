@@ -63,6 +63,7 @@ function themedItems(theme, tier, profile) {
   const t = clampTier(tier);
   const mt = clampTier(t, 4);
   const weekly = profile === 'weekly';
+  const daily = profile === 'daily';
   const items = [];
   const ids = QUEST_ITEM_IDS;
 
@@ -73,16 +74,24 @@ function themedItems(theme, tier, profile) {
     pushItem(items, ids.powder[t], weekly ? 1 + t : 3 + t * 2);
     if (t >= 3 && !profile.startsWith('daily') && !weekly) pushItem(items, ids.charm[Math.min(4, t - 1)], 1);
   } else if (theme === 'craft') {
-    // 每日卡牌制作只给一级羊皮纸；三级羊皮纸不再出现在日常奖励里。
-    const craftTier = profile === 'daily' ? 1 : mt;
-    pushItem(items, ids.parchment[craftTier], weekly ? 1 : 2);
-    pushItem(items, ids.gem[craftTier], weekly ? 2 : 3);
-    if (t >= 4) pushItem(items, ids.dna[craftTier], 1);
+    // 2026-12-17：日常任务不再给羊皮纸，改为少量宝石；周常仍只给 1 张羊皮纸。
+    if (daily) {
+      pushItem(items, ids.gem[1], 1);
+    } else {
+      const craftTier = mt;
+      pushItem(items, ids.parchment[craftTier], weekly ? 1 : 2);
+      pushItem(items, ids.gem[craftTier], weekly ? 2 : 3);
+      if (t >= 4) pushItem(items, ids.dna[craftTier], 1);
+    }
   } else if (theme === 'material') {
     const sourceTier = Math.max(1, mt - 1);
-    const amount = weekly ? 3 + t : 5 + t;
-    pushItem(items, ids.parchment[sourceTier], amount);
-    pushItem(items, ids.gem[sourceTier], amount);
+    if (daily) {
+      pushItem(items, ids.gem[sourceTier], 1);
+    } else {
+      const amount = weekly ? 3 + t : 5 + t;
+      pushItem(items, ids.parchment[sourceTier], weekly ? 1 : amount);
+      pushItem(items, ids.gem[sourceTier], amount);
+    }
   } else if (theme === 'boss') {
     pushItem(items, ids.dna[mt], weekly ? 1 : 1 + Math.ceil(t / 2));
     pushItem(items, ids.charm[mt], 1);
@@ -91,7 +100,7 @@ function themedItems(theme, tier, profile) {
     pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
   } else if (theme === 'workshop') {
     pushItem(items, ids.powder[t], weekly ? 1 + t : 2 + t);
-    pushItem(items, ids.parchment[mt], weekly ? 1 : 1 + Math.floor(t / 2));
+    if (!daily) pushItem(items, ids.parchment[mt], weekly ? 1 : 1 + Math.floor(t / 2));
   }
 
   // 日常只保留轻量补给；周常和大节点才可能给额外物品。
@@ -163,8 +172,14 @@ export function balanceQuestReward(entry, category) {
     ? exactRewardItems(entry.items)
     : mergeItems(themed, entry.items);
 
-  // 2026-12-17：日常任务的羊皮纸奖励统一为 1 个，加工/造卡等主题都不能一次发多个。
-  if (profile === 'daily') {
+  // 2026-12-17：日常任务完全不给羊皮纸；周常只保留极少量（每项最多 1 张）。
+  const dailyScope = profile === 'daily' || category === 'daily';
+  const weeklyScope = profile === 'weekly' || category === 'weekly';
+  if (dailyScope) {
+    for (let index = items.length - 1; index >= 0; index -= 1) {
+      if (PARCHMENT_ITEM_IDS.has(Number(items[index].id))) items.splice(index, 1);
+    }
+  } else if (weeklyScope) {
     for (const item of items) {
       if (PARCHMENT_ITEM_IDS.has(Number(item.id))) item.count = 1;
     }

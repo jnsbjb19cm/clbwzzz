@@ -6,7 +6,7 @@
  * 版面只画 9 格：顶奖 1 格（0.2%，落上去后再按内部权重决定具体是什么）+ 常规 8 格。
  * 之前把 6 个顶奖各画一格，格子碎得很；现在合成一格，扇区上直接画道具图标。
  *
- * 强化粉 / 羊皮纸是"随机等级"：出低阶给 5 个，出高阶给 3 个。
+ * 强化粉 / 羊皮纸是"随机等级"：强化粉低阶 5 / 高阶 3；羊皮纸砍半为低阶 2 / 高阶 1。
  */
 export const RARE_TIER_TOTAL = 0.2;
 export const DAILY_FREE_SPINS = 1;
@@ -22,9 +22,9 @@ export const RARE_SUBPRIZES = Object.freeze([
   { id: 'skillBook', kind: 'item', weight: 15, label: '随机技能书', desc: '随机一本技能书', itemId: 60015, count: 1 },
 ]);
 
-/** "随机等级"奖品的档位表：低阶给 5 个，高阶给 3 个 */
+/** "随机等级"奖品的档位表：强化粉低5/高3；羊皮纸砍半为低2/高1 */
 const TIER_ROLL_POWDER = Object.freeze({ low: [10001, 10002], high: [10003, 10004, 10005], lowCount: 5, highCount: 3, highChance: 0.45 });
-const TIER_ROLL_PARCHMENT = Object.freeze({ low: [50001, 50002], high: [50003, 50004], lowCount: 5, highCount: 3, highChance: 0.45 });
+const TIER_ROLL_PARCHMENT = Object.freeze({ low: [50001, 50002], high: [50003, 50004], lowCount: 2, highCount: 1, highChance: 0.45 });
 
 export const WHEEL_PRIZES = Object.freeze([
   {
@@ -36,7 +36,7 @@ export const WHEEL_PRIZES = Object.freeze([
   // ── 常规档：合计 49900 / 50000 = 99.8% ──
   { id: 'gold', kind: 'currency', tier: 'common', weight: 6000, label: '金币 ×5000', desc: '直接进账', currency: 'gold', amount: 5000, icon: '💰' },
   { id: 'powder', kind: 'tierItem', tier: 'common', weight: 9000, label: '强化粉（随机等级）', desc: '低阶 5 包，高阶 3 包', tierRoll: TIER_ROLL_POWDER, icon: '✦' },
-  { id: 'parchment', kind: 'tierItem', tier: 'common', weight: 8000, label: '羊皮纸（随机等级）', desc: '低阶 5 张，高阶 3 张', tierRoll: TIER_ROLL_PARCHMENT, icon: '📜' },
+  { id: 'parchment', kind: 'tierItem', tier: 'common', weight: 8000, label: '羊皮纸（随机等级）', desc: '低阶 2 张，高阶 1 张', tierRoll: TIER_ROLL_PARCHMENT, icon: '📜' },
   { id: 'gem2', kind: 'item', tier: 'common', weight: 7000, label: '宝石 ×3', desc: '一炉要吃三颗', itemId: 50012, count: 3, icon: '🔶' },
   { id: 'charm1', kind: 'item', tier: 'common', weight: 6000, label: '保护符 ×2', desc: '强化失败不掉星', itemId: 50021, count: 2, icon: '🛡️' },
   { id: 'egg', kind: 'item', tier: 'common', weight: 7000, label: '卡蛋 ×1', desc: '随机开出 1~2 级卡', itemId: 93, count: 1, icon: '🥚' },

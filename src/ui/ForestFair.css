@@ -1,0 +1,42 @@
+.activity-center [data-fair] {box-sizing:border-box;color:#5f3d0a;background:radial-gradient(ellipse at top,#fffde5,#fae8ac);min-height:100%;padding:clamp(12px,2vw,24px);font:16px/1.5 SimSun,serif}
+.activity-center [data-fair] button {font:inherit;cursor:pointer}
+.activity-center [data-fair] button:disabled {cursor:default}
+.activity-center [data-fair] button:focus-visible {outline:3px solid #f48119;outline-offset:2px}
+.activity-center [data-fair] h2 {font:bold 22px/1.3 SimSun,serif;margin:0 0 9px}
+.activity-center [data-fair] p {margin:8px 0;font-size:15px}
+.activity-center .fair-play {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(184px,1fr);align-items:center;gap:clamp(12px,2vw,32px)}
+.fair-board {box-sizing:border-box;padding:clamp(8px,1.1vw,15px);display:grid;gap:clamp(5px,.7vw,11px);grid-template-columns:repeat(4,1fr);width:100%;max-width:435px;justify-self:center;border:4px ridge #d4a94a;background:radial-gradient(ellipse,#426a4a,#11352c);border-radius:16px;box-shadow:inset 0 0 18px #081417a6,0 4px 6px #703e1566}
+.fair-board button {border-radius:9px;position:relative;min-width:0;padding:0;aspect-ratio:.94;border:2px solid #ffe293;color:#ffe49c;background:linear-gradient(140deg,#489079,#225c42 58%,#143522);box-shadow:inset 0 0 0 2px #326241,inset 0 0 0 3px #ffe09299,0 3px 2px #001815a3}
+.fair-board.pairs button span {display:grid;place-items:center;width:55%;aspect-ratio:1;margin:auto;border:1px solid #d5bd6e;border-radius:50%;font:clamp(16px,2.3vw,32px) Georgia,serif;background:#163e35;text-shadow:0 0 10px #ffb436}
+.fair-board.pairs button:is(.turned,.kept) {background:radial-gradient(#fffce4,#c6e578);box-shadow:inset 0 0 9px #64932d;border-color:#b8ea78;animation:fair-turn .2s ease-out}
+.fair-board.pairs button.turned {background:#fff4b9;border-color:#ffb132}
+.fair-board.pairs .kept:after {content:'✓';position:absolute;right:-3px;bottom:-3px;border-radius:50%;background:#347826;font:bold 13px/18px system-ui;width:18px;color:white;border:1px solid #f9ffbd}
+.fair-board.pairs button img {position:absolute;inset:7%;width:86%;height:86%;object-fit:contain;filter:drop-shadow(0 2px 1px #3a210a80)}
+.fair-board button:enabled:hover {filter:brightness(1.18);translate:0 -2px}
+.fair-board.lights {grid-template-columns:repeat(3,1fr);background:radial-gradient(#266069,#11293d 75%);max-width:335px;padding:14px;gap:12px}
+.fair-board.lights button {aspect-ratio:1;border-radius:50%;border:3px ridge #c5a869;background:radial-gradient(at 41% 32%,#557286,#142a46 65%);box-shadow:inset 1px 4px 7px #010c20,0 2px 2px #9fc2af70}
+.fair-board.lights button span:after {content:'✧';color:#a9d7e7;font:clamp(22px,3vw,46px)/1 Georgia,serif}
+.fair-board.lights button[aria-pressed=true]{background:radial-gradient(#fffed7,#ffe24c 36%,#f6a323 68%,#c5610e);box-shadow:0 0 21px #ffc14abb,inset 0 1px 6px #fff9b0;border-color:#fff192}
+.fair-board.lights button[aria-pressed=true] span:after {content:'✦';color:#fffef6;text-shadow:0 1px 5px #fe8f15}
+.fair-board.lights button.hint {outline:3px dashed #a4ff9a;outline-offset:3px}
+.fair-summary {padding:8px 0}
+.fair-prize {margin:13px 0;padding:12px;border-block:1px solid #bf9859;background:#fff7d693;font-size:14px}
+.fair-prize .activity-reward-chips{margin:6px 0}
+.fair-summary .activity-claim {width:100%;font-weight:bold!important}
+.fair-tools {display:flex;gap:9px}
+.fair-tools button,.fair-message button,.fair-tier button {border:1px solid #a38835;border-radius:8px;padding:5px 9px;color:#5b410b;background:linear-gradient(#fffde1,#f3d785);box-shadow:inset 0 2px white,0 2px 3px #51350030}
+.fair-summary [data-book] {display:block;margin:10px auto 0;background:none;border:0;color:#47651b;text-decoration:underline}
+.fair-days,.fair-tier {display:grid;gap:8px;margin-bottom:12px;align-items:center}
+.fair-days {grid-template-columns:repeat(7,1fr)}
+.fair-days>div {background:#fff6cc;border-radius:8px;text-align:center;padding:8px 0;border:1px dashed #b69b5e}
+.fair-days .today {background:#ffe3a3;border:2px solid #ed9324}
+.fair-days span {font-size:clamp(14px,2vw,26px);color:#caba8c}
+.fair-days span.ink {color:#ea7610;text-shadow:0 1px #8a3809,0 0 4px #ffcb1e}
+.fair-tier {grid-template-columns:65px 1fr 1fr;padding:9px;background:#ead493;border-radius:10px}
+.fair-tier button {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;background:linear-gradient(#fffbc0,#c0df6c);font-weight:bold!important}
+.fair-tier button:disabled {background:#eee8c4;box-shadow:none}
+.fair-tier button:enabled:hover,.fair-tools button:hover {background:#ffe497}
+@keyframes fair-turn {from {transform:rotateY(75deg)}}
+@media(prefers-reduced-motion:reduce){.activity-center .fair-board.pairs button {animation:none!important}}
+@media(max-width:980px){.activity-center .activity-rail .activity-tabs {display:flex;flex-flow:row nowrap;overflow-x:auto;padding:3px;scrollbar-width:thin}.activity-center .activity-rail .activity-tab {flex:0 0 135px}}
+@media(max-width:660px){.activity-center .fair-play{grid-template-columns:1fr}.fair-board {max-width:310px}.fair-tier {grid-template-columns:1fr 1fr}.fair-tier strong {grid-column:1/-1}.fair-days {gap:3px}}

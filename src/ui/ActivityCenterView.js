@@ -1,5 +1,7 @@
 ﻿import './ActivityCenterView.css';
 import { questPeriodKey } from '../data/QuestPeriods.js';
+import { ForestFair } from './ForestFair.js';
+import { fairTabs } from '../data/ForestFair.js';
 import { forestCommissions, expeditionStages, workshopGoals, commissionArt } from './ForestCommissions.js';
 import { getExpToNextLevel, grantPlayerExp } from '../core/PlayerProgression.js';
 import { playerStorageUserId } from '../core/PlayerStorage20261010.js';
@@ -20,7 +22,7 @@ const ART = Object.freeze({
   clover: new URL('../../resources/img/clover.png', import.meta.url).href,
 });
 
-const TAB_IDS = new Set(['daily-play', 'daily-workshop', 'commissions', 'signin', 'boss', 'test', 'max', 'cards']);
+const TAB_IDS = new Set([...fairTabs.map(([id])=>id), 'daily-play', 'daily-workshop', 'commissions', 'signin', 'boss', 'test', 'max', 'cards']);
 
 const DAILY_EVENTS = {
   'daily-play': {
@@ -189,6 +191,7 @@ export class ActivityCenterView {
     this.state = loadState();
     this.activeTab = this.state.activeTab;
     this.toastTimer = null;
+    this.fair = new ForestFair(this,rewardChips,rewardText);
   }
 
   grant(rewards = {}) {
@@ -224,6 +227,7 @@ export class ActivityCenterView {
   }
 
   tabIcon(id) {
+    if (fairTabs.some(tab=>tab[0]===id)) return this.fair.icon(id);
     if (id === 'signin') return `<span class="activity-tab-icon is-clover" style="background-image:url('${ART.clover}')"></span>`;
     if (id === 'boss') return `<img class="activity-tab-icon" src="${ART.cardEgg}" alt="" draggable="false" />`;
     if (id === 'commissions') return `<img class="activity-tab-icon" src="${TROPHY_URL}" alt="" />`;
@@ -233,6 +237,8 @@ export class ActivityCenterView {
   }
 
   bannerFor(id, progress) {
+    const fair = fairTabs.find(tab=>tab[0]===id);
+    if (fair) return this.fair.banner(fair);
     const daily = DAILY_EVENTS[id];
     if (daily) return {
       title: daily.title, kicker: '每日活动', desc: `任选 ${daily.required} 项达成，领取今日奖励。`,
@@ -545,6 +551,7 @@ export class ActivityCenterView {
   }
 
   railStatus(id, progress) {
+    if (fairTabs.some(tab=>tab[0]===id)) return this.fair.status(id);
     if (DAILY_EVENTS[id]) return this.state.dailyEventClaims[id] === questPeriodKey('daily') ? '今日已领' : '每日刷新';
     if (id === 'commissions') return `已领取 ${this.state.commissionsClaimed.length}/${forestCommissions.length}`;
     if (id === 'signin') return progress.complete ? '已完成' : progress.canClaim ? `第 ${progress.day} 天可领` : `已签到 ${progress.claimed.length}/14`;
@@ -559,6 +566,7 @@ export class ActivityCenterView {
     const progress = getSignProgress(this.state);
     const activeTab = TAB_IDS.has(this.activeTab) ? this.activeTab : 'signin';
     const tabs = [
+      ...fairTabs,
       ['daily-play', '每日出勤'],
       ['daily-workshop', '工坊开张'],
       ['signin', '签到福利'],
@@ -569,13 +577,14 @@ export class ActivityCenterView {
       ['cards', '补全卡'],
     ];
     const banner = this.bannerFor(activeTab, progress);
-    const stage = DAILY_EVENTS[activeTab] ? this.dailyEventPage(activeTab) : activeTab === 'commissions' ? this.commissionsPage() : activeTab === 'signin' ? this.signPage(progress) : activeTab === 'boss' ? this.bossPage() : this.offerPage(activeTab);
+    const stage = fairTabs.some(tab=>tab[0]===activeTab) ? this.fair.page(activeTab) : DAILY_EVENTS[activeTab] ? this.dailyEventPage(activeTab) : activeTab === 'commissions' ? this.commissionsPage() : activeTab === 'signin' ? this.signPage(progress) : activeTab === 'boss' ? this.bossPage() : this.offerPage(activeTab);
     const footerStatus = activeTab === 'signin'
       ? '每天 0 点刷新'
       : activeTab === 'boss' ? '击败次数按账号累计' : activeTab === 'cards' ? '只补缺少的可收藏卡' : this.railStatus(activeTab, progress);
     const previousTab = root.querySelector('.activity-tab.active')?.dataset.activityTab;
     const stageScroll = previousTab === activeTab ? root.querySelector('.activity-stage')?.scrollTop : 0;
     const railScroll = root.querySelector('.activity-tabs')?.scrollTop ?? 0;
+    const railLeft = root.querySelector('.activity-tabs')?.scrollLeft ?? 0;
     root.innerHTML = `<section class="activity-center" data-activity-center>
       <div class="activity-shell">
         <aside class="activity-rail">
@@ -607,8 +616,10 @@ export class ActivityCenterView {
       <p class="bag-toast hidden" data-activity-toast role="status" aria-live="polite"></p>
     </section>`;
     this.bindEvents();
+    this.fair.bind(root,activeTab);
     root.querySelector('.activity-stage').scrollTop = stageScroll ?? 0;
     root.querySelector('.activity-tabs').scrollTop = railScroll;
+    root.querySelector('.activity-tabs').scrollLeft = railLeft;
   }
 
   openDialog(title, body) {
@@ -639,11 +650,12 @@ export class ActivityCenterView {
 
   helpMarkup() {
     return `<div class="activity-help-copy">
+      <section><h3>游园集章</h3><p>林间翻翻乐和萤火灯阵每天各可领取一次。每周集满 2、5、8 枚印章，各选一份奖励。游园活动和任务同步于北京时间早上 8 点更新，周一更新集章册。</p></section>
       <section><h3>怎么参加</h3><p>每天签到一次。签到后第 8 天起奖励提升，连续签到 14 天领取全部奖励。</p></section>
       <section><h3>奖励状态</h3><p><b class="is-current">今日可领</b>：今天可以领取；<b class="is-claimed">已领取</b>：已经领取；<b class="is-locked">未解锁</b>：后续天数，解锁后才能领取。</p></section>
       <section><h3>森林委托</h3><p>战斗和合作次数取自累计战绩，图鉴按当前拥有的不同卡牌统计。每项达标后可领取一次金币。</p></section>
       <section><h3>其他福利</h3><p>测试服奖励与满级经验每个账号限领一次；补全卡只补账号缺少的可收藏卡，不消耗材料。</p></section>
-      <section><h3>刷新时间</h3><p>每日 0 点刷新。刷新后进入新的一天，未领取的当日奖励可以在当天领取。</p></section>
+      <section><h3>签到时间</h3><p>签到福利每天 0 点更新。</p></section>
     </div>`;
   }
 
@@ -734,6 +746,7 @@ export class ActivityCenterView {
     });
     root.querySelector('[data-activity-overview]')?.addEventListener('click', () => {
       this.playClick();
+      if (fairTabs.some(tab=>tab[0]===this.activeTab)) return this.openDialog('游园奖励',this.fair.overview());
       if (DAILY_EVENTS[this.activeTab]) {
         this.openDialog('今日奖励', `<p>${rewardText(DAILY_EVENTS[this.activeTab].reward)}</p>`);
         return;
