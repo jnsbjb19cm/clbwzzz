@@ -14,7 +14,7 @@ export const MAX_PLAYER_LEVEL = 50;
 // 解析失败不抛错，登记到 CATALOG_PROBLEMS 供验证脚本断言，避免线上崩。
 const ID = Object.freeze({
   card: {
-    大耳怪: 8, 跑鞋怪: 3, 飞行忍者: 12, 地刺: 15, 蒲公英医生: 22, 喷喷怪: 62,
+    大耳怪: 8, 跑鞋怪: 3, 飞行忍者: 12, 地刺: 15, 蒲公英医生: 22, 喷喷怪: 62, 巨头怪: 5, 稻草人: 19,
     寒冰椰子: 17, 花生射手: 1, 猕猴桃剑客: 69, 小臭鼬: 92, 幼小玉米: 82,
     西瓜太郎: 7, 真西瓜大郎: 30, 真西瓜太郎: 30, 幻·飞行忍者: 45,
   },
@@ -473,11 +473,11 @@ const SIDE_ROWS = [
   ['巡逻搭档 · 大耳怪', 3, 'adventure_complete', {
     desc: '完成3次野外冒险，领取一张普通大耳怪。', requiresMain: 'mq03', gold: 200, exp: 240, cards: [['大耳怪', 2]],
   }],
-  ['园艺练习 · 地刺', 3, 'card_craft', {
-    desc: '完成3次卡牌制作，领取一张普通地刺。', requiresMain: 'mq02', gold: 200, exp: 300, cards: [['地刺', 2]],
+  ['园艺练习 · 巨头怪', 3, 'card_craft', {
+    desc: '完成3次卡牌制作，领取一张普通巨头怪。', requiresMain: 'mq02', gold: 200, exp: 300, cards: [['巨头怪', 2]],
   }],
-  ['救护补给 · 蒲公英医生', 5, 'battle_win', {
-    desc: '获得5场战斗胜利，领取一张普通蒲公英医生。', requiresMain: 'mq03', gold: 250, exp: 400, cards: [['蒲公英医生', 2]],
+  ['救护补给 · 稻草人', 5, 'battle_win', {
+    desc: '获得5场战斗胜利，领取一张普通稻草人。', requiresMain: 'mq03', gold: 250, exp: 400, cards: [['稻草人', 2]],
   }],
   ['扎稳阵脚 · 寒冰椰子', 6, 'card_strengthen', {
     desc: '完成6次卡牌强化，领取一张普通寒冰椰子。', requiresMain: 'mq05', gold: 300, exp: 500, cards: [['寒冰椰子', 2]],
@@ -572,7 +572,7 @@ const DAILY_QUESTS=[
   q('dq10','转盘手气','参与1次大转盘。','',1,'lucky_wheel',{...R('daily',3,null)}),
   q('dq11','材料加工','加工1次材料。','',1,'material_combine',{...R('daily',2,null)}),
   q('dq12','卡牌制作','制作1张卡牌。','',1,'card_craft',{...R('daily',3,null)}),
-  q('dq14','世界发声','世界频道发言1次。','',1,'world_chat',{...R('daily',2,null)}),
+  q('dq14','全员平安','零阵亡获得1场战斗胜利。','',1,'battle_nodeath',{...R('daily',2,null)}),
   q('dq15','冒险试探','尝试1次野外冒险。','',1,'adventure_attempt',{...R('daily',2,null)}),
 ];
 

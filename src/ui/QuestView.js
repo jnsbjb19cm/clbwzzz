@@ -65,7 +65,7 @@ function applyBackfillOnce(state){
 
 const NEW_TASK_BACKFILL = Object.freeze({
   dq8:'totalSkillCasts',dq9:'totalShopBuys',dq10:'totalWheelSpins',dq11:'totalMaterialCombines',
-  dq12:'totalCrafts',dq14:'totalWorldChats',dq15:'totalAdventureAttempts',
+  dq12:'totalCrafts',dq14:'totalNoDeath',dq15:'totalAdventureAttempts',
   wq7:'totalSkillCasts',wq8:'totalShopBuys',wq9:'totalWheelSpins',wq10:'totalMaterialCombines',
   wq12:'totalCoopBattles',
 });
