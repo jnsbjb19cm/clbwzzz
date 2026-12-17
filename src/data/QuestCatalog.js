@@ -423,8 +423,8 @@ const SIDE_ROWS = [
     desc: '完成 8 场战斗。', requiresMain: 'mq03', rewardTier: 2,
     items: [['二级羊皮纸', 1], ['二级宝石', 1], ['一级保护符', 1], ['道具礼盒', 5]],
   }],
-  ['好友问候', 1, 'friend_add', {
-    desc: '添加1次好友。', requiresMain: 'mq06', rewardTier: 2,
+  ['好友问候', 1, 'friend_request_sent', {
+    desc: '发送1次好友申请。', requiresMain: 'mq06', rewardTier: 2,
     // 2026-10-09：txt 写「真·西瓜大郎体验卡 / 幻·飞行忍者体验卡 各 7 天」，
     // 体验卡系统已实装（function 64）：使用后给对应卡牌一张 7 天限时副本，到期自动失效。
     items: [['真·西瓜大郎体验卡（7天）', 1], ['幻·飞行忍者体验卡（7天）', 1]],

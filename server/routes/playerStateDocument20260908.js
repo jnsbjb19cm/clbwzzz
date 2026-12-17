@@ -63,6 +63,9 @@ function mergeActivityState(previous = {}, update = {}) {
   // PUT arrived after a newer claim. Newer date wins; same date keeps the higher day.
   const oldDate = String(old.lastSignDate || '');
   const newDate = String(next.lastSignDate || '');
+  const periodOf = (value) => String(value?.signPeriod || String(value?.lastSignDate || '').slice(0, 7) || '');
+  const oldPeriod = periodOf(old);
+  const newPeriod = periodOf(next);
   if (newDate > oldDate) {
     out.lastSignDate = newDate;
     out.signDay = Math.max(0, Math.min(14, Number(next.signDay) || 0));
@@ -76,6 +79,10 @@ function mergeActivityState(previous = {}, update = {}) {
     out.signDay = Math.max(0, Math.min(14, Number(old.signDay) || 0));
     out.signClaimed = unionNumbers(old.signClaimed, []).filter((day) => day <= out.signDay).sort((a, b) => a - b);
   }
+  // Monthly sign-in period belongs to the winning (newest) sign date and must not be rolled back by a stale tab.
+  if (newDate > oldDate) out.signPeriod = newPeriod || newDate.slice(0, 7);
+  else if (oldDate) out.signPeriod = oldPeriod || oldDate.slice(0, 7);
+  else out.signPeriod = [oldPeriod, newPeriod].filter(Boolean).sort().pop() || '';
   return out;
 }
 

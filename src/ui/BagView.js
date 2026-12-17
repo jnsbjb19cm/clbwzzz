@@ -170,7 +170,6 @@ export class BagView {
         </div>
         <footer class="classic-bag-footer">
           <span class="bag-currency bag-currency-gem"><small>钻石</small><b data-wallet="gem">${Math.max(0, Number(this.player?.gem) || 0).toLocaleString('zh-CN')}</b></span>
-          <span class="bag-currency bag-currency-coupon"><small>点券</small><b data-wallet="coupon">${Math.max(0, Number(this.player?.coupon) || 0).toLocaleString('zh-CN')}</b></span>
           <span class="bag-currency bag-currency-gold"><small>金币</small><b data-wallet="gold">${Math.max(0, Number(this.player?.gold) || 0).toLocaleString('zh-CN')}</b></span>
           <button type="button" id="bag-footer-sell">出售物品</button>
           <button type="button" id="bag-footer-organize">背包整理</button>

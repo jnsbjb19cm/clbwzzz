@@ -73,7 +73,7 @@ activityCenterAuthorityRouter20261215.post('/activity/sign-in', async (req, res)
       const yesterday = chinaDateKey(Date.now() - 24 * 60 * 60 * 1000);
       const progress = signProgressFor(activity, today, yesterday);
       if (!progress.canClaim) {
-        const error = new Error(progress.complete ? '本期签到已完成' : '今日已签到');
+        const error = new Error(progress.complete ? '本月签到已完成' : '今日已签到');
         error.alreadyClaimed = true;
         error.activity = activity;
         throw error;
@@ -101,6 +101,7 @@ activityCenterAuthorityRouter20261215.post('/activity/sign-in', async (req, res)
       const nextState = {
         ...activity,
         lastSignDate: today,
+        signPeriod: progress.period || today.slice(0, 7),
         signDay: progress.day,
         signClaimed: normalizeSignClaimed([...progress.claimed, progress.day], progress.day),
       };

@@ -1,4 +1,4 @@
-﻿import './ActivityCenterView.css';
+import './ActivityCenterView.css';
 import { questPeriodKey } from '../data/QuestPeriods.js';
 import { ForestFair } from './ForestFair.js';
 import { fairTabs } from '../data/ForestFair.js';
@@ -8,7 +8,7 @@ import { playerStorageUserId } from '../core/PlayerStorage20261010.js';
 import { audio } from '../core/AudioManager.js';
 import { itemIconMarkup } from './ItemIcon.js';
 import { authStore } from '../core/AuthStore.js';
-import { SIGN_REWARDS, normalizeSignClaimed, signProgressFor } from '../data/ActivitySignRewards.js';
+import { SIGN_REWARDS, normalizeSignClaimed, signProgressFor, chinaDateKey } from '../data/ActivitySignRewards.js';
 
 const STORE_KEY = 'clbwz_activity_center_v1';
 const TROPHY_URL = new URL('../../resources/xinsucai/奖杯.png', import.meta.url).href;
@@ -70,10 +70,7 @@ function bossDefeatCount() {
 
 
 function todayKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return chinaDateKey(date.getTime());
 }
 
 function yesterdayKey() {
@@ -86,6 +83,7 @@ function defaultState() {
   return {
     dailyEventClaims: {},
     lastSignDate: '',
+    signPeriod: '',
     signDay: 0,
     signClaimed: [],
     bossClaimed: [],
@@ -111,6 +109,7 @@ function loadState() {
     return {
       dailyEventClaims: Object.fromEntries(Object.keys(DAILY_EVENTS).map(id => [id, String(raw.dailyEventClaims?.[id] || '')])),
       lastSignDate: String(raw.lastSignDate || ''),
+      signPeriod: String(raw.signPeriod || ''),
       signDay,
       signClaimed: normalizeClaimed(raw.signClaimed, signDay),
       bossClaimed: normalizeBossClaimed(raw.bossClaimed),
@@ -279,8 +278,8 @@ export class ActivityCenterView {
       };
     }
     return {
-      kicker: '本期签到', title: '14日签到', desc: '每天签到一次，第 8 天起奖励提升。',
-      meta: progress.complete ? '本期已完成' : `本期进度 ${progress.claimed.length} / 14`,
+      kicker: '月度签到', title: '14日签到', desc: '每天签到一次，第 8 天起奖励提升，每月可完成一轮。',
+      meta: progress.complete ? '本月已完成' : `本月进度 ${progress.claimed.length} / 14`,
       art: `<span class="activity-banner-clover" style="background-image:url('${ART.clover}')"></span>`,
     };
   }
@@ -301,14 +300,14 @@ export class ActivityCenterView {
 
   signPage(progress) {
     const day = progress.day;
-    const buttonText = progress.complete ? '本期已完成' : !progress.canClaim ? '今日已签到' : `领取第 ${day} 天奖励`;
+    const buttonText = progress.complete ? '本月已完成' : !progress.canClaim ? '今日已签到' : `领取第 ${day} 天奖励`;
     return `<section class="activity-sign-panel">
       <div class="activity-stage-head">
-        <div><span class="activity-eyebrow">签到奖励</span><h2>${progress.complete ? '本期签到已完成' : progress.canClaim ? `第 ${day} 天奖励待领取` : `第 ${day} 天奖励已领取`}</h2><p>每天 0 点刷新，签到 14 天领取全部奖励。</p></div>
+        <div><span class="activity-eyebrow">签到奖励</span><h2>${progress.complete ? '本月签到已完成' : progress.canClaim ? `第 ${day} 天奖励待领取` : `第 ${day} 天奖励已领取`}</h2><p>每天 0 点刷新，每月 1 日重置；连续签到 14 天领取全部奖励。</p></div>
         <button type="button" class="activity-claim primary" data-activity-sign ${progress.canClaim ? '' : 'disabled'}>${buttonText}</button>
       </div>
       <div class="activity-sign-grid">${SIGN_REWARDS.map((item) => this.signCard(item.day, progress)).join('')}</div>
-      <div class="activity-stage-foot"><span>第 8 天起奖励提升</span><span>本期已领 ${progress.claimed.length} / 14</span></div>
+      <div class="activity-stage-foot"><span>每月可完成一轮</span><span>本月已领 ${progress.claimed.length} / 14</span></div>
     </section>`;
   }
 
@@ -382,7 +381,7 @@ export class ActivityCenterView {
   async claimSignIn(root, button = null) {
     if (this._signClaimPending) return;
     const progress = getSignProgress(this.state);
-    if (!progress.canClaim) return this.toast(progress.complete ? '本期已完成' : '今日已签到');
+    if (!progress.canClaim) return this.toast(progress.complete ? '本月已完成' : '今日已签到');
     const fallbackDay = progress.day;
     const reward = SIGN_REWARDS[fallbackDay - 1];
     if (!reward) return;
@@ -392,6 +391,7 @@ export class ActivityCenterView {
       if (!authStore.isLoggedIn?.()) {
         const levels = this.grant(reward);
         this.state.lastSignDate = todayKey();
+        this.state.signPeriod = progress.period || todayKey().slice(0, 7);
         this.state.signDay = fallbackDay;
         this.state.signClaimed = normalizeSignClaimed([...progress.claimed, fallbackDay], fallbackDay);
         saveState(this.state);
@@ -405,6 +405,7 @@ export class ActivityCenterView {
       const activity = data?.activity;
       if (activity) {
         this.state.lastSignDate = String(activity.lastSignDate || todayKey());
+        this.state.signPeriod = String(activity.signPeriod || progress.period || todayKey().slice(0, 7));
         this.state.signDay = Math.max(0, Math.min(14, Number(activity.signDay) || fallbackDay));
         this.state.signClaimed = normalizeSignClaimed(activity.signClaimed ?? [...progress.claimed, fallbackDay], this.state.signDay);
         saveState(this.state);
@@ -429,6 +430,7 @@ export class ActivityCenterView {
         const activity = data?.activity;
         if (activity) {
           this.state.lastSignDate = String(activity.lastSignDate || this.state.lastSignDate);
+          this.state.signPeriod = String(activity.signPeriod || progress.period || this.state.signPeriod || todayKey().slice(0, 7));
           this.state.signDay = Math.max(0, Math.min(14, Number(activity.signDay) || 0));
           this.state.signClaimed = normalizeSignClaimed(activity.signClaimed ?? this.state.signClaimed, this.state.signDay);
           saveState(this.state);
@@ -554,7 +556,7 @@ export class ActivityCenterView {
     if (fairTabs.some(tab=>tab[0]===id)) return this.fair.status(id);
     if (DAILY_EVENTS[id]) return this.state.dailyEventClaims[id] === questPeriodKey('daily') ? '今日已领' : '每日刷新';
     if (id === 'commissions') return `已领取 ${this.state.commissionsClaimed.length}/${forestCommissions.length}`;
-    if (id === 'signin') return progress.complete ? '已完成' : progress.canClaim ? `第 ${progress.day} 天可领` : `已签到 ${progress.claimed.length}/14`;
+    if (id === 'signin') return progress.complete ? '本月已完成' : progress.canClaim ? `第 ${progress.day} 天可领` : `已签到 ${progress.claimed.length}/14`;
     if (id === 'boss') return `${bossDefeatCount()} 次`;
     if (id === 'test') return this.state.testServerClaimed ? '已领取' : '可领取';
     if (id === 'max') return this.state.enhanceExpClaimed ? '已领取' : '可领取';
@@ -651,11 +653,11 @@ export class ActivityCenterView {
   helpMarkup() {
     return `<div class="activity-help-copy">
       <section><h3>游园集章</h3><p>林间翻翻乐和萤火灯阵每天各可领取一次。每周集满 2、5、8 枚印章，各选一份奖励。游园活动和任务同步于北京时间早上 8 点更新，周一更新集章册。</p></section>
-      <section><h3>怎么参加</h3><p>每天签到一次。签到后第 8 天起奖励提升，连续签到 14 天领取全部奖励。</p></section>
+      <section><h3>怎么参加</h3><p>每天签到一次，第 8 天起奖励提升；连续签到 14 天领取全部奖励。每月 1 日重置，每月可完成一轮。</p></section>
       <section><h3>奖励状态</h3><p><b class="is-current">今日可领</b>：今天可以领取；<b class="is-claimed">已领取</b>：已经领取；<b class="is-locked">未解锁</b>：后续天数，解锁后才能领取。</p></section>
       <section><h3>森林委托</h3><p>战斗和合作次数取自累计战绩，图鉴按当前拥有的不同卡牌统计。每项达标后可领取一次金币。</p></section>
       <section><h3>其他福利</h3><p>测试服奖励与满级经验每个账号限领一次；补全卡只补账号缺少的可收藏卡，不消耗材料。</p></section>
-      <section><h3>签到时间</h3><p>签到福利每天 0 点更新。</p></section>
+      <section><h3>签到时间</h3><p>每天 0 点更新，每月 1 日重置新一轮 14 天签到。</p></section>
     </div>`;
   }
 
@@ -665,7 +667,7 @@ export class ActivityCenterView {
       const current = !claimed && reward.day === progress.day && progress.canClaim;
       return `<div class="activity-overview-row ${claimed ? 'is-claimed' : current ? 'is-current' : 'is-locked'}"><b>第 ${reward.day} 天</b><span>${rewardChips(reward)}</span><i>${claimed ? '已领取' : current ? '今日可领' : '未解锁'}</i></div>`;
     }).join('');
-    return `<div class="activity-overview"><p class="activity-overview-lead">签到共 14 天，本期已领 <b>${progress.claimed.length}</b> 份奖励。</p><div class="activity-overview-list">${rows}</div><div class="activity-overview-foot"><span>测试服奖励：${this.state.testServerClaimed ? '已领取' : '可领取'}</span><span>满级经验：${this.state.enhanceExpClaimed ? '已领取' : '可领取'}</span></div></div>`;
+    return `<div class="activity-overview"><p class="activity-overview-lead">签到共 14 天，本月已领 <b>${progress.claimed.length}</b> 份奖励。</p><div class="activity-overview-list">${rows}</div><div class="activity-overview-foot"><span>测试服奖励：${this.state.testServerClaimed ? '已领取' : '可领取'}</span><span>满级经验：${this.state.enhanceExpClaimed ? '已领取' : '可领取'}</span></div></div>`;
   }
 
   bindEvents() {

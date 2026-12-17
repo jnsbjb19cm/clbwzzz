@@ -263,6 +263,7 @@ export class QuestView{
     if(event==='shop_buy')extra.totalShopBuys=(extra.totalShopBuys||0)+dataCount(data);
     if(event==='lucky_wheel')extra.totalWheelSpins=(extra.totalWheelSpins||0)+dataCount(data);
     if(event==='friend_add')extra.totalFriendAdds=(extra.totalFriendAdds||0)+dataCount(data);
+    if(event==='friend_request_sent')extra.totalFriendRequests=(extra.totalFriendRequests||0)+dataCount(data);
     if(event==='world_chat')extra.totalWorldChats=(extra.totalWorldChats||0)+dataCount(data);
     if(event==='guild_join')extra.totalGuildJoins=(extra.totalGuildJoins||0)+dataCount(data);
     if(event==='tutorial_complete')extra.totalTutorials=(extra.totalTutorials||0)+dataCount(data);

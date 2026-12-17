@@ -213,6 +213,7 @@ export function backfillQuestProgressFromHistory(state, { groups = QUEST_GROUPS,
       case 'guild_join': return num(extra.totalGuildJoins);
       case 'world_chat': return num(extra.totalWorldChats);
       case 'friend_add': return num(extra.totalFriendAdds);
+      case 'friend_request_sent': return Math.max(num(extra.totalFriendRequests), num(extra.totalFriendAdds));
       case 'shop_buy': return num(extra.totalShopBuys);
       case 'playtime': return num(extra.totalPlayMinutes);
       default: return 0;
