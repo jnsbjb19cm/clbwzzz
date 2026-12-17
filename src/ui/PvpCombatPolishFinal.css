@@ -571,3 +571,24 @@ body.pvp-battle-active .battle-game-wrap[data-round3-scene="rock"] .pvp-player-s
     --stand-h: clamp(72px, 9vw, 96px);
   }
 }
+
+/* 2026-12-18：卡槽/顶部 HUD 始终压在场景柱层之上。
+   pvp-authority-column 直接挂在 .battle-game-wrap 上（z-index:34）；此前 .game-container
+   的 z-index 形成独立层叠上下文，导致内部 top-ui 即使 z-index 很高也仍被柱子盖住。
+   这里取消 .game-container 的层叠上下文并显式抬高顶部卡槽层。 */
+body.pvp-battle-active .battle-game-wrap > .game-container,
+body.pvp-battle-active .battle-game-wrap > .game-container.battlefield-fullscreen-repair,
+body.pvp-battle-active .battle-game-wrap > .game-container.battle-fullscreen-final-stage,
+body.pvp-battle-active .battle-game-wrap > .game-container.battlefield-fullscreen-repair.battle-fullscreen-final-stage {
+  z-index: auto !important;
+  transform: none !important;
+}
+
+body.pvp-battle-active .battle-game-wrap .top-ui {
+  z-index: 60 !important;
+}
+
+body.pvp-battle-active .battle-game-wrap .top-ui .slots-container,
+body.pvp-battle-active .battle-game-wrap .top-ui #hand {
+  z-index: 61 !important;
+}
