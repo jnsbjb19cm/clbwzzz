@@ -78,6 +78,8 @@ body .classic-bag-screen .bag-slot-count {bottom:1px;right:2px;left:auto;color:w
 body .classic-bag-screen .classic-bag-footer {grid-area:5/2/6/3;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:26px 34px;align-content:center;gap:5px;padding:2px 0!important;background:none!important;border:0!important}
 body .classic-bag-screen .classic-bag-footer>* {min-width:0!important;width:auto!important;margin:0!important;white-space:nowrap;font-size:15px;padding:3px!important;text-align:center;border-radius:3px}
 body .classic-bag-screen .classic-bag-footer .bag-currency {background:#e0e7ab;color:#344414;border:1px solid #8da349}
+body .classic-bag-screen .classic-bag-footer .bag-currency {grid-row:1!important}
+body .classic-bag-screen .classic-bag-footer button {grid-row:2!important}
 body .classic-bag-screen #bag-detail {position:absolute!important;inset:110px 22px 100px auto!important;z-index:12;width:min(380px,65vw)!important;max-height:none!important;height:auto!important;padding:24px 18px 16px!important;overflow:auto!important;background:linear-gradient(#f5edc0,#e3d391)!important;border:3px solid #82752f!important;border-radius:8px!important;box-shadow:0 8px 30px #1b230e88;color:#3d461c}
 body .classic-bag-screen #bag-detail.empty {display:none!important}
 /* 背包卡牌数值：详情面板是浅黄羊皮纸底，dt/dd 必须用深色，不能被全局近白 --text 盖住（ 攻击 5.76 看不清） */
