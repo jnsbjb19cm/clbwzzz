@@ -34,7 +34,8 @@ const escapeHtml = (value) => String(value ?? '')
  *   - BGM 总开关 + 分场景开关      → AudioManager.playBgm 与音效音量互不影响
  */
 export class SettingsView {
-  constructor() {
+  constructor(levelUpCelebration) {
+    this.levelUpCelebration = levelUpCelebration;
     this.api = authStore.api;
   }
 
@@ -92,6 +93,15 @@ export class SettingsView {
                 <option value="system">跟随系统动画设置</option><option value="play">始终播放</option><option value="still">静止</option>
               </select>
             </label>
+            <div class="gset-row">
+              <label for="setting-level-up">角色升级动画</label>
+              <select id="setting-level-up">
+                <option value="system">跟随系统</option>
+                <option value="full">完整动画</option>
+                <option value="soft">柔和动画</option>
+              </select>
+              <button type="button" id="preview-level-up" class="gset-btn">预览</button>
+            </div>
             <label class="gset-row gset-row-check">升星成功时显示刮金动画<input id="setting-smithy-reveal" type="checkbox" ${gameSettings.get('smithyStarReveal') ? 'checked' : ''} /></label>
             <label class="gset-row gset-row-check">显示普通品质底座<input id="setting-low-pedestal" type="checkbox" ${showLowPedestal ? 'checked' : ''} /></label>
             <label class="gset-row gset-row-check">背包自动整理<input id="setting-bag-auto" type="checkbox" ${bagAuto ? 'checked' : ''} /></label>
@@ -221,6 +231,10 @@ export class SettingsView {
       const stage = document.querySelector('.classic-city-stage');
       if (stage) stage.dataset.cityMotion = value;
     });
+    const levelMotion = root.querySelector('#setting-level-up');
+    levelMotion.value = gameSettings.get('levelUpMotion');
+    levelMotion.addEventListener('change', () => gameSettings.set('levelUpMotion', levelMotion.value));
+    root.querySelector('#preview-level-up').addEventListener('click', () => this.levelUpCelebration?.play());
     root.querySelector('#setting-smithy-reveal')?.addEventListener('change', e => gameSettings.set('smithyStarReveal', e.target.checked));
     root.querySelector('#setting-low-pedestal')?.addEventListener('change', (e) => {
       gameSettings.set('showLowQualityPedestal', e.target.checked);

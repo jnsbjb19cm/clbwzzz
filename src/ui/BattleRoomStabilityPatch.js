@@ -300,7 +300,7 @@ function bindEventsStable(root) {
         bag: 'bag',
         smithy: 'smithy',
         hero: 'talent',
-        mail: 'social',
+        mail: 'mail',
         friend: 'social',
       };
       const route = routeMap[bottomButton.dataset.action];

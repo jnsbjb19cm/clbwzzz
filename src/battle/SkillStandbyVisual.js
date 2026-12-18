@@ -98,10 +98,25 @@ function drawElementArrowStandby(ctx, skillId, x, y, cellH, pulse, nowSec, alpha
   ctx.restore();
 }
 
+// 以目标格为基准，预览和施法共用同一块区域。偶数边的中心可能在两格之间。
+export function skillGridRect(grid, lane, col, effect) {
+  const row = effect.kind === 'row_damage' || effect.kind === 'row_damage_stun';
+  const column = effect.kind === 'fire_wall';
+  const rows = column ? LANES : row ? 1 : effect.lanes ?? 2 * (effect.radiusLane ?? 1) + 1;
+  const cols = row ? COLS : column ? 1 : effect.cols ?? 2 * (effect.radiusCol ?? 1) + 1;
+  const firstLane = column ? 0 : lane - Math.floor(effect.laneOffset ?? (rows - 1) / 2);
+  const firstCol = row ? 0 : col - Math.floor(effect.colOffset ?? (cols - 1) / 2);
+  return {
+    left: grid.x0 + firstCol * grid.stepX - grid.cellW / 2,
+    top: grid.y0 + firstLane * grid.stepY - grid.cellH / 2,
+    width: grid.stepX * (cols - 1) + grid.cellW,
+    height: grid.stepY * (rows - 1) + grid.cellH,
+  };
+}
+
 function drawRowStandby(ctx, skillId, lane, grid, color, pulse, alpha) {
-  const left = grid.x0 - grid.cellW / 2;
-  const width = grid.stepX * (COLS - 1) + grid.cellW;
-  const cy = grid.y0 + grid.stepY * lane;
+  const { left, width, top, height: rowHeight } = skillGridRect(grid, lane, 0, {kind:'row_damage'});
+  const cy = top + rowHeight / 2;
   ctx.save();
   ctx.globalAlpha *= alpha * (0.11 + 0.05 * pulse);
   ctx.fillStyle = color;
@@ -131,8 +146,7 @@ function drawRowStandby(ctx, skillId, lane, grid, color, pulse, alpha) {
 
 function drawColumnStandby(ctx, skillId, col, grid, color, pulse, alpha) {
   const cx = grid.x0 + grid.stepX * col;
-  const top = grid.y0 - grid.cellH / 2;
-  const height = grid.stepY * (LANES - 1) + grid.cellH;
+  const { top, height } = skillGridRect(grid, 0, col, {kind:'fire_wall'});
   ctx.save();
   ctx.globalAlpha *= alpha * (0.11 + 0.05 * pulse);
   ctx.fillStyle = color;
@@ -190,7 +204,21 @@ export function drawSkillStandby(ctx, {
     return { ...audit, mode: 'arrow', drawn: true };
   }
 
-  if (kind === 'row_damage') {
+  if (kind === 'aoe_rect') {
+    const rect = skillGridRect(grid, lane, col, effect ?? getSkillEffect(id));
+    const field = skillGridRect(grid, 0, 0, {kind:'aoe_rect', lanes:LANES, cols:COLS, laneOffset:0, colOffset:0});
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(field.left, field.top, field.width, field.height);
+    ctx.clip();
+    ctx.fillStyle = color;
+    ctx.globalAlpha *= alpha * (.18 + pulse * .08);
+    ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
+    ctx.restore();
+    return { ...audit, ...rect, mode: 'rect', drawn: true };
+  }
+
+  if (kind === 'row_damage' || kind === 'row_damage_stun') {
     const row = drawRowStandby(ctx, id, lane, grid, color, pulse, alpha);
     return { ...audit, mode: 'row', ...row };
   }

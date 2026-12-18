@@ -1,3 +1,5 @@
+import { decomposePreview, rollDecomposeRewards } from '../../src/core/DecomposeRewards.js';
+import { smithyFee } from '../../src/core/SmithyFees.js';
 import { announceSmithyResult } from '../socket/SystemAnnouncementService.js';
 import { dnaCandidates, selectDna } from '../../src/core/CardDna.js';
 import { Router } from 'express';
@@ -192,6 +194,8 @@ async function readCardSlot(conn, userId, slotIndex) {
   try { extra = JSON.parse(row.stateJson || '{}') || {}; } catch {}
   return {
     slotIndex: int(row.slotIndex),
+    expiresAt: extra.expiresAt,
+    learnedSkill: extra.learnedSkill,
     cardId: int(row.cardId),
     star: clampStar(row.star),
     strengthLv: clampStar(row.star),
@@ -207,6 +211,8 @@ async function readCardSlot(conn, userId, slotIndex) {
 
 async function writeCardExtra(conn, userId, slot) {
   const payload = JSON.stringify({
+    expiresAt: slot.expiresAt,
+    learnedSkill: slot.learnedSkill,
     exp: Math.max(0, int(slot.exp)),
     customName: slot.customName || null,
     awakened: Boolean(slot.awakened),
@@ -333,6 +339,15 @@ smithyAuthorityRouter20260907.get('/state', async (req, res) => {
   return res.json(await responseSnapshot(req.user.id));
 });
 
+async function chargeGold(conn, userId, fee) {
+  if (!Number.isSafeInteger(fee) || fee <= 0) throw new Error('金币费用配置异常');
+  const result = await conn.run(
+    'UPDATE player_profiles SET gold=gold-?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND gold>=?',
+    [fee, userId, fee],
+  );
+  if (Number(result.changes ?? result.affectedRows) !== 1) throw new Error(`金币不足，本次需要 ${fee} 金币`);
+}
+
 smithyAuthorityRouter20260907.post('/craft', async (req, res) => {
   const userId = req.user.id;
   try {
@@ -359,6 +374,7 @@ smithyAuthorityRouter20260907.post('/craft', async (req, res) => {
       if (useClover && await itemCount(conn, userId, cloverItemId(level)) < 1) throw new Error('幸运四叶草不足');
 
       const state = await readSmithyState(userId, conn);
+      await chargeGold(conn, userId, smithyFee.craft(level));
       const tier = craftRules.tierRules[String(level)];
       let successRate = state.craftPity[String(targetId)] ? 1 : Number(tier.successRate);
       if (useCharm) successRate = Math.min(1, successRate + (Number(craftRules.charmBonus?.successRate) || 0));
@@ -505,11 +521,11 @@ smithyAuthorityRouter20260907.post('/star-upgrade', async (req, res) => {
   const userId = req.user.id;
   try {
     const result = await withTransaction(async (conn) => {
-      const route = req.body?.route === 'duplicate' ? 'duplicate' : 'powder';
+      if ((req.body?.route && req.body.route !== 'powder') || req.body?.subIndices?.length) {
+        throw new Error('当前仅支持强化粉升星');
+      }
+      await conn.run('UPDATE player_card_bags SET slot_count=slot_count WHERE user_id=?', [userId]);
       const mainIndex = int(req.body?.mainIndex, -1);
-      const subIndices = [...new Set(Array.isArray(req.body?.subIndices) ? req.body.subIndices.map((v) => int(v, -1)) : [])]
-        .filter((index) => index >= 0 && index !== mainIndex)
-        .slice(0, 5);
       const charmId = req.body?.charmId == null ? null : int(req.body.charmId);
       const main = await readCardSlot(conn, userId, mainIndex);
       if (!main) throw new Error('请先放入主卡');
@@ -519,23 +535,10 @@ smithyAuthorityRouter20260907.post('/star-upgrade', async (req, res) => {
       const starCap = maxStarForCard(card);
       if (star >= starCap) throw new Error(`已达到${starCap}星上限（${card?.card_quality ?? card?.quality} 级卡）`);
 
-      const subs = [];
-      if (route === 'duplicate') {
-        if (!subIndices.length) throw new Error('必须放入至少一张同卡、同星级副卡');
-        for (const index of subIndices) {
-          const slot = await readCardSlot(conn, userId, index);
-          if (!slot || slot.cardId !== main.cardId || int(slot.star) !== star) throw new Error('副卡必须与主卡相同，并且星级一致');
-          subs.push(slot);
-        }
-      }
-
       const state = await readSmithyState(userId, conn);
       purgeEscrow(state);
       const key = starBindingKey(main);
       const baseRate = BASE_STAR_RATES[Math.min(star, BASE_STAR_RATES.length - 1)];
-      const count = subs.length;
-      const sameCardBonus = star <= 5 ? 50 : 25;
-      const formulaBonus = star * count;
       const charmLevel = charmId ? Math.max(1, Math.min(4, charmId - 50020)) : 0;
       if (charmId && (charmId < 50021 || charmId > 50024)) throw new Error('保护符无效');
       if (charmId && await itemCount(conn, userId, charmId) < 1) throw new Error('所选保护符数量不足');
@@ -543,14 +546,15 @@ smithyAuthorityRouter20260907.post('/star-upgrade', async (req, res) => {
       const storedLevel = Number(storedProtection?.charges) > 0 ? int(storedProtection?.level) : 0;
       const protectionBonus = Math.max(charmLevel, storedLevel) * 5;
       const pityActive = Boolean(state.star.pity[key]);
-      let rawRate = baseRate + sameCardBonus * count + formulaBonus + protectionBonus;
+      let rawRate = baseRate + protectionBonus;
       if (pityActive) rawRate *= 2;
       if (star === 0) rawRate = 100;
       const successRate = Math.min(100, rawRate);
       const doubleRate = Math.min(100, Math.max(0, rawRate - 100));
 
-      let consumedBinding = inheritSmithyBinding20260907(main, ...subs);
-      if (route === 'powder') {
+      await chargeGold(conn, userId, smithyFee.upgrade(star));
+      let consumedBinding = inheritSmithyBinding20260907(main);
+      {
         const need = powderNeed(card, star);
         if (!need) throw new Error('当前星级没有可用强化粉配置');
         if (await itemCount(conn, userId, need.itemId) < need.count) throw new Error('强化粉不足');
@@ -561,18 +565,6 @@ smithyAuthorityRouter20260907.post('/star-upgrade', async (req, res) => {
       }
 
       if (charmId) state.star.protections[key] = { itemId: charmId, level: charmLevel, charges: charmLevel };
-      const now = Date.now();
-      for (const sub of subs) {
-        await removeCard(conn, userId, sub.slotIndex);
-        const highTier = Number(sub.craftQuality || 1) >= 4;
-        state.star.escrow.push({
-          id: `${now}-${sub.slotIndex}-${Math.random().toString(36).slice(2)}`,
-          slot: sub,
-          consumedAt: now,
-          expiresAt: now + (highTier ? 5 : 3) * 24 * 60 * 60 * 1000,
-        });
-      }
-
       main.bound = Boolean(consumedBinding);
       await writeCardExtra(conn, userId, main);
 
@@ -626,8 +618,8 @@ smithyAuthorityRouter20260907.post('/star-upgrade', async (req, res) => {
         bound: Boolean(main.bound),
         pityActive: Boolean(state.star.pity[key]),
         message: dropped
-          ? `连续失败${failures}次，主卡降低1星；副卡已进入销毁层。`
-          : `升星失败(连续${failures}次)；副卡已进入销毁层。`,
+          ? `连续失败${failures}次，主卡降低1星。`
+          : `升星失败(连续${failures}次)。`,
       };
     });
     const response = await responseSnapshot(userId, result);
@@ -686,18 +678,7 @@ smithyAuthorityRouter20260907.post('/decompose', async (req, res) => {
       for (const entry of [...entries].sort((a, b) => b.index - a.index)) {
         const { index, slot, card } = entry;
         const quality = cardQuality(card);
-        const base = craftRules.decomposeBase[String(quality)] ?? craftRules.decomposeBase['1'];
-        // 2026-10-15 定案（与客户端 CardDecomposeSystem 对齐）：
-        //   保底 base.gem（现在 1 个）+ gemExtraChance 概率额外 +1；不再按底座品质无条件/固定 50% 加。
-        const extraChance = Math.max(0, Math.min(0.5, Number(base.gemExtraChance) || 0));
-        const craftBonus = Math.random() < extraChance ? 1 : 0;
-        const materialLevel = Math.min(4, Math.max(1, quality));
-        const material = LEVEL_CONFIG.get(materialLevel);
-        const piece = PIECE_BY_CARD.get(slot.cardId);
         const bound = Boolean(slot.bound);
-        const gem = int(base.gem) + craftBonus;
-        const pieceItemId = piece?.item_id ?? null;
-        const pieceCount = piece ? Math.max(1, Math.floor(Number(piece.need_num) / 4)) : 0;
 
         await removeCard(conn, userId, index);
         // 5 级卡（含更高）分解只给 5 级强化粉，不产 5 级羊皮纸/宝石。
@@ -707,12 +688,16 @@ smithyAuthorityRouter20260907.post('/decompose', async (req, res) => {
           rewards.powderCount += 1;
           continue;
         }
+        const material = LEVEL_CONFIG.get(quality);
+        const preview = decomposePreview(quality, PIECE_BY_CARD.get(slot.cardId));
+        const { pieceItemId } = preview;
+        const { gem, parchmentCount, pieceCount } = rollDecomposeRewards(preview);
         if (material?.gem) {
           await addItem(conn, userId, material.gem, gem, bound);
           rewards.gemId = material.gem;
           rewards.gem += gem;
         }
-        if (material?.parchment && Math.random() < (Number(base.parchmentChance) || 0)) {
+        if (material?.parchment && parchmentCount) {
           await addItem(conn, userId, material.parchment, 1, bound);
           rewards.parchmentId = material.parchment;
         }
@@ -726,7 +711,7 @@ smithyAuthorityRouter20260907.post('/decompose', async (req, res) => {
       const message = entries.length === 1
         ? `已分解「${String(entries[0].card.card_name || entries[0].slot.cardId)}」`
         : `已分解 ${entries.length} 张卡牌`;
-      return { rewards, message };
+      return { rewards, message: rewards.pieceCount ? `${message}，获得专属 DNA ×${rewards.pieceCount}` : message };
     });
     return res.json(await responseSnapshot(userId, result));
   } catch (error) {
@@ -747,6 +732,7 @@ smithyAuthorityRouter20260907.post('/material-combine', async (req, res) => {
       const ratioTable = craftMaterials.combineRatios?.[type];
       const ratio = Math.max(1, int(ratioTable?.[String(fromLevel)] ?? craftMaterials.combineRatio, 10));
       if (await itemCount(conn, userId, from[type]) < ratio) throw new Error(`需要 ${ratio} 个低级材料`);
+      await chargeGold(conn, userId, smithyFee.combine(fromLevel));
       const consumed = await consumeItemTracked(conn, userId, from[type], ratio);
       await addItem(conn, userId, to[type], 1, consumed.usedBound);
       return {

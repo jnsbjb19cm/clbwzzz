@@ -1,3 +1,4 @@
+import { mountRoomActions } from './RoomBattleActions.js';
 import {
   HAND_SLOT_COUNT,
   JUNGLE_ASSETS,
@@ -495,9 +496,10 @@ function enterPvpBattle(view) {
   if (view.cardInventory) view.cardInventory.__activeDeckGroup20260907 = deckGroup;
   const authoredDeck = view._pvpDeckTab === deckGroup ? normalizeDeck(view._pvpDeckSlots) : [];
   const deckSlots = normalizeDeck(authoredDeck.length ? authoredDeck : activeDeck.slots);
-  // 消费房间 dice「随机地图」选择（一次性，防止残留影响下一场默认黄沙）
-  const mapScene = typeof window !== 'undefined' ? window.__pvpMapScene : null;
-  if (typeof window !== 'undefined') window.__pvpMapScene = null;
+  // The starting snapshot can come from a different room after matchmaking.
+  const mapId = String(view.room.mapId ?? '4');
+  const mapScene = {2:'grass',4:'ice',7:'rock',8:'forest',9:'fire',10:'beach',11:'temple'}[mapId];
+  window.__pvpMapScene = null;
   view.roomBattleView?.destroy?.();
   view.roomBattleView = new BattleView(view.db, {
     cardInventory: view.cardInventory,
@@ -510,24 +512,7 @@ function enterPvpBattle(view) {
       deckSlots,
       // 组名必须跟着卡组一起走：保存时按它写回同一组，不再靠"当前选中组"猜。
       deckGroup,
-      // 2026-10-11 实测：房间选黄沙(7)，战场却是沙滩(10) → 「选 A 出 B」
-
-      // 根因：这里的 view.room 是**roll 之前的旧快照** ✗，房间真正的地图 id 在别处：
-
-      //   · view._roomState.mapId（实时房间状态）
-
-      //   · 房间按钮的 dataset.mapId（dice 处理器 syncMapType 会更新它）
-
-      //   · window.__pvpMapScene（场景 key，反查 id）
-
-      // → 按这个顺序取，最后才回退旧快照 / '4' ✔
-      mapId: (() => {
-        const sceneToId = { grass: '2', ice: '4', rock: '7', forest: '8', fire: '9', beach: '10', temple: '11' };
-        const fromState = view._roomState?.mapId ?? view.roomState?.mapId ?? null;
-        const fromButton = document?.querySelector?.(".dice-btn")?.dataset?.mapId ?? null;
-        const fromScene = sceneToId[String(mapScene || window?.__pvpMapScene || "")] ?? null;
-        return String(fromState ?? fromButton ?? fromScene ?? view.room.mapId ?? '4');
-      })(),
+      mapId,
       mapScene,
     },
     onNavigate: view.onNavigate,
@@ -570,8 +555,7 @@ function enterPvpBattle(view) {
     view.exitBattle();
   });
 
-  controls.append(settings, exit);
-  document.body.append(controls);
+  mountRoomActions(view, controls, settings, exit);
   view._pvpExitBtn = exit;
   view._pvpSettingsBtn = settings;
   view._pvpOverlayControls = controls;

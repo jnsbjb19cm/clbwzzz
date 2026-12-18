@@ -55,8 +55,15 @@ body .classic-bag-screen .bag-profile-stats {grid-column:2;display:flex;flex-dir
 body .classic-bag-screen .bag-profile-stats>div {display:block;border:0;padding:0;background:none}
 body .classic-bag-screen .bag-profile-stats dt {font-size:17px;color:#fff;text-shadow:1px 1px 2px #26330f,-1px -1px #526928}
 body .classic-bag-screen .bag-profile-stats dd {margin:4px 0;background:#e0e8b0;color:#465727;text-align:center;border:1px solid #a6b46a;border-radius:3px;font-size:14px}
-body .classic-bag-screen #bag-grid {grid-area:3/2/4/3;display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr))!important;grid-template-rows:repeat(6,minmax(0,1fr));align-content:stretch;gap:4px!important;padding:5px!important;overflow:hidden!important;height:100%!important;min-height:0!important;background:#929f42!important;border:3px solid #6f8025!important;border-radius:3px!important}
-body .classic-bag-screen #bag-grid.bag-grid-cards {grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:repeat(5,minmax(0,1fr))}
+body .classic-bag-screen #bag-grid {grid-area:3/2/4/3;display:grid!important;grid-template-columns:repeat(var(--bag-cols,8),minmax(0,1fr))!important;grid-template-rows:repeat(var(--bag-rows,6),minmax(0,1fr));align-content:stretch;gap:4px!important;padding:5px!important;overflow:hidden!important;height:100%!important;min-height:0!important;background:#929f42!important;border:3px solid #6f8025!important;border-radius:3px!important}
+body .classic-bag-screen #bag-grid .bag-slot:not(.card-bag-slot) {container-type:size}
+body .classic-bag-screen #bag-grid .bag-slot > .bag-slot-icon {
+  position:absolute;left:50%;top:50%;translate:-50% -50%;
+  width:64px;height:64px;place-content:center;scale:.78;
+}
+@supports (scale:calc(1px / 1px)) {
+  body .classic-bag-screen #bag-grid .bag-slot > .bag-slot-icon {scale:calc(76cqmin / 64px)}
+}
 body .classic-bag-screen #bag-grid .bag-slot {position:relative;width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;aspect-ratio:auto!important;padding:0!important;border:2px solid #e1e7b3!important;border-radius:0!important;box-shadow:inset 2px 2px 3px #42500b!important;background:#738818!important;overflow:hidden!important}
 body .classic-bag-screen #bag-grid .bag-slot[hidden] {display:none!important}
 body .classic-bag-screen #bag-grid .bag-slot.selected {outline:3px solid #ffdf48;outline-offset:-3px}

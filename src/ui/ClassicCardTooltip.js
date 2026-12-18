@@ -13,11 +13,17 @@ export function classicCardTooltipMarkup(card, instance = {}) {
   const starCount = 12;
   const title = instance.customName || formatCraftCardName(instance.craftQuality ?? 1, card.name);
   const nameColor = resolveCraftQuality(instance.craftQuality ?? 1).color;
+  const rawBinding = instance.isBound ?? instance.bound;
+  // Legacy owned cards default to bound; catalogue previews have no instance.
+  const bound = rawBinding == null ? instance.cardId != null : [true, 1, '1'].includes(rawBinding);
   const lines = value => wrapTooltipText(value).map(esc).join('<br>');
   const expires = instance.expiresAt ?? instance.expires_at;
   const expiry = expires ? `有效至：${new Date(expires).toLocaleDateString('zh-CN')}` : '永久有效';
   return `<div class="classic-tip-name" data-bitmap-text style="--tip-name-color:${nameColor}">${lines(`${title}[${card.quality}级卡]`)}</div>
-    <div class="classic-tip-stars" aria-label="${stars}星">${Array.from({length:starCount}, (_, i) => `<span class="${i < stars ? 'earned' : ''}">★</span>`).join('')}</div>
+    <div class="classic-tip-rating">
+      <div class="classic-tip-stars" aria-label="${stars}星">${Array.from({length:starCount}, (_, i) => `<span class="${i < stars ? 'earned' : ''}">${i < stars ? '★' : '☆'}</span>`).join('')}</div>
+      ${bound ? '<span class="classic-tip-bound">绑定</span>' : ''}
+    </div>
     <div class="classic-tip-stats" data-bitmap-text>攻击:${esc(formatBattleAmount(stats.atk))}<br>生命:${esc(formatBattleAmount(stats.hp))}<br>冷却时间:${esc(formatBattleAmount(stats.cd))}秒</div>
     <div class="classic-tip-trait" data-bitmap-text>${lines(`特技:${card.trait || card.desc || '暂无'}`)}</div>
     <div class="classic-tip-lore" data-bitmap-text>描述:<br>${lines(card.intro || card.flavor || '暂无描述')}</div>

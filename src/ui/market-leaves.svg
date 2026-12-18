@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 410">
+<defs>
+<linearGradient id="a" x2=".2" y2="1"><stop stop-color="#e4f38b"/><stop offset=".45" stop-color="#95bd37"/><stop offset="1" stop-color="#294a12"/></linearGradient>
+<g id="b" stroke="#293d0c" stroke-width="2"><path fill="url(#a)" d="M0 0Q7-29 49-6Q22 19 0 0"/><path fill="none" stroke="#eff697" d="M2-1Q23-6 41-6M14-4L21-11M21-5L31 0"/></g>
+<g id="c"><use href="#b" transform="rotate(-74)"/><use href="#b" transform="rotate(-23)"/><use href="#b" transform="rotate(23)"/><use href="#b" transform="rotate(68)"/><use href="#b" transform="rotate(130) scale(.75)"/></g>
+</defs>
+<path fill="none" stroke="#615220" stroke-width="8" d="M18 391Q1 351 36 292T24 179Q78 81 39 43Q144-7 157 36T233 52"/>
+<use href="#c" transform="translate(35 49) scale(1.4)"/><use href="#c" transform="translate(89 31) rotate(-22)"/><use href="#c" transform="translate(154 35) scale(.75)"/><use href="#c" transform="translate(27 105)"/><use href="#c" transform="translate(22 182) rotate(10) scale(.75)"/><use href="#c" transform="translate(36 297) rotate(135) scale(.8)"/><use href="#b" transform="translate(15 357) rotate(70)"/>
+</svg>

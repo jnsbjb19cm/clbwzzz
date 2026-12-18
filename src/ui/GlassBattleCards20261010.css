@@ -471,46 +471,52 @@ body .classic-bag-screen #bag-grid .card-bag-slot::before {
 }
 
 
-/* 2026-12-11：所有卡面费用数字统一成左侧那种白字深色描边+落影。 */
+/* 黑边向外扩，不吃掉 6、8、9 的白色笔画。阴影只落在字形上。 */
+body #app #hand, body #app #hand :is(button,.slot-cd,.slot-cost,.slot-cost b),
+body #app .game-container .skill-slot-cd, body .battle-hand-tooltip,
+body #app .game-room :is(.deck-slot-item,.v3-deck-slot,.v3-card-cost) {
+  font-family: SimSun, '宋体', 'Songti SC', serif !important;
+}
 body #hand .slot-cost,
 body #hand .slot-cost b,
+body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost,
 body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost b,
 body .game-room.room-deck-ui-v3 .v3-card-cost,
 body .game-room.room-rebuild .room-card-cost b,
 body .pvp-room-card .pvp-room-card-meta b,
 body .classic-bag-screen .reference-card-cost,
-body .card-cost {
-  color: #ffffff !important;
-  font-weight: 900 !important;
-  text-shadow:
-    -0.045em 0 #102028,
-    0.045em 0 #102028,
-    0 -0.045em #102028,
-    0 0.045em #102028,
-    -0.045em -0.045em #102028,
-    0.045em -0.045em #102028,
-    -0.045em 0.045em #102028,
-    0.045em 0.045em #102028,
-    0.085em 0.035em 0 #132020,
-    0.15em 0.055em 0.025em #101816ef,
-    0.20em 0.075em 0.07em #06100eb8 !important;
+body .game-room .room-card-resource-value,
+body .card-cost,
+body .game-container .top-ui:has(#hand) .res-num,
+body .top-ui .res-sun-num, body .top-ui .res-food-num {
+  color: #fffef9 !important;
+  font-family: SimSun, "宋体", "Songti SC", serif !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: max(1.5px,.155em) #090909 !important;
+  paint-order: stroke fill !important;
+  text-shadow: .068em .095em .025em #090909, .095em .12em .1em #0008 !important;
+}
+@supports not (paint-order: stroke fill) {
+  body #hand .slot-cost b,body .game-room .v3-card-cost,body .top-ui .res-num{
+    -webkit-text-stroke:0!important;
+    text-shadow:1px 1px #000,-1px 1px #000,1px -1px #000,-1px -1px #000,1px 2px 2px #000!important;
+  }
 }
 
-/* 2026-12-16：战斗手牌卡槽费用数字试验黑色描边（含字体外圈与字形轮廓）。 */
-body #hand .slot-cost,
-body #hand .slot-cost b,
-body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost,
-body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand .slot-cost b {
-  -webkit-text-stroke: .07em #000 !important;
+/* 战斗手牌单独加深数字外圈，先绘黑边再填字芯。 */
+body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand
+  .battle-hand-card :is(.slot-cost b, .slot-cd, .slot-state-badge) {
+  -webkit-text-stroke: clamp(3.5px, .22em, 5.5px) #000 !important;
   paint-order: stroke fill !important;
-  text-shadow:
-    -.05em 0 #000,
-    .05em 0 #000,
-    0 -.05em #000,
-    0 .05em #000,
-    -.05em -.05em #000,
-    .05em -.05em #000,
-    -.05em .05em #000,
-    .05em .05em #000,
-    0 .12em .09em rgba(0, 0, 0, .75) !important;
+  text-shadow: .068em .095em .025em #000, .095em .12em .1em #0008 !important;
+}
+@supports not (paint-order: stroke fill) {
+  body:is(.battle-immersive, .pvp-battle-active) .game-container #hand.reference-battle-hand.video-battle-hand.transparent-battle-hand
+    .battle-hand-card :is(.slot-cost b, .slot-cd, .slot-state-badge) {
+    -webkit-text-stroke: 0 !important;
+    text-shadow: -.1em 0 #000, .1em 0 #000, 0 -.1em #000, 0 .1em #000,
+      -.07em -.07em #000, .07em -.07em #000, -.07em .07em #000, .07em .07em #000,
+      .095em .12em .1em #0008 !important;
+  }
 }

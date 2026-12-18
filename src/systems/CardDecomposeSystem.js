@@ -1,4 +1,4 @@
-import craftRules from '../data/craftRules.json';
+import { decomposePreview, rollDecomposeRewards } from '../core/DecomposeRewards.js';
 
 const DECK_KEY = 'battle_deck_ids';
 
@@ -14,7 +14,6 @@ export class CardDecomposeSystem {
   constructor(db, materialRegistry) {
     this.db = db;
     this.materials = materialRegistry;
-    this.rules = craftRules.decomposeBase;
   }
 
   getDeckIds() {
@@ -36,6 +35,7 @@ export class CardDecomposeSystem {
       parchmentChance: 0,
       parchmentId: null,
       pieceItemId: null,
+      pieceChance: 0,
       pieceCount: 0,
       powderId: LEVEL5_POWDER_ITEM_ID,
       powderCount: Math.max(1, Math.trunc(Number(count) || 1)),
@@ -48,23 +48,12 @@ export class CardDecomposeSystem {
       // 与服务端 /player/smithy/decompose 保持一致：5 级卡只给 5 级强化粉。
       return CardDecomposeSystem.level5PowderReward(1);
     }
-    const base = this.rules[String(card.quality)] ?? this.rules['1'];
-    // 2026-10-15 定案（分解宝石方案乙）：
-    //   保底 1 个宝石；底座品质越高，额外 +1 的概率略高（但不再无条件 +1）。
-    //   羊皮纸概率保持不变（0.5）。
-    const extraChance = Math.max(0, Math.min(0.5, Number(base.gemExtraChance) || 0));
-    const craftBonus = Math.random() < extraChance ? 1 : 0;
     const piece = this.db.pieceTable.find((p) => p.card_id === card.id);
-    const matLevel = Math.min(4, Math.max(1, card.quality));
-    const gemId = this.materials.getMaterialId(matLevel, 'gem');
-    const parchmentId = this.materials.getMaterialId(matLevel, 'parchment');
+    const level = cardQuality(card);
     return {
-      gem: base.gem + craftBonus,
-      gemId,
-      parchmentChance: base.parchmentChance,
-      parchmentId,
-      pieceItemId: piece?.item_id ?? null,
-      pieceCount: piece ? Math.max(1, Math.floor(piece.need_num / 4)) : 0,
+      ...decomposePreview(level, piece),
+      gemId: this.materials.getMaterialId(level, 'gem'),
+      parchmentId: this.materials.getMaterialId(level, 'parchment'),
       powderId: null,
       powderCount: 0,
     };
@@ -78,23 +67,21 @@ export class CardDecomposeSystem {
     return { ok: true, slot, card, preview: this.preview(slot, card) };
   }
 
-  decompose(inventory, cardInventory, index) {
+  decompose(inventory, cardInventory, index, rng = Math.random) {
     const check = this.canDecompose(cardInventory, index);
     if (!check.ok) return check;
 
     const { slot, card, preview: pv } = check;
     cardInventory.removeAt(index);
 
+    const binding = { bound: Boolean(slot.bound) };
     if (pv.powderId && pv.powderCount > 0) {
-      inventory.addItem(pv.powderId, pv.powderCount);
+      inventory.addItem(pv.powderId, pv.powderCount, binding);
     } else {
-      if (pv.gemId) inventory.addItem(pv.gemId, pv.gem);
-      if (pv.parchmentId && Math.random() < pv.parchmentChance) {
-        inventory.addItem(pv.parchmentId, 1);
-      }
-      if (pv.pieceItemId && pv.pieceCount > 0) {
-        inventory.addItem(pv.pieceItemId, pv.pieceCount);
-      }
+      Object.assign(pv, rollDecomposeRewards(pv, rng));
+      if (pv.gemId) inventory.addItem(pv.gemId, pv.gem, binding);
+      if (pv.parchmentId && pv.parchmentCount) inventory.addItem(pv.parchmentId, pv.parchmentCount, binding);
+      if (pv.pieceCount) inventory.addItem(pv.pieceItemId, pv.pieceCount, binding);
     }
 
     return {

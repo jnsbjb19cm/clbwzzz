@@ -6,6 +6,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { grantPlayerExp } from '../../src/core/PlayerProgression.js';
 import { readPlayerItems20260908 } from '../domain/playerInventoryAuthority20260908.js';
 import { readCardInventory } from './cardInventoryPersistence20260906.js';
+import { fairTaskCount } from './activityCenterAuthority20261215.js';
 
 export const questRewardAuthorityRouter20260908 = Router();
 questRewardAuthorityRouter20260908.use(requireAuth);
@@ -230,6 +231,9 @@ questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res)
     if (req.body?.period && req.body.period !== period) throw new Error('任务周期已更新，请刷新任务列表后重试');
     const definition = findQuestReward(category, questId);
     if (!definition) throw new Error('任务不存在');
+    if (definition.event === 'fair_stamp' && await fairTaskCount(userId,category,period) < definition.goal) {
+      throw new Error('游园印章还不够，请先完成活动');
+    }
     const reward = normalizeReward(definition);
 
     await withTransaction(async (conn) => {

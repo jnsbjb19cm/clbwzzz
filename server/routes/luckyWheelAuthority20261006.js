@@ -16,9 +16,11 @@ import { createRequire } from 'node:module';
 import { pickExactTierCard } from '../../src/core/CardEgg.js';
 import { config } from '../config.js';
 import { db, withTransaction } from '../database.js';
+import { deliverRewardParcel } from '../domain/mailDelivery.js';
+import { announceWheelJackpot } from '../socket/SystemAnnouncementService.js';
 import { requireAuth } from '../middleware/auth.js';
 import {
-  DAILY_FREE_SPINS, WHEEL_TASKS, WEIGHT_TOTAL,
+  DAILY_FREE_SPINS, WHEEL_TASKS, WEIGHT_TOTAL, WHEEL_SPIN_MS,
   pickWheelPrize, resolveWheelPrize,
 } from '../../src/data/LuckyWheelPrizes.js';
 
@@ -90,17 +92,31 @@ async function ensureTable() {
   if (!readyPromise) {
     readyPromise = (async () => {
       await db.run(luckyWheelSchemaSql());
+      await db.run(`CREATE TABLE IF NOT EXISTS lucky_wheel_receipts (
+        user_id BIGINT NOT NULL, request_id VARCHAR(64) NOT NULL, result_json TEXT NOT NULL,
+        created_ms BIGINT NOT NULL, PRIMARY KEY (user_id, request_id)
+      )`);
     })().catch((error) => { readyPromise = null; throw error; });
   }
   return readyPromise;
 }
 
-async function readState(userId, client = db, { forUpdate = false } = {}) {
+// 所有次数读写共用同一连接。先锁定玩家，避免首次抽奖、跨日和领任务互相重置。
+async function withWheel(userId, action) {
+  await ensureTable();
+  return withTransaction(async conn => {
+    const lock = config.db.client === 'mysql' ? ' FOR UPDATE' : '';
+    const player = await conn.get('SELECT nickname FROM player_profiles WHERE user_id=?' + lock, [userId]);
+    if (!player) throw new Error('角色不存在');
+    return action(conn, await readState(conn, userId), player);
+  });
+}
+
+async function readState(conn, userId) {
   const today = todayKey();
-  const lock = forUpdate && config.db.client === 'mysql' ? ' FOR UPDATE' : '';
-  const row = await client.get(`SELECT * FROM player_lucky_wheel_20261006 WHERE user_id=?${lock}`, [userId]);
+  const row = await conn.get('SELECT * FROM player_lucky_wheel_20261006 WHERE user_id=?', [userId]);
   if (!row || row.date_key !== today) {
-    await client.run(
+    await conn.run(
       luckyWheelResetSql(),
       config.db.client === 'mysql' ? [userId, today, '[]', today, '[]'] : [userId, today, '[]'],
     );
@@ -120,29 +136,29 @@ function spinsLeftOf(state) {
   return Math.max(0, DAILY_FREE_SPINS + state.extraSpins - state.usedToday);
 }
 
-async function grantItem(conn, userId, itemId, count) {
-  const id = Number(itemId);
-  const amount = Math.max(0, Math.floor(Number(count) || 0));
-  if (!Number.isInteger(id) || id <= 0 || !amount) return;
-  const row = await conn.get('SELECT count FROM player_items WHERE user_id=? AND item_id=? AND is_bound=0', [userId, id]);
-  if (row) await conn.run('UPDATE player_items SET count=count+? WHERE user_id=? AND item_id=? AND is_bound=0', [amount, userId, id]);
-  else await conn.run('INSERT INTO player_items(user_id,item_id,count,is_bound) VALUES(?,?,?,0)', [userId, id, amount]);
-}
-
-async function grantCard(conn, userId, cardId, star, craftQuality) {
-  const bag = await conn.get('SELECT slot_count AS slotCount FROM player_card_bags WHERE user_id=?', [userId]);
-  const slotCount = Math.max(1, Math.min(500, Number(bag?.slotCount) || 200));
-  const rows = await conn.all('SELECT slot_index AS slotIndex FROM player_cards WHERE user_id=?', [userId]);
-  const occupied = new Set(rows.map((row) => Number(row.slotIndex)));
-  let slotIndex = -1;
-  for (let index = 0; index < slotCount; index += 1) {
-    if (!occupied.has(index)) { slotIndex = index; break; }
+async function grantPrize(conn, userId, prize) {
+  if (prize.kind === 'currency') {
+    const column = {gem: 'diamond', honor: 'honor', gold: 'gold'}[prize.currency];
+    if (!column || !Number.isSafeInteger(prize.amount) || prize.amount <= 0) throw new Error('货币奖励配置异常');
+    const result = await conn.run(`UPDATE player_profiles SET ${column}=${column}+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?`, [prize.amount, userId]);
+    if (Number(result.changes ?? result.affectedRows) !== 1) throw new Error('奖励未入账');
+    return { type: 'currency', currency: prize.currency, amount: prize.amount, delivery: 'wallet' };
   }
-  if (slotIndex < 0) throw new Error('卡牌背包已满，先清理再来抽');
-  await conn.run(
-    'INSERT INTO player_cards(user_id,slot_index,card_id,star,craft_quality) VALUES(?,?,?,?,?)',
-    [userId, slotIndex, Number(cardId), Math.max(0, Number(star) || 0), Math.max(2, Math.min(5, Number(craftQuality) || 2))],
-  );
+
+  let parcel;
+  if (prize.kind === 'card') {
+    const cardId = pickCardOfQuality(prize.cardQuality);
+    if (!cardId) throw new Error('该等级卡池为空，次数没有消耗');
+    parcel = {kind: 'card', cardId, star: prize.star, craftQuality: 5};
+  } else if (prize.kind === 'item' && Number.isSafeInteger(prize.itemId) && prize.itemId > 0
+      && Number.isSafeInteger(prize.count) && prize.count > 0) {
+    parcel = {kind: 'item', itemId: prize.itemId, count: prize.count};
+  } else {
+    throw new Error('奖池配置异常');
+  }
+  const delivery = await deliverRewardParcel(conn, userId, parcel, '幸运大转盘奖励');
+  const {kind, ...details} = parcel;
+  return {type: kind, ...details, delivery};
 }
 
 /** 从卡池里挑一张指定品质的卡（复用卡蛋那套规则，保证抽到的是真卡） */
@@ -157,8 +173,7 @@ function pickCardOfQuality(quality) {
 
 luckyWheelAuthorityRouter20261006.get('/lucky-wheel/state', async (req, res) => {
   try {
-    await ensureTable();
-    const state = await readState(req.user.id);
+    const state = await withWheel(req.user.id, (_conn, current) => current);
     return res.json({
       dateKey: state.dateKey,
       spinsLeft: spinsLeftOf(state),
@@ -178,9 +193,7 @@ luckyWheelAuthorityRouter20261006.post('/lucky-wheel/claim-task', async (req, re
   const task = TASK_BY_ID.get(taskId);
   if (!task) return res.status(400).json({ message: '没有这个转盘任务' });
   try {
-    await ensureTable();
-    const result = await withTransaction(async (conn) => {
-      const state = await readState(req.user.id, conn, { forUpdate: true });
+    const result = await withWheel(req.user.id, async (conn, state) => {
       if (state.claimedTasks.includes(taskId)) return { already: true, ...state };
       const claimed = [...state.claimedTasks, taskId];
       // 服务端硬上限：不管客户端怎么说，总次数不会超过 免费 + 任务总数
@@ -204,47 +217,46 @@ luckyWheelAuthorityRouter20261006.post('/lucky-wheel/claim-task', async (req, re
 });
 
 luckyWheelAuthorityRouter20261006.post('/lucky-wheel/spin', async (req, res) => {
+  const userId = req.user.id;
+  const requestId = req.body?.requestId;
+  if (requestId != null && (typeof requestId !== 'string' || !/^[\w-]{8,64}$/.test(requestId))) {
+    return res.status(400).json({message: '抽奖编号无效'});
+  }
   try {
-    await ensureTable();
-    const outcome = await withTransaction(async (conn) => {
-      const state = await readState(req.user.id, conn, { forUpdate: true });
+    const outcome = await withWheel(userId, async (conn, state, player) => {
+      // 回包丢失时原样重放，不能再扣一次、换奖或重复广播。
+      if (requestId) {
+        const receipt = await conn.get('SELECT result_json FROM lucky_wheel_receipts WHERE user_id=? AND request_id=?', [userId, requestId]);
+        if (receipt) return {data: {...JSON.parse(receipt.result_json), spinsLeft: spinsLeftOf(state), usedToday: state.usedToday}};
+      }
       if (spinsLeftOf(state) <= 0) throw new Error('今天没有抽奖次数了，做转盘任务可以加次数');
-
-      // 服务端抽奖：权重在服务端，客户端改不了
       const sector = pickWheelPrize();
       const prize = resolveWheelPrize(sector);
       if (!prize) throw new Error('奖池配置异常');
-
-      let granted = null;
-      if (prize.kind === 'item') {
-        await grantItem(conn, req.user.id, prize.itemId, prize.count);
-        granted = { type: 'item', itemId: Number(prize.itemId), count: Number(prize.count) };
-      } else if (prize.kind === 'currency') {
-        const column = prize.currency === 'gem' ? 'diamond' : prize.currency === 'honor' ? 'honor' : 'gold';
-        await conn.run(`UPDATE player_profiles SET ${column}=${column}+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?`, [Number(prize.amount) || 0, req.user.id]);
-        granted = { type: 'currency', currency: prize.currency, amount: Number(prize.amount) || 0 };
-      } else if (prize.kind === 'card') {
-        const cardId = pickCardOfQuality(prize.cardQuality);
-        if (!cardId) throw new Error('该等级卡池为空，抽奖已取消（次数没有消耗）');
-        await grantCard(conn, req.user.id, cardId, prize.star, 5);
-        granted = { type: 'card', cardId: Number(cardId), star: Number(prize.star) || 0, craftQuality: 5 };
+      const granted = await grantPrize(conn, userId, prize);
+      await conn.run('UPDATE player_lucky_wheel_20261006 SET used_today=used_today+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [userId]);
+      const data = {
+        sectorId: sector.id, label: prize.label, desc: prize.desc ?? '',
+        tier: sector.tier, tierName: prize.tierName ?? null, granted,
+        spinsLeft: spinsLeftOf(state) - 1, usedToday: state.usedToday + 1,
+      };
+      if (requestId) {
+        const now = Date.now();
+        await conn.run('DELETE FROM lucky_wheel_receipts WHERE user_id=? AND created_ms<?', [userId, now - 7 * 86400000]);
+        await conn.run('INSERT INTO lucky_wheel_receipts(user_id,request_id,result_json,created_ms) VALUES(?,?,?,?)',
+          [userId, requestId, JSON.stringify(data), now]);
       }
-
-      await conn.run('UPDATE player_lucky_wheel_20261006 SET used_today=used_today+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [req.user.id]);
-      return { state: { ...state, usedToday: state.usedToday + 1 }, sector, prize, granted };
+      return {data, winner: sector.tier === 'rare' ? player.nickname : null};
     });
 
-    const state = outcome.state;
-    return res.json({
-      sectorId: outcome.sector.id,
-      label: outcome.prize.label,
-      desc: outcome.prize.desc ?? '',
-      tier: outcome.prize.tier ?? outcome.sector.tier,
-      tierName: outcome.prize.tierName ?? null,
-      granted: outcome.granted,
-      spinsLeft: spinsLeftOf(state),
-      usedToday: state.usedToday,
-    });
+    // 仅在提交成功后定时播报，关闭面板、掉线均不依赖客户端回调。
+    if (outcome.winner != null) {
+      const {granted, label} = outcome.data;
+      const card = granted.type === 'card' && cardRows.find(row => Number(row.card_id) === granted.cardId);
+      const reward = card ? `完美 ${granted.star} 星·${card.card_name}` : label;
+      setTimeout(() => announceWheelJackpot(userId, outcome.winner, reward), WHEEL_SPIN_MS + 500).unref?.();
+    }
+    return res.json(outcome.data);
   } catch (error) {
     return res.status(400).json({ message: error?.message || '抽奖失败' });
   }

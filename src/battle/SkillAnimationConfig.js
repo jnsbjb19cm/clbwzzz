@@ -76,6 +76,14 @@ export function getSkillVisualDuration(skillId, fallback = 0.9) {
   return onePass;
 }
 
+// 持续地形从起手开始显示，直到伤害场结束。动画自身的循环周期仍由素材决定。
+export function getCastVisualDuration(skillId, effect) {
+  if (effect?.kind === 'fire_wall') {
+    return getSkillResolutionDelay(skillId) + Number(effect.duration);
+  }
+  return getSkillVisualDuration(skillId);
+}
+
 /**
  * 全屏技能（陨石雨 517、暴风雪 503、致命诅咒 539 等）的方向表现。
  *

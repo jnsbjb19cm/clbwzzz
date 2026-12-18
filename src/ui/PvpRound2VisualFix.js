@@ -13,7 +13,7 @@ import {
 import { drawFullScreenSkillFx } from '../battle/SkillAnimPlayer.js';
 
 import { audio } from '../core/AudioManager.js';
-import { getSkillEffect } from '../core/SkillRegistry.js';
+
 import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpRound2VisualFix');
@@ -30,14 +30,7 @@ const FULL_SCREEN_SKILL_KINDS = new Set([
   'thunderstorm',
   'firebird',
 ]);
-const ALLY_SKILL_KINDS = new Set([
-  'heal_all_allies',
-  'heal_hero',
-  'invuln_all_allies',
-  'buff_atk_allies',
-  'buff_max_hp',
-  'sacred_revival',
-]);
+
 
 function finite(value, fallback = 0) {
   const number = Number(value);
@@ -173,54 +166,7 @@ function applySnapshotDeltas(view, snapshot) {
   view.__pvpRound2SnapshotReady = true;
 }
 
-function eventId(event) {
-  return String(event?.id ?? `${event?.team}:${event?.skillId}:${event?.startedAt ?? event?.applyAt ?? 0}`);
-}
-
-function findFxForEvent(view, event) {
-  const id = eventId(event);
-  const effects = view.engine?.skillFx ?? view.engine?.skillEffects ?? [];
-  return [...effects].reverse().find((fx) =>
-    String(fx.pvpEventId ?? '') === id || (
-      Number(fx.skillId) === Number(event.skillId)
-      && !fx.__pvpRound2AnchorChecked
-    ));
-}
-
-function anchorSkillEffectToCard(view, event) {
-  if (!event?.target || !view.engine) return;
-  const fx = findFxForEvent(view, event);
-  if (!fx) return;
-  fx.__pvpRound2AnchorChecked = true;
-  if (fx.fullScreen || FULL_SCREEN_SKILL_KINDS.has(fx.kind)) return;
-
-  const effect = getSkillEffect(Number(event.skillId));
-  const casterIsLocal = String(event.team || 'blue') === String(view.pvp?.team || 'blue');
-  const casterTeam = casterIsLocal ? 'player' : 'enemy';
-  const desiredTeam = ALLY_SKILL_KINDS.has(effect?.kind)
-    ? casterTeam
-    : (casterTeam === 'player' ? 'enemy' : 'player');
-  const lane = finite(event.target.lane);
-  const col = localCol(view, event.target.col);
-  const candidates = (view.engine.units ?? [])
-    .filter((unit) => unit.alive && unit.team === desiredTeam)
-    .map((unit) => ({
-      unit,
-      distance: Math.abs(finite(unit.lane) - lane) + Math.abs(finite(unit.col) - col),
-    }))
-    .sort((a, b) => a.distance - b.distance);
-  const target = candidates[0]?.distance <= 1.1 ? candidates[0].unit : null;
-  if (target) {
-    fx.lane = target.lane;
-    fx.col = target.col;
-    fx.__pvpAnchoredUnitUid = target.uid;
-  }
-}
-
-function processVisualEvents(view, events = []) {
-  for (const event of events) anchorSkillEffectToCard(view, event);
-}
-
+// 施法时已将目标格转换到本方视角。战场快照只更新单位，不能再把技能吸附到单位身上。
 function alignPvpBattlefield(view, root) {
   if (!view?.pvp) return;
   const wrap = root?.querySelector?.('.battle-game-wrap');
@@ -252,18 +198,16 @@ function installForView(view) {
     view.__pvpRound2SnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => {
       queueMicrotask(() => {
         applySnapshotDeltas(view, snapshot);
-        processVisualEvents(view, snapshot.visualEvents ?? []);
+
       });
     });
     view.__pvpRound2FinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
       queueMicrotask(() => {
         applySnapshotDeltas(view, snapshot);
-        processVisualEvents(view, snapshot.visualEvents ?? []);
+
       });
     });
-    view.__pvpRound2SkillUnsub = view.pvpSocket.on('pvp:authority:skill-cast', (event) => {
-      queueMicrotask(() => anchorSkillEffectToCard(view, event));
-    });
+
   }
 
   requestAnimationFrame(() => {
@@ -276,10 +220,10 @@ function installForView(view) {
 function cleanupForView(view) {
   view.__pvpRound2SnapshotUnsub?.();
   view.__pvpRound2FinishedUnsub?.();
-  view.__pvpRound2SkillUnsub?.();
+
   view.__pvpRound2SnapshotUnsub = null;
   view.__pvpRound2FinishedUnsub = null;
-  view.__pvpRound2SkillUnsub = null;
+
   view.__pvpRound2VisualInstalled = false;
 }
 

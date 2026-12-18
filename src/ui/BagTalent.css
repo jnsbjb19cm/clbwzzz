@@ -1,0 +1,36 @@
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-profile.showing-tree{display:none!important}
+body .classic-bag-screen .bag-talent-mount:not([hidden]){
+  grid-area:3/1/6/2;min-height:0;min-width:0;position:relative;display:block;
+  & .talent-page.talent-tree-v2{position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;max-width:none!important;margin:0!important;background:none!important;padding:0!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+  & .talent-tree-v2 :is(.classic-talent-tabs,.talent-title,#talent-back-bag,.talent-equipped,.talent-pool,.talent-legend,.talent-zone-label,.talent-main-rail,.classic-talent-node>strong,.classic-talent-node>small){display:none!important}
+  & .talent-tree-v2 :is(.talent-header,.talent-header-actions){display:contents!important}
+  & .talent-tree-v2 .talent-points{position:absolute;top:2%;right:2.2%;width:12cqw!important;min-width:0!important;max-width:28%!important;z-index:4;pointer-events:none;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:.24cqw!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important}
+  & .talent-tree-v2 .talent-points>span{display:flex;width:auto!important;min-width:0!important;flex-direction:row-reverse;justify-content:space-between;gap:.7cqw;padding:0;background:none;border:0}
+  & .talent-tree-v2 .talent-points :is(b,small){color:#ffcf61!important;font:bold 1.23cqw/1.18 'Microsoft YaHei',sans-serif!important;text-shadow:1px 1px 2px black}
+  & .talent-tree-v2 .talent-tree-panel{position:relative!important;width:100%!important;height:100%!important;display:grid!important;grid-template-columns:1fr 1fr!important;grid-template-rows:84% 12%!important;gap:2% 3%!important;min-height:0!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+  & .talent-tree-v2 #talent-tree-viewport{grid-area:1/1/2/3;position:relative;min-height:0!important;height:100%!important;width:100%!important;box-sizing:border-box;overflow:hidden!important;border:3px solid #604514!important;border-radius:6px!important;background:repeating-radial-gradient(circle at 50% 50%,#db895707 0 2px,transparent 2px 15px),radial-gradient(ellipse,#764124,#361c12 69%,#1a0b07)!important;box-shadow:inset 0 0 1.7cqw #0009,0 0 0 1px #f6e095}
+  & .talent-tree-v2 #talent-tree-board{background:transparent!important}
+  & #talent-tree-board .classic-talent-node{width:78px!important;height:78px!important;border:4px solid #ecbe6c!important;box-shadow:inset 0 0 0 4px #35220b,0 4px 7px #170800!important}
+  & #talent-tree-board .classic-talent-node.minor{width:54px!important;height:54px!important}
+  & #talent-tree-board .classic-talent-node.locked{filter:grayscale(.94) brightness(.88);opacity:.94}
+  & #talent-tree-board .classic-talent-node.available{outline:4px solid #c9ff5c;box-shadow:0 0 15px #fdff49!important}
+  & #talent-tree-board .talent-link{stroke:#d0ae7e!important;stroke-width:9px!important;opacity:.88}
+  & #talent-tree-board .talent-link.unlocked{stroke:#ffcd3e!important}
+  & .talent-tree-v2 .talent-camera-controls{position:absolute;inset:1.5% auto auto 1.4%;padding:.3cqw;display:flex;gap:.22cqw}
+  & .talent-camera-controls button{width:auto!important;min-width:2.1cqw!important;height:2.2cqw!important;padding:0 .32cqw!important;font-size:1.05cqw!important;line-height:1!important}
+  & .talent-tree-v2 #talent-tip{position:absolute;inset:auto .6cqw 16.5% .6cqw;z-index:3;pointer-events:none;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:0;margin:0;text-align:center;color:#f3cd8e;font:1.07cqw/1.45 'Microsoft YaHei',sans-serif}
+  & .talent-tree-v2 #talent-hover-card{display:none!important;position:absolute!important;inset:auto 0 0 0!important;z-index:6;box-sizing:border-box;pointer-events:none;background:#251908!important;color:#fff4cf;border:.16cqw solid #bc8728;border-radius:.5cqw;min-height:15%!important;height:auto!important;max-height:none!important;padding:.4cqw .9cqw!important;overflow:visible}
+  & .talent-tree-v2 #talent-hover-card.visible{display:block!important}
+  & #talent-hover-card :is(strong,p,small){display:inline;margin:0 .65cqw 0 0;font:1.2cqw/1.3 'Microsoft YaHei',sans-serif}
+  & #talent-hover-card strong{font-weight:bold;color:#ffce50}
+  & .talent-tree-v2 :is(#talent-reset,.talent-open-skills){position:static!important;grid-row:2;align-self:center;width:100%!important;min-height:0!important;height:90%!important;padding:0!important;border:2px solid #734600!important;border-radius:.8cqw!important;background:linear-gradient(#fffcbc,#ffda55 40%,#df8e21 55%,#fabc48)!important;color:#fffaca!important;text-shadow:0 1px 2px #693007,1px 0 2px #653801;box-shadow:inset 0 0 .3cqw #fffcb3,0 .2cqw .3cqw #50410588;font:bold 1.65cqw/1 'Microsoft YaHei',sans-serif!important}
+  & .talent-tree-v2 button.talent-open-skills{border-color:#496109!important;background:linear-gradient(#f0ffb4,#accc4c 40%,#79a12e 55%,#aacc45)!important}
+}
+@media (min-width:760px) {
+  body .jungle-bag-workbench.classic-bag-screen .classic-bag-section-tabs:has([data-bag-section]) {
+    align-self:stretch!important;overflow:visible!important;max-height:none!important;
+  }
+  body .jungle-bag-workbench.classic-bag-screen .classic-bag-section-tabs button[data-bag-section] {
+    display:grid!important;place-items:center;height:4.05cqw!important;max-height:none!important;min-height:0!important;
+  }
+}

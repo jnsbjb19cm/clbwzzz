@@ -48,9 +48,8 @@ const GEM_LEVEL_BY_ITEM_ID = Object.freeze({
 
 export function getCraftMaterialImage(itemId) {
   const id = Number(itemId);
-  // 2026-10-10（：「你根本没改，你现在的还是原来的一个4级通用DNA图标、一个3级DNA通用图标」）：
-  // **这就是真因** —— 专属 DNA（30001~30058，如 带刀侍卫DNA=30015）以前在这里就被这张常量图拦下了，
-  // 返回的是"通用 DNA webp"，所以背包里永远显示通用图，图集里那张**专属图**根本没机会用上。
+  // 2026-10-10
+  // 返回的是"通用 DNA webp"，所以背包里永远显示通用图
   // 现在专属 DNA 一律返回 null，让调用方继续往下走，命中图集 ITEM_ATLAS 里 300xx 的专属图标。
   const dna = cardDnaItem(id);
   if (dna) return null;

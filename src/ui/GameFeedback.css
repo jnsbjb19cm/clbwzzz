@@ -1,0 +1,10 @@
+#game-feedback-status,.game-feedback-confirm {
+  box-sizing:border-box;max-width:90vw;color:#fff6ca;background:#183e32;border:2px solid #d9ba68;
+  box-shadow:0 6px 24px #06160f70;border-radius:12px;font:600 16px/1.6 "Microsoft YaHei",sans-serif;
+}
+#game-feedback-status {position:fixed;z-index:2147483647;left:50%;top:12%;transform:translateX(-50%);padding:8px 22px;pointer-events:none}
+.game-feedback-confirm {width:350px;padding:20px;text-align:center;margin:auto}
+.game-feedback-confirm::backdrop {background:#021b198c}
+.game-feedback-confirm p {margin:0 0 18px;overflow-wrap:anywhere}
+.game-feedback-confirm button {padding:6px 22px;margin:0 6px;border-radius:8px;background:#336452;color:#fff;border:1px solid #8fae7a;cursor:pointer;font:inherit}
+.game-feedback-confirm button[value=yes] {background:#ffd16c;color:#543014;border-color:#ffedb5}

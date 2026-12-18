@@ -50,7 +50,7 @@ for (const q of levelSide) {
 const giftSide = side.slice(22, 27);
 assert.equal(giftSide.length, 5, '新号领卡牌支线应有 5 条');
 assert.deepEqual(giftSide.map((q) => q.name), [
-  '前线补员 · 花生射手', '巡逻搭档 · 大耳怪', '园艺练习 · 地刺', '救护补给 · 蒲公英医生', '扎稳阵脚 · 寒冰椰子',
+  '前线补员 · 花生射手', '巡逻搭档 · 大耳怪', '园艺练习 · 巨头怪', '救护补给 · 稻草人', '扎稳阵脚 · 寒冰椰子',
 ]);
 for (const q of giftSide) {
   assert.equal(q.cards.length, 1, `${q.id} 应只发一张卡`);

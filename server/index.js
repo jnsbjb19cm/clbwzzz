@@ -1,3 +1,4 @@
+import { expireMail } from './domain/mailDelivery.js';
 import { serveClientBundles } from './clientBundles.js';
 import { AUTHORITY_TRANSPORT_OPTIONS } from './socket/AuthorityTransportOptions.js';
 import http from 'node:http';
@@ -44,9 +45,10 @@ import { storageAuthorityRouter20261009 } from './routes/storageAuthority2026100
 import { socialFriendFixRouter } from './routes/socialFriendFix20260905.js';
 import { socialRouter } from './routes/social.js';
 import { guildUpgradeAuthorityRouter20260907 } from './routes/guildUpgradeAuthority20260907.js';
+import { mailRouter } from './routes/mail.js';
 import { guildRouter } from './routes/guild.js';
 import { guildWarehouseGridRouter } from './routes/guildWarehouseGrid.js';
-import { auctionRouter } from './routes/auction.js';
+import { auctionRouter, returnExpiredListings } from './routes/auction.js';
 import { getPvpCardDb } from './battle/PvpCardDb.js';
 import { installPvpGameplayFinal } from './battle/PvpGameplayInstall.js';
 import { installPvpCombatPolishFinal } from './battle/PvpCombatPolishFinal.js';
@@ -142,6 +144,7 @@ app.use('/api/player/smithy', smithyAuthorityRouter20260907);
 app.use('/api/player', burrowAuthorityRouter20261010);
 app.use('/api/player', playerRouter);
 app.use('/api/player', materialRefillRouter);
+app.use('/api/mail', mailRouter);
 app.use('/api/social', socialFriendFixRouter);
 app.use('/api/social', socialSearchFixRouter);
 app.use('/api/social', socialRouter);
@@ -149,6 +152,7 @@ app.use('/api/guild', guildUpgradeAuthorityRouter20260907);
 app.use('/api/guild', guildWarehouseGridRouter);
 app.use('/api/guild', guildRouter);
 app.use('/api/auction', auctionRouter);
+setInterval(() => returnExpiredListings().catch(error => console.error('[auction] 退回超时寄售失败', error)), 60_000).unref();
 
 /**
  * 2026-10-09：仓库根目录 resources/ 不在 Vite 的 publicDir（那是 assets/），
@@ -230,6 +234,8 @@ function lanIPv4List() {
 }
 
 // 显式绑定 0.0.0.0，确保同局域网/跨机可访问（不只是本机）。
+// 离线玩家也会收到退件。进入邮箱时另做即时检查。
+setInterval(() => expireMail().catch(error => console.error('[mail] 退件失败', error)), 60000).unref();
 server.listen(config.port, '0.0.0.0', () => {
   const distReady = fs.existsSync(indexHtml);
   console.log(`[clbwzzz] server listening on http://localhost:${config.port}`);

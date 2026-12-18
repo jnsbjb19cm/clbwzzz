@@ -5443,7 +5443,10 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
   display: flex; gap: 10px; align-items: flex-start; color: #355c12; cursor: pointer;
 }
 .room-rule-row.disabled { opacity: .65; cursor: not-allowed; }
-.room-rule-row small { color: #7a8555; }
+.room-rule-row small { color: #536333; }
+.room-rule-modal-box .room-rule-row + .room-rule-row { margin-top:10px; }
+.room-rule-modal-box div.room-rule-row { cursor:default; background:#d6e6bd; border:1px solid #a4bd75; border-radius:8px; padding:8px 12px; }
+.room-rule-modal-box div.room-rule-row b { color:#526322; }
 .room-rule-modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
 /* 房间内聊天输入行 */
 .room-chat-input-box {

@@ -110,8 +110,8 @@ async function readInstanceRows(userId, conn = db) {
   }));
 }
 
-export async function readCardInventory(userId) {
-  const snapshot = await getPlayerSnapshot(userId);
+export async function readCardInventory(userId, base = null) {
+  const snapshot = base ?? await getPlayerSnapshot(userId);
   if (!snapshot) return null;
   const extras = await db.all(`
     SELECT slot_index AS slotIndex, state_json AS stateJson

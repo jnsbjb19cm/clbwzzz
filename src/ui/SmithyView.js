@@ -1,3 +1,7 @@
+import './ForgeBench.css';
+import { cardCategoryUrl } from './CardCategoryVisual.js';
+import { usesFoodCost } from '../battle/BattleConfig.js';
+import { smithyFee } from '../core/SmithyFees.js';
 import { showSmithyStar } from './SmithyStarReveal.js';
 import {
   formatCraftCardName,
@@ -10,8 +14,8 @@ import craftRules from '../data/craftRules.json';
 
 const CRAFT_NEED = craftRules.materialsPerCraft;
 import { CardStrengthenSystem } from '../systems/CardStrengthenSystem.js';
-import { REVERSE_CARD_ID, StarUpgradeSystem } from '../systems/StarUpgradeSystem.js';
-import { CardDecomposeSystem, LEVEL5_POWDER_ITEM_ID } from '../systems/CardDecomposeSystem.js';
+import { REVERSE_CARD_ID, StarUpgradeSystem, MAX_CARD_STAR } from '../systems/StarUpgradeSystem.js';
+import { CardDecomposeSystem } from '../systems/CardDecomposeSystem.js';
 import { MaterialCombineSystem } from '../systems/MaterialCombineSystem.js';
 import { audio } from '../core/AudioManager.js';
 import { bindClassicChat, classicBroadcastMarkup, classicChatMarkup } from './ClassicCityChrome.js';
@@ -131,8 +135,7 @@ export class SmithyView {
     this.materialSys = new MaterialCombineSystem(itemDb.craftRegistry);
     this.targetCardId = this.craftSys.getCraftableCards()[0]?.id ?? null;
     this.cardIndex = initialCardIndex ?? -1;
-    this._starMainIdx = -1;
-    this._starSubIdxs = [];
+    this._starMainIdx = this.tab === 'strengthen' ? this.cardIndex : -1;
     this._starConsecFails = 0;
     this._starCharmId = null;
     this.useCharm = false;
@@ -182,6 +185,7 @@ export class SmithyView {
       btn.addEventListener('click', () => {
         audio.playSfx('click');
         this.tab = btn.dataset.tab;
+        root.querySelector('#smithy-toast')?.classList.add('hidden');
         this.renderBody(root);
       });
     });
@@ -288,12 +292,79 @@ export class SmithyView {
     });
   }
 
-  /** 升星系统 - 主卡(右) + 副卡(中) + 保护符选择 */
-  renderStarUp(root, body) {
-    this.renderUpgradeRoute(root, body, 'duplicate');
+  forgePicker(heading) {
+    return `<section class="anvil-picker">
+          <div class="anvil-heading"><strong>${heading}</strong>
+            ${[['plant','植物'],['monster','怪物']].map(([id, label]) => `<button type="button" data-forge-kind="${id}" aria-pressed="${this._pickers?.[this.tab]?.kind === id}">${label}</button>`).join('')}
+          </div>
+          <div class="anvil-grid"></div>
+          <div class="anvil-pager"><span data-page></span><button type="button" data-step="-1">上一页</button><button type="button" data-step="1">下一页</button></div>
+          <div class="anvil-search"><input type="search" placeholder="搜索卡名" aria-label="按卡名查找" maxlength="32" data-forge-search>
+            <select aria-label="卡牌等级" data-forge-level><option value="">全部等级</option>${[1,2,3,4,5,6].map(n => `<option value="${n}">${n} 级</option>`).join('')}</select>
+          </div>
+        </section>
+`;
   }
 
-  renderUpgradeRoute(root, body, route) {
+  bindForgePicker(body, entries, selected, onPick) {
+    const kindOf = card => card?.isMonster?.() ? 'monster' : 'plant';
+    const initial = entries.find(e => selected(e.index)) || entries[0];
+    this._pickers ??= {};
+    const state = this._pickers[this.tab] ??= {kind: kindOf(this.db.getById(initial?.slot.cardId))};
+    body.querySelectorAll('[data-forge-kind]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.forgeKind === state.kind)));
+    const grid = body.querySelector('.anvil-grid');
+    const search = body.querySelector('[data-forge-search]');
+    const level = body.querySelector('[data-forge-level]');
+    search.value = state.search ?? '';
+    level.value = state.level ?? '';
+    const renderPage = (page = 0) => {
+      state.search = search.value;
+      state.level = level.value;
+      const filtered = entries.filter(({slot}) => {
+        const card = this.db.getById(slot.cardId);
+        return card && kindOf(card) === state.kind && (!level.value || +level.value === +card.quality)
+          && formatCraftCardName(slot.craftQuality, card.name).includes(search.value.trim());
+      });
+      const count = Math.max(1, Math.ceil(filtered.length / 25));
+      const current = state.page = Math.max(0, Math.min(page, count - 1));
+      body.querySelector('[data-page]').textContent = (current + 1) + '/' + count;
+      body.querySelector('[data-step="-1"]').disabled = current === 0;
+      body.querySelector('[data-step="1"]').disabled = current === count - 1;
+      grid.innerHTML = Array.from({length:25}, (_, i) => {
+        const entry = filtered[current * 25 + i];
+        if (!entry) return '<span class="anvil-cell"></span>';
+        const {slot, index} = entry;
+        const card = this.db.getById(slot.cardId);
+        const stars = Math.min(MAX_CARD_STAR, Math.max(0, Number(slot.star ?? slot.strengthLv) || 0));
+        const label = formatCraftCardName(slot.craftQuality, card.name) + ' · ' + stars + '星';
+        return `<button type="button" class="anvil-cell" data-main-idx="${index}" aria-label="${label}" title="${label}" aria-pressed="${selected(index)}" style="--grade:${['#a4a78c','#178833','#147eaf','#883594','#c7a545','#b6442b'][card.quality - 1] || '#147eaf'}">
+          <img class="anvil-unit" src="/sprites/cards/${card.spriteRes}.png" alt="">
+          <span class="anvil-level">${'★'.repeat(stars)}</span>
+          <span class="anvil-cost"><img src="/battle/jungle/${usesFoodCost(card) ? 'res_food_original' : 'res_sun_complete'}.png" alt="">${card.cost ?? 0}<img src="${cardCategoryUrl(card)}" alt=""></span>
+        </button>`;
+      }).join('');
+      if (!filtered.length) grid.insertAdjacentHTML('beforeend', '<div class="anvil-empty">没有符合条件的卡牌</div>');
+    };
+    const firstSelected = entries.filter(e => kindOf(this.db.getById(e.slot.cardId)) === state.kind)
+      .findIndex(e => selected(e.index));
+    renderPage(state.page ?? Math.floor(firstSelected / 25));
+    search.addEventListener('input', () => renderPage());
+    level.addEventListener('change', () => renderPage());
+    body.querySelectorAll('[data-forge-kind]').forEach(button => button.addEventListener('click', () => {
+      state.kind = button.dataset.forgeKind;
+      body.querySelectorAll('[data-forge-kind]').forEach(el => el.setAttribute('aria-pressed', String(el === button)));
+      renderPage();
+    }));
+    body.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => renderPage(state.page + Number(button.dataset.step))));
+    grid.addEventListener('click', event => {
+      const button = event.target.closest('[data-main-idx]');
+      if (!button) return;
+      audio.playClickCard();
+      onPick(Number(button.dataset.mainIdx));
+    });
+  }
+
+  renderUpgradeRoute(root, body) {
     const slots = this.cardInventory.getSlots();
     const entries = slots
       .map((slot, index) => ({ slot, index }))
@@ -301,97 +372,63 @@ export class SmithyView {
     const main = this._starMainIdx >= 0 ? slots[this._starMainIdx] : null;
     const mainCard = main ? this.db.getById(main.cardId) : null;
     const star = Math.max(0, Number(main?.star ?? main?.strengthLv) || 0);
-    this._starSubIdxs = (this._starSubIdxs || []).filter((index) => slots[index]);
-    const selectedSubs = this._starSubIdxs;
-    const selectedForRoute = route === 'powder' ? [] : selectedSubs;
-    const preview = main ? this.starUpgradeSys.preview(this._starMainIdx, selectedForRoute, { charmId: this._starCharmId, route }) : null;
+    const preview = main ? this.starUpgradeSys.preview(this._starMainIdx, [], { charmId: this._starCharmId }) : null;
     const powderCheck = main && mainCard ? this.strengthenSys.canStrengthen(main, mainCard) : null;
-    const powderNeed = route === 'powder' && powderCheck?.ok ? powderCheck.need : null;
-    const routeTitle = route === 'powder' ? '强化粉升星' : '副卡升星';
-    const validSub = (slot, index) => main && index !== this._starMainIdx
-      && slot.cardId === main.cardId
-      && Math.max(0, Number(slot.star ?? slot.strengthLv) || 0) === star;
+    const powderNeed = powderCheck?.need ?? null;
     const charmIds = [50021, 50022, 50023, 50024];
     const escrow = this.starUpgradeSys.getEscrow();
 
-    const cardButton = ({ slot, index }, mode) => {
-      const card = this.db.getById(slot.cardId);
-      const quality = resolveCraftQuality(slot.craftQuality);
-      const selected = mode === 'main'
-        ? index === this._starMainIdx
-        : selectedSubs.includes(index);
-      const disabled = mode === 'sub' && !validSub(slot, index);
-      return `<button type="button" class="smithy-pick-card${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}" data-${mode}-idx="${index}" ${disabled ? 'disabled' : ''} style="--quality:${quality.color}" title="${formatCraftCardName(slot.craftQuality, card.name)}">
-        <img src="/sprites/cards/${card.spriteRes}.png" alt="" />
-        <span class="smithy-card-label">${formatCraftCardName(slot.craftQuality, card.name)}</span>
-        <em>${star === Math.max(0, Number(slot.star ?? slot.strengthLv) || 0) ? Math.max(0, Number(slot.star ?? slot.strengthLv) || 0) : Math.max(0, Number(slot.star ?? slot.strengthLv) || 0)}星</em>
-      </button>`;
-    };
-
+    const fee = preview?.ok ? smithyFee.upgrade(star) : null;
+    const powderCount = powderNeed ? this.inventory.countItem(powderNeed.itemId) : 0;
+    const powderName = powderNeed ? CardStrengthenSystem.powderName(powderNeed.itemId) : '强化粉';
+    const shortGold = fee != null && Number(this.player?.gold || 0) < fee;
+    const reason = !mainCard ? '从右侧选择卡牌' : !preview?.ok ? '已达星级上限'
+      : !powderNeed ? powderCheck?.error : shortGold ? '金币不足'
+      : powderCount < powderNeed.count ? '强化粉不足'
+      : this._starCharmId && !this.inventory.countItem(this._starCharmId) ? '保护符不足' : '';
+    const title = mainCard ? formatCraftCardName(main.craftQuality, mainCard.name) : '请选择卡牌';
     body.innerHTML = `
-      <div class="starup-page">
-        <div class="starup-head"><div><h2>${routeTitle}</h2><p>主卡与副卡必须是同一卡牌且星级一致；两条路线提升同一个星级。</p></div><button type="button" id="star-grant-test" class="bag-deck-btn">补发测试道具</button></div>
-        <div class="starup-layout">
-          <aside class="smithy-panel starup-info">
-            <h3>成功概率</h3>
-            ${main ? `<p class="starup-rate"><b>${preview?.successRate?.toFixed(1) ?? '--'}%</b><span>成功</span></p>
-              <p>升两星：<strong>${preview?.doubleRate?.toFixed(1) ?? '0.0'}%</strong></p>
-              <p>失败：<strong>${preview?.failureRate?.toFixed(1) ?? '--'}%</strong></p>
-              <p class="smithy-meta">基础${preview?.baseRate ?? '--'}% + 同卡${preview ? preview.sameCardBonus * preview.count : 0}% + 星数判定${preview?.formulaBonus ?? 0}%</p>
-              <p class="smithy-meta">连续失败：${preview?.failures ?? 0}次${preview?.pityActive ? ' · 九败概率翻倍且不掉星' : ''}</p>` : '<p class="smithy-meta">先从右侧选择主卡。</p>'}
-            ${route === 'powder' ? `<h3>强化粉</h3>${powderNeed ? `<p class="smithy-material-line">${renderSmithyMaterialArt('powder', powderTierOfItem(powderNeed.itemId))}${CardStrengthenSystem.powderName(powderNeed.itemId)} ×${powderNeed.count}</p><p class="smithy-meta">背包：${this.inventory.countItem(powderNeed.itemId)}</p>` : '<p class="smithy-warn">当前星级无强化粉配置。</p>'}` : ''}
-            <h3>保护符(只能选一个)</h3>
-            <div class="star-charm-list">${charmIds.map((id) => {
-              const item = this.itemDb.getById(id);
-              return `<button type="button" class="star-charm${this._starCharmId === id ? ' selected' : ''}" data-charm-id="${id}">${renderSmithyMaterialArt('charm', Math.min(3, id - 50020))}<span>${item?.name ?? `${id}`}</span><b>×${this.inventory.countItem(id)}</b></button>`;
-            }).join('')}</div>
-          </aside>
-
-          <main class="smithy-panel starup-center">
-            <h3>放入卡牌</h3>
-            <div class="star-main-drop">${mainCard ? `<img src="/sprites/cards/${mainCard.spriteRes}.png" alt=""/><strong>${formatCraftCardName(main.craftQuality, mainCard.name)}</strong><span>${star}星 → ${Math.min(15, star + 1)}星</span>` : '<span>主卡槽</span>'}</div>
-            <div class="star-sub-drops">${Array.from({ length: 5 }, (_, index) => {
-              const subIndex = selectedSubs[index];
-              const sub = subIndex != null ? slots[subIndex] : null;
-              const card = sub ? this.db.getById(sub.cardId) : null;
-              return card ? `<button type="button" data-remove-sub="${subIndex}"><img src="/sprites/cards/${card.spriteRes}.png" alt=""/><small>副卡</small></button>` : '<i>副卡</i>';
-            }).join('')}</div>
-            <button type="button" id="do-star-upgrade" class="bag-action primary" ${!preview?.ok || (route === 'powder' && !powderNeed) ? 'disabled' : ''}>开始升星</button>
-            <p class="smithy-meta">失败后副卡暂存3天；高品质副卡暂存5天，可使用逆转卡还原。</p>
-          </main>
-
-          <aside class="smithy-panel starup-card-list">
-            <h3>主卡列表</h3><div class="smithy-card-pick-grid starup-scroll">${entries.map((entry) => cardButton(entry, 'main')).join('')}</div>
-            <h3>可用副卡</h3><div class="smithy-card-pick-grid starup-scroll">${entries.map((entry) => cardButton(entry, 'sub')).join('')}</div>
-          </aside>
+      <section class="anvil">
+        <div class="anvil-rates" aria-live="polite">
+          <div>花费金币 <b class="${shortGold ? 'short' : ''}">${fee ?? '—'}</b></div>
+          <div>保护符加成 <b>${preview?.ok ? '+' + preview.protectionBonus + '%' : '—'}</b></div>
+          <div>总成功率 <b>${preview?.ok ? preview.successRate + '%' : '—'}</b></div>
         </div>
-
-        <section class="smithy-panel starup-escrow"><h3>销毁层(右键卡牌还原)</h3><div class="starup-escrow-grid">${escrow.length ? escrow.map((entry) => {
+        <section class="anvil-stone">
+          <div class="anvil-portrait">${mainCard ? `<img src="/sprites/cards/${mainCard.spriteRes}.png" alt="${title}">` : '<span>选择主卡</span>'}</div>
+          <strong class="anvil-name">${title}</strong>
+          <div class="anvil-stars" aria-label="当前 ${star} 星">${Array.from({ length: MAX_CARD_STAR }, (_, i) => `<i class="${i < star ? 'lit' : ''}">★</i>`).join('')}</div>
+          <span class="anvil-next">${reason || (star + ' 星 → ' + (star + 1) + ' 星')}</span>
+          <button type="button" id="do-star-upgrade" class="anvil-orb" aria-label="强化卡牌" ${reason ? 'disabled' : ''}>强化<br>卡牌</button>
+        </section>
+        <div class="anvil-kit">
+          <div class="anvil-powder ${powderCount < powderNeed?.count ? 'short' : ''}">
+            ${powderNeed ? renderSmithyMaterialArt('powder', powderTierOfItem(powderNeed.itemId), 'large') : '<span class="anvil-dust">✦</span>'}
+            <div>${powderName}<b>${powderNeed ? powderCount + ' / ' + powderNeed.count : '—'}</b></div>
+          </div>
+          <div class="anvil-kit-title">保护符 · 可选</div>
+          ${charmIds.map((id) => {
+            const name = this.itemDb.getById(id)?.name || (id - 50020) + '级保护符';
+            const count = this.inventory.countItem(id);
+            return `<button type="button" class="anvil-rune" data-charm-id="${id}" aria-pressed="${this._starCharmId === id}" title="${name} · 成功率提升 ${(id-50020)*5}%" ${!count && this._starCharmId !== id ? 'disabled' : ''}>
+              ${renderSmithyMaterialArt('charm', id - 50020)}<b>${id-50020}级</b><span>×${count}</span></button>`;
+          }).join('')}
+          <button id="star-grant-test" type="button">补发材料</button>
+        </div>
+        ${this.forgePicker('您要强化哪张卡牌？')}
+        <div class="anvil-details">${preview?.ok ? `基础 ${preview.baseRate}%　连败 ${preview.failures ?? 0} 次　${preview.pityActive ? '保底生效　' : ''}升两星 ${preview.doubleRate}%` : '强化粉按卡牌等级自动匹配'}</div>
+        <section ${escrow.length ? '' : 'style="display:none!important"'} class="anvil-history"><details><summary>取回历史卡牌（右键还原）</summary><div class="starup-escrow-grid">${escrow.length ? escrow.map((entry) => {
           const card = this.db.getById(entry.slot.cardId);
           const leftHours = Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 3600000));
           return `<button type="button" class="escrow-card" data-escrow-id="${entry.id}"><img src="/sprites/cards/${card.spriteRes}.png" alt=""/><strong>${card.name}</strong><span>${entry.slot.star ?? 0}星 · ${leftHours}小时</span></button>`;
-        }).join('') : '<p class="smithy-meta">这里空空如也</p>'}</div></section>
+        }).join('') : '<p class="smithy-meta">这里空空如也</p>'}</div></details></section>
         <div class="star-restore-modal hidden" id="star-restore-modal"><div><h3>确认还原吗？</h3><p id="star-restore-text"></p><div><button type="button" id="star-restore-cancel">取消</button><button type="button" id="star-restore-confirm" class="bag-action primary">确认还原</button></div></div></div>
-      </div>`;
+      </section>`;
 
-    body.querySelectorAll('[data-main-idx]').forEach((button) => button.addEventListener('click', () => {
-      this._starMainIdx = Number(button.dataset.mainIdx);
-      this._starSubIdxs = [];
-      audio.playClickCard();
+    this.bindForgePicker(body, entries, index => index === this._starMainIdx, index => {
+      this._starMainIdx = index;
       this.renderBody(root);
-    }));
-    body.querySelectorAll('[data-sub-idx]').forEach((button) => button.addEventListener('click', () => {
-      const index = Number(button.dataset.subIdx);
-      if (selectedSubs.includes(index)) this._starSubIdxs = selectedSubs.filter((value) => value !== index);
-      else if (selectedSubs.length < 5) this._starSubIdxs = [...selectedSubs, index];
-      audio.playClickCard();
-      this.renderBody(root);
-    }));
-    body.querySelectorAll('[data-remove-sub]').forEach((button) => button.addEventListener('click', () => {
-      const index = Number(button.dataset.removeSub);
-      this._starSubIdxs = selectedSubs.filter((value) => value !== index);
-      this.renderBody(root);
-    }));
+    });
     body.querySelectorAll('[data-charm-id]').forEach((button) => button.addEventListener('click', () => {
       const id = Number(button.dataset.charmId);
       this._starCharmId = this._starCharmId === id ? null : id;
@@ -405,16 +442,18 @@ export class SmithyView {
       this.renderBody(root);
     });
     body.querySelector('#do-star-upgrade')?.addEventListener('click', () => {
-      const result = this.starUpgradeSys.upgrade(this._starMainIdx, selectedForRoute, {
-        route,
+      const fee = smithyFee.upgrade(star);
+      if (!(this.player?.gold >= fee)) return this.toast(root, `需要 ${fee} 金币`);
+      const result = this.starUpgradeSys.upgrade(this._starMainIdx, [], {
+        route: 'powder',
         charmId: this._starCharmId,
         powderNeed,
       });
+      if (result && !result.error) this.player.gold -= fee;
       audio.playSmithResult(Boolean(result.success));
       if (result.success) this.onQuestEvent?.('card_strengthen', { count: 1 });
       // 2026-10-09：主线29「强化10次卡牌（成功失败均可）」—— 只要这一次真的执行了升星就算一次尝试。
       if (result && !result.error) this.onQuestEvent?.('card_strengthen_attempt', { count: 1 });
-      this._starSubIdxs = [];
       if (result.success) {
         const toast = root.querySelector('#smithy-toast');
         if (toast) {
@@ -467,92 +506,33 @@ export class SmithyView {
     const cardBagFull = this.cardInventory.getFreeSlots() < 1;
     const cardBagHint = `卡牌背包 ${this.cardInventory.getUsedCount()}/${this.cardInventory.getSlotCount()}(空位 ${this.cardInventory.getFreeSlots()})`;
 
-    body.innerHTML = `
-      <div class="smithy-craft-layout">
-        <section class="smithy-panel smithy-card-catalogue">
-          <h2>选择目标卡(1~4 级品质)</h2>
-          <div class="smithy-card-pick-grid">
-            ${cards
-              .map((c) => {
-                const q = c.qualityInfo;
-                return `
-                  <button type="button" class="smithy-pick-card${c.id === this.targetCardId ? ' selected' : ''}"
-                    data-id="${c.id}" data-battle-usable="${c.battleUsable !== false}" data-gallery-visible="${c.galleryVisible !== false}" style="--quality:${q.color}">
-                    <img src="/sprites/cards/${c.spriteRes}.png" alt="" loading="lazy" />
-                    <span>${c.name}</span>
-                  </button>`;
-              })
-              .join('')}
-          </div>
-        </section>
-        <aside class="smithy-panel smithy-craft-side">
-          ${target ? `
-            <div class="classic-forge-preview">
-              <img src="/sprites/cards/${target.spriteRes}.png" alt="" />
-              <strong>${target.name}</strong>
-              <span>${target.qualityInfo.name}</span>
-              <button type="button" id="do-craft" class="classic-forge-action" ${cardBagFull ? 'disabled' : ''}>制造卡牌</button>
-            </div>
-            <h2 style="color:${target.qualityInfo.color}">${target.name}</h2>
-            <p class="smithy-meta">${target.qualityInfo.name} · 需 ${level} 级材料</p>
-            <p class="smithy-meta">${cardBagHint}</p>
-            ${cardBagFull ? '<p class="smithy-warn">卡牌背包已满，无法制作。请先到背包扩容或分解/移除卡牌。</p>' : ''}
-            <ul class="smithy-mat-list">
-              <li>${renderSmithyMaterialArt('parchment', level)}<span>羊皮纸 x${CRAFT_NEED.parchment}：背包 ${cfg ? this.inventory.countItem(cfg.parchment) : 0}</span></li>
-              <li>${renderSmithyMaterialArt('gem', level)}<span>宝石 x${CRAFT_NEED.gem}：背包 ${cfg ? this.inventory.countItem(cfg.gem) : 0}</span></li>
-            </ul>
-            <label class="smithy-check">${renderSmithyMaterialArt('charm', Math.min(3, level))}<input type="checkbox" id="use-charm" ${this.useCharm ? 'checked' : ''}/> 使用保护符(失败保留材料)</label>
-            <label class="smithy-check">${renderSmithyMaterialArt('dna', level)}<input type="checkbox" id="use-dna" ${this.useDna ? 'checked' : ''}/> 使用 DNA(成功必出目标，升变时原样返还)</label>
-            <label class="smithy-check">DNA来源<select id="craft-dna-source"><option value="0">自动：优先该卡专属，缺少时用同级通用</option>${dnaChoices.map(id => `<option value="${id}" ${Number(this.dnaItemId) === id ? 'selected' : ''}>${this.itemDb.getById(id)?.name || `${level}级通用DNA`} ×${this.inventory.countItem(id)}</option>`).join('')}</select></label>
-            <label class="smithy-check">${renderSmithyMaterialArt('clover', level)}<input type="checkbox" id="use-clover" ${this.useClover ? 'checked' : ''}/> 使用${level}级幸运四叶草(升变+5%，成功才消耗，背包 ${cloverOwned})</label>
-            ${preview ? `
-              <div class="smithy-preview">
-                <p>制作成功率 <b>${(preview.successRate * 100).toFixed(0)}%</b>${this.craftState.hasPity(target.id) ? '(保底)' : ''}</p>
-                <p>成功后 → 目标 <b>${(preview.targetRate * 100).toFixed(0)}%</b> · 升变 <b>${(preview.ascendRate * 100).toFixed(0)}%</b>${preview.ascendToQuality ? `(→${preview.ascendToQuality}级)` : ''} · 歪 <b>${(preview.wrongRate * 100).toFixed(0)}%</b></p>
-                <p class="smithy-meta">成功后三档合计 <b>${((preview.targetRate + preview.ascendRate + preview.wrongRate) * 100).toFixed(0)}%</b></p>
-              </div>` : ''}
-            <div class="smithy-craft-quality-panel">
-              <h3>成功后底座品质(1~4 级制作均会 roll)</h3>
-              <p class="smithy-meta">白·普通 / 绿·精良 / 蓝·优秀 / 紫·完美${this.useCharm ? ' · 保护符已提升高品质权重' : ''}</p>
-              <ul class="smithy-quality-odds">
-                ${qualityPreview.map((q) => `
-                  <li style="--qcolor:${q.color}">
-                    <span class="smithy-quality-dot"></span>
-                    <span>${q.name}</span>
-                    <b>${(q.rate * 100).toFixed(1)}%</b>
-                  </li>`).join('')}
-              </ul>
-            </div>
-            ${last ? `
-              <div class="smithy-last-craft" style="--quality:${last.craftQualityInfo?.color ?? '#fff'}">
-                <p class="smithy-meta">上次制作</p>
-                <p class="smithy-last-name">${last.displayName ?? last.cardName}</p>
-              </div>` : ''}
-          ` : '<p>暂无可制作卡牌</p>'}
-        </aside>
+    const percent = n => Math.round(n * 100) + '%';
+    body.innerHTML = `<section class="anvil">
+      <div class="anvil-rates">
+        <div>花费金币 <b>${smithyFee.craft(level)}</b></div>
+        <div>材料等级 <b>${level} 级</b></div>
+        <div>总成功率 <b>${preview ? percent(preview.successRate) : '—'}${this.craftState.hasPity(target?.id) ? ' (保底)' : ''}</b></div>
       </div>
-    `;
-
-    const craftLayout = body.querySelector('.smithy-craft-layout');
-    const craftSide = body.querySelector('.smithy-craft-side');
-    if (craftLayout && craftSide) {
-      const probabilityPanel = document.createElement('aside');
-      probabilityPanel.className = 'smithy-panel smithy-craft-probability';
-      probabilityPanel.dataset.smithyProbabilityPanel = '';
-      const successPreview = craftSide.querySelector('.smithy-preview');
-      const qualityPanel = craftSide.querySelector('.smithy-craft-quality-panel');
-      if (successPreview) probabilityPanel.append(successPreview);
-      if (qualityPanel) probabilityPanel.append(qualityPanel);
-      craftLayout.insertBefore(probabilityPanel, craftLayout.firstElementChild);
-    }
-
-    body.querySelectorAll('.smithy-pick-card').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.playClickCard();
-        this.targetCardId = Number(btn.dataset.id);
-        this.renderBody(root);
-      });
-    });
+      <section class="anvil-stone">
+        <div class="anvil-portrait">${target ? `<img src="/sprites/cards/${target.spriteRes}.png" alt="${target.name}">` : '选择卡牌'}</div>
+        <strong class="anvil-name">${target?.name ?? '选择目标卡'}</strong>
+        <div class="anvil-odds">${preview ? `目标　${percent(preview.targetRate)}<br>升变　${percent(preview.ascendRate)}<br>其他　${percent(preview.wrongRate)}` : ''}</div>
+        <button type="button" id="do-craft" class="anvil-orb" ${cardBagFull || !target ? 'disabled' : ''}>制造<br>卡牌</button>
+      </section>
+      <div class="anvil-kit craft-kit">
+        <div class="anvil-powder">${renderSmithyMaterialArt('parchment',level)}<div>羊皮纸<b>${cfg ? this.inventory.countItem(cfg.parchment) : 0} / ${CRAFT_NEED.parchment}</b></div></div>
+        <div class="anvil-powder">${renderSmithyMaterialArt('gem',level)}<div>宝石<b>${cfg ? this.inventory.countItem(cfg.gem) : 0} / ${CRAFT_NEED.gem}</b></div></div>
+        <label title="失败保留材料">${renderSmithyMaterialArt('charm',level)}<input type="checkbox" id="use-charm" ${this.useCharm ? 'checked' : ''}>保护符</label>
+        <label title="成功锁定目标，升变时返还">${renderSmithyMaterialArt('dna',level)}<input type="checkbox" id="use-dna" ${this.useDna ? 'checked' : ''}>DNA</label>
+        <select id="craft-dna-source" aria-label="DNA来源"><option value="0">自动匹配 DNA</option>${dnaChoices.map(id => `<option value="${id}" ${Number(this.dnaItemId) === id ? 'selected' : ''}>${this.itemDb.getById(id)?.name || level + '级通用DNA'} ×${this.inventory.countItem(id)}</option>`).join('')}</select>
+        <label title="升变概率提升5%，成功才消耗，拥有 ${cloverOwned} 张">${renderSmithyMaterialArt('clover',level)}<input type="checkbox" id="use-clover" ${this.useClover ? 'checked' : ''}>四叶草</label>
+      </div>
+      <div class="anvil-details">${cardBagFull ? '卡牌背包已满' : last ? '上次制作 · ' + (last.displayName ?? last.cardName) : cardBagHint}</div>
+      <div class="anvil-quality">底座品质${qualityPreview.map(q => `<span><i style="background:${q.color}"></i>${q.name} ${percent(q.rate)}</span>`).join('')}</div>
+      ${this.forgePicker('您要制造哪张卡牌？')}
+    </section>`;
+    this.bindForgePicker(body, cards.map(card => ({slot:{cardId:card.id},index:card.id})),
+      id => id === this.targetCardId, id => { this.targetCardId = id; this.renderBody(root); });
     const bindCheck = (id, key) => {
       const el = body.querySelector(id);
       if (el) el.addEventListener('change', () => { this[key] = el.checked; this.renderBody(root); });
@@ -562,12 +542,15 @@ export class SmithyView {
     body.querySelector('#craft-dna-source')?.addEventListener('change', event => { this.dnaItemId = Number(event.target.value); });
     bindCheck('#use-clover', 'useClover');
     body.querySelector('#do-craft')?.addEventListener('click', () => {
+      const fee = smithyFee.craft(level);
+      if (!(this.player?.gold >= fee)) return this.toast(root, `需要 ${fee} 金币`);
       const res = this.craftSys.craft(this.targetCardId, this.inventory, this.cardInventory, this.craftState, {
         dnaItemId: this.dnaItemId,
         useCharm: this.useCharm,
         useDna: this.useDna,
         useClover: this.useClover,
       });
+      if (res.ok) this.player.gold -= fee;
       if (res.ok && res.displayName) {
         this.lastCraftResult = res;
       }
@@ -584,7 +567,7 @@ export class SmithyView {
   }
 
   renderStrengthen(root, body) {
-    this.renderUpgradeRoute(root, body, 'powder');
+    this.renderUpgradeRoute(root, body);
   }
   renderDecompose(root, body) {
     const slots = this.cardInventory.getSlots();
@@ -605,48 +588,44 @@ export class SmithyView {
         return slot && card ? { index, slot, card, pv: this.decomposeSys.preview(slot, card) } : null;
       })
       .filter(Boolean);
-    // 品质 5 及以上的卡只返还 5 级强化粉，其余卡仍按宝石/羊皮纸/碎片结算。
     const substanceName = (itemId) => this.itemDb?.getById?.(itemId)?.name ?? `${itemId}`;
-    // 合计按材料 ID 归并（不同等级宝石/羊皮纸/碎片分开列），羊皮纸只标注「概率」。
-    const gemTotals = new Map();
-    const pieceTotals = new Map();
-    const parchmentIds = new Set();
-    let powderTotal = 0;
+    // 合计显示实际可能得到的区间。同名 DNA 逐张抽取，不把次数当成保底数量。
+    const totals = new Map();
+    const addRange = (id, min, max) => {
+      if (!id || !max) return;
+      const row = totals.get(id) ?? { min: 0, max: 0 };
+      row.min += min;
+      row.max += max;
+      totals.set(id, row);
+    };
     for (const { pv } of previews) {
       if (!pv) continue;
-      if (pv.powderId) powderTotal += Number(pv.powderCount) || 0;
-      if (pv.gemId && Number(pv.gem) > 0) gemTotals.set(pv.gemId, (gemTotals.get(pv.gemId) ?? 0) + Number(pv.gem));
-      if (pv.pieceItemId && Number(pv.pieceCount) > 0) {
-        pieceTotals.set(pv.pieceItemId, (pieceTotals.get(pv.pieceItemId) ?? 0) + Number(pv.pieceCount));
-      }
-      if (pv.parchmentId && Number(pv.parchmentChance) > 0) parchmentIds.add(pv.parchmentId);
+      addRange(pv.gemId, pv.gem, pv.gem + Number(pv.gemExtraChance > 0));
+      addRange(pv.parchmentId, 0, Number(pv.parchmentChance > 0));
+      addRange(pv.pieceItemId, 0, Number(pv.pieceChance > 0));
+      addRange(pv.powderId, pv.powderCount, pv.powderCount);
     }
-    const totalCells = [
-      ...[...gemTotals].map(([itemId, count]) => ({ itemId, count })),
-      ...[...pieceTotals].map(([itemId, count]) => ({ itemId, count })),
-      ...[...parchmentIds].map((itemId) => ({ itemId, count: null })),
-      ...(powderTotal > 0 ? [{ itemId: LEVEL5_POWDER_ITEM_ID, count: powderTotal }] : []),
-    ];
 
-    // 逐张卡告知：卡牌图 + 强化名称（品质名+卡名）+ 星级 + 该卡可返还的材料图片。
-    const rewardCell = (itemId, count, { chance = null } = {}) => {
+    const rewardCell = (itemId, amount, hint = '') => {
       if (!itemId) return '';
-      const name = substanceName(itemId);
-      const percent = chance != null ? ` · ${(chance * 100).toFixed(0)}%` : '';
-      const amount = count == null ? '概率' : `×${count}`;
-      return `<span class="smithy-decompose-reward" title="${name}${percent}">${itemIconMarkup(itemId, 32)}<em>${amount}${percent}</em></span>`;
+      const title = [substanceName(itemId), hint].filter(Boolean).join(' · ');
+      return `<span class="smithy-decompose-reward" title="${title}">${itemIconMarkup(itemId, 32)}<em>${amount}</em></span>`;
     };
+    const chanceCell = (id, chance) => chance > 0
+      ? rewardCell(id, `×1 · ${Math.round(chance * 100)}%`, '每张独立判定')
+      : '';
     const cardRows = previews
       .map(({ slot, card, pv }) => {
         const quality = resolveCraftQuality(slot.craftQuality);
         const label = formatCraftCardName(slot.craftQuality, card.name);
         const star = Math.max(0, Number(slot.star ?? slot.strengthLv) || 0);
         const rewards = pv?.powderId
-          ? rewardCell(pv.powderId, pv.powderCount)
+          ? rewardCell(pv.powderId, `×${pv.powderCount}`)
           : [
-            rewardCell(pv?.gemId, pv?.gem ?? 0),
-            rewardCell(pv?.parchmentId, null, { chance: pv?.parchmentChance ?? 0 }),
-            rewardCell(pv?.pieceItemId, pv?.pieceCount ?? 0),
+            rewardCell(pv?.gemId, pv?.gemExtraChance ? `×${pv.gem}～${pv.gem + 1}` : `×${pv?.gem}`,
+              `额外返还 1 个的概率为 ${Math.round((pv?.gemExtraChance ?? 0) * 100)}%`),
+            chanceCell(pv?.parchmentId, pv?.parchmentChance),
+            chanceCell(pv?.pieceItemId, pv?.pieceChance),
           ].filter(Boolean).join('');
         return `
           <li class="smithy-decompose-row" style="--quality:${quality.color}">
@@ -659,60 +638,32 @@ export class SmithyView {
           </li>`;
       })
       .join('');
-    const totalLine = totalCells.length
-      ? `<div class="smithy-decompose-total"><small>合计返还</small>${totalCells.map((row) => rewardCell(row.itemId, row.count)).join('')}</div>`
+    const totalLine = totals.size
+      ? `<div class="smithy-decompose-total"><small>合计范围</small>${[...totals].map(([id, { min, max }]) =>
+          rewardCell(id, min === max ? `×${min}` : `×${min}～${max}`)).join('')}</div>`
       : '';
     const readout = `<ul class="smithy-decompose-list">${cardRows}</ul>${totalLine}`;
     const locked = !this.decomposeEnabled;
 
-    body.innerHTML = `
-      <div class="smithy-craft-layout smithy-decompose-layout">
-        <section class="smithy-panel smithy-card-catalogue">
-          <h2>选择要分解的卡（可多选）</h2>
-          <div class="smithy-card-pick-grid">
-            ${entries.map(({ slot, index }) => {
-              const c = this.db.getById(slot.cardId);
-              const cq = resolveCraftQuality(slot.craftQuality);
-              const label = formatCraftCardName(slot.craftQuality, c.name);
-              return `
-                <button type="button" class="smithy-pick-card${this.decomposeIndices.has(index) ? ' selected' : ''}" data-idx="${index}"
-                  style="--quality:${cq.color}" title="${label}">
-                  <img src="/sprites/cards/${c.spriteRes}.png" alt="" />
-                  <span class="smithy-card-label">${label}</span>
-                </button>`;
-            }).join('')}
-          </div>
-        </section>
-        <aside class="smithy-panel smithy-craft-side smithy-decompose-side">
-          <div class="smithy-decompose-readout">
-            ${previews.length
-              ? `<h2>已选 ${previews.length} 张卡</h2>${readout}`
-              : '<p>点击左侧卡牌，可多选后一键分解</p>'}
-          </div>
-          <div class="smithy-decompose-actions">
-            <label class="smithy-decompose-switch" for="toggle-decompose-enabled">
-              <input type="checkbox" id="toggle-decompose-enabled"${this.decomposeEnabled ? ' checked' : ''} />
-              <span>启用一键分解</span>
-            </label>
-            <p class="smithy-decompose-hint">${locked ? '开关默认关闭；开启后才能批量分解。' : '已开启：确认后会一次分解所选卡牌。'}</p>
-            <div class="smithy-decompose-buttons">
-              <button type="button" id="do-decompose" class="bag-action danger${locked ? ' is-locked' : ''}" aria-disabled="${locked ? 'true' : 'false'}">一键分解(${previews.length})</button>
-              <button type="button" id="do-decompose-clear" class="bag-action">清空选择</button>
-            </div>
-          </div>
-        </aside>
+    body.innerHTML = `<section class="anvil">
+      <div class="anvil-rates">
+        <div>已选卡牌 <b>${previews.length} 张</b></div>
+        <div>拆解模式 <b>${locked ? '已关闭' : '已开启'}</b></div>
+        <div>卡牌空位 <b>${this.cardInventory.getFreeSlots()}</b></div>
       </div>
-    `;
-
-    body.querySelectorAll('[data-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.playClickCard();
-        const index = Number(btn.dataset.idx);
-        if (this.decomposeIndices.has(index)) this.decomposeIndices.delete(index);
-        else this.decomposeIndices.add(index);
-        this.cardIndex = index;
-        this.renderBody(root);
-      });
+      <section class="anvil-stone recycle-stone">
+        <div class="smithy-decompose-readout">${previews.length ? readout : '<p>从右侧选择卡牌<br>可多选，返还材料会列在这里</p>'}</div>
+        <label class="anvil-safe"><input type="checkbox" id="toggle-decompose-enabled" ${locked ? '' : 'checked'}> 启用一键分解</label>
+        <button type="button" id="do-decompose-clear">清空选择</button>
+        <button type="button" id="do-decompose" class="anvil-orb${locked ? ' is-locked' : ''}" aria-disabled="${locked}">一键<br>分解</button>
+      </section>
+      ${this.forgePicker('您要拆解哪些卡牌？')}
+    </section>`;
+    this.bindForgePicker(body, entries, index => this.decomposeIndices.has(index), index => {
+      if (this.decomposeIndices.has(index)) this.decomposeIndices.delete(index);
+      else this.decomposeIndices.add(index);
+      this.cardIndex = index;
+      this.renderBody(root);
     });
     body.querySelector('#toggle-decompose-enabled')?.addEventListener('change', (event) => {
       this.decomposeEnabled = Boolean(event.currentTarget.checked);
@@ -740,13 +691,17 @@ export class SmithyView {
       });
       if (!ok) return;
       let count = 0;
+      let dnaCount = 0;
       for (const entry of [...previews].sort((a, b) => b.index - a.index)) {
         const res = this.decomposeSys.decompose(this.inventory, this.cardInventory, entry.index);
-        if (res.ok) count += 1;
+        if (res.ok) {
+          count += 1;
+          dnaCount += res.rewards.pieceCount;
+        }
       }
       this.decomposeIndices.clear();
       this.cardIndex = -1;
-      this.toast(root, `已分解 ${count} 张卡牌`);
+      this.toast(root, `已分解 ${count} 张卡牌` + (dnaCount ? `，获得专属 DNA ×${dnaCount}` : ''));
       this.renderBody(root);
     });
   }
@@ -759,46 +714,33 @@ export class SmithyView {
     const fromItem = from ? this.itemDb.getById(from.itemId) : null;
     const toItem = to ? this.itemDb.getById(to.itemId) : null;
 
-    body.innerHTML = `
-      <div class="smithy-material-layout">
-        <main class="smithy-panel smithy-material-workbench">
-          <div class="smithy-stat-board">
-            <p>花费金币：<b>0</b></p>
-            <p>公会加成：<b>0%</b></p>
-            <p>总成功率：<b>100%</b></p>
-          </div>
-          <h2>加工材料</h2>
-          ${fromItem && toItem ? `
-            <div class="classic-material-preview">
-              <div>${renderSmithyMaterialArt(this.matType, from.level, 'large')}<span>${from.level}级</span><strong>${fromItem.name}</strong><em>×${ratio}</em></div>
-              <i>➜</i>
-              <div>${renderSmithyMaterialArt(this.matType, to.level, 'large')}<span>${to.level}级</span><strong>${toItem.name}</strong><em>×1</em></div>
-            </div>
-            <p>背包拥有 ${fromItem.name}：<b>${this.inventory.countItem(from.itemId)}</b></p>
-            <button type="button" id="do-combine" class="bag-action primary">加工材料</button>
-          ` : '<p>已达最高等级</p>'}
-        </main>
-        <aside class="smithy-panel smithy-material-catalog">
-          <h2>您要加工什么？</h2>
-          <div class="smithy-mat-toolbar">
-            ${MAT_TYPES.map((t) => `<button type="button" class="bag-tab${t.id === this.matType ? ' active' : ''}" data-mtype="${t.id}">${t.label}</button>`).join('')}
-          </div>
-          <div class="smithy-material-chain">
-            ${chain.slice(0, -1).map((c) => {
-              const source = this.itemDb.getById(c.itemId);
-              const targetEntry = chain.find((entry) => entry.level === c.level + 1);
-              const targetMaterial = targetEntry ? this.itemDb.getById(targetEntry.itemId) : null;
-              return `<button type="button" class="smithy-material-row${c.level === this.matFromLevel ? ' active' : ''}" data-mlv="${c.level}">
-                ${renderSmithyMaterialArt(this.matType, c.level)}
-                <strong>${source?.name ?? c.level + '级材料'}</strong>
-                <em>加工为 ${targetMaterial?.name ?? c.level + 1 + '级材料'}</em>
-              </button>`;
-            }).join('')}
-          </div>
-        </aside>
+    body.innerHTML = `<section class="anvil">
+      <div class="anvil-rates">
+        <div>花费金币 <b>${from && to ? smithyFee.combine(from.level) : '—'}</b></div>
+        <div>加工比例 <b>${ratio} 合 1</b></div>
+        <div>总成功率 <b>100%</b></div>
       </div>
-    `;
-
+      <section class="anvil-stone combine-stone">
+        ${fromItem && toItem ? `
+          <div class="anvil-portrait combine-art">
+            <div>${renderSmithyMaterialArt(this.matType,from.level,'large')}<span>${fromItem.name}</span><b>×${ratio}</b></div>
+            <i>➜</i>
+            <div>${renderSmithyMaterialArt(this.matType,to.level,'large')}<span>${toItem.name}</span><b>×1</b></div>
+          </div>
+          <strong class="anvil-name">${fromItem.name}</strong>
+          <div class="anvil-odds">背包拥有　${this.inventory.countItem(from.itemId)}<br>本次消耗　${ratio}</div>
+          <button type="button" id="do-combine" class="anvil-orb">加工<br>材料</button>` : '已达最高等级'}
+      </section>
+      <section class="anvil-picker">
+        <div class="anvil-heading"><strong>您要加工什么材料？</strong></div>
+        <div class="combine-kinds">${MAT_TYPES.map(t => `<button type="button" aria-pressed="${t.id === this.matType}" data-mtype="${t.id}">${t.label}</button>`).join('')}</div>
+        <div class="combine-options">${chain.slice(0,-1).map((c,i) => `
+          <button type="button" aria-pressed="${c.level === this.matFromLevel}" data-mlv="${c.level}">
+            ${renderSmithyMaterialArt(this.matType,c.level,'large')}<strong>${this.itemDb.getById(c.itemId)?.name ?? c.level+'级材料'}</strong>
+            <span>➜</span>${renderSmithyMaterialArt(this.matType,chain[i+1].level,'large')}<strong>${this.itemDb.getById(chain[i+1].itemId)?.name ?? chain[i+1].level+'级材料'}</strong>
+          </button>`).join('')}</div>
+      </section>
+    </section>`;
     body.querySelectorAll('[data-mtype]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.matType = btn.dataset.mtype;
@@ -813,7 +755,10 @@ export class SmithyView {
       });
     });
     body.querySelector('#do-combine')?.addEventListener('click', () => {
+      const fee = smithyFee.combine(this.matFromLevel);
+      if (!(this.player?.gold >= fee)) return this.toast(root, `需要 ${fee} 金币`);
       const res = this.materialSys.combine(this.inventory, this.matType, this.matFromLevel);
+      if (res.ok) this.player.gold -= fee;
       if (res.ok) this.onQuestEvent?.('material_combine', {
         count: 1,
         materialKind: this.matType,

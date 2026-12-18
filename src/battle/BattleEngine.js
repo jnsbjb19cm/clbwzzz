@@ -2925,7 +2925,10 @@ export class BattleEngine {
       const activeDt = fx.startAt == null
         ? dt
         : Math.max(0, this.time - Math.max(fx.startAt, this.time - dt));
-      fx.t += activeDt;
+      // 联机地形跟随战场时间，掉帧、切后台或重连后都从当前燃烧阶段继续。
+      fx.t = Number.isFinite(fx.fieldStartedAt)
+        ? Math.max(0, this.time - fx.fieldStartedAt)
+        : fx.t + activeDt;
       if (Number.isFinite(fx.life)) fx.life = Math.max(0, fx.life - activeDt);
     }
     this.skillFx = this.skillFx.filter(

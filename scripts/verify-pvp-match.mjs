@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import express from 'express';
+import jwt from 'jsonwebtoken';
+// The real Socket.IO handlers and schema run against an in-memory database only.
+process.env.DB_CLIENT='sqlite';process.env.DATABASE_PATH=':memory:';
+process.env.NODE_ENV='test';process.env.JWT_SECRET='isolated-storage-regression';
+process.env.DB_PASSWORD_FILE='';process.env.DB_PASSWORD_ENC='';process.env.DOTENV_CONFIG_QUIET='true';
+const {db,createPlayerData}=await import('../server/database.js');
+const {registerSocketHandlers}=await import('../server/socket/registerSocketHandlers.js');
+const {roomManager}=await import('../server/rooms/RoomManager.js');
+const {Server}=await import('socket.io');
+const {createServer}=await import('node:http');
+const {io:connect}=await import('socket.io-client');
+const http=createServer();const io=new Server(http);
+registerSocketHandlers(io);
+await new Promise(resolve=>http.listen(0,'127.0.0.1',resolve));
+const clients=[];
+const event=(c,k)=>new Promise(r=>c.once(k,r));
+const emit=(c,k,v={})=>c.timeout(3000).emitWithAck(k,v);
+const call=async(...args)=>{const data=await emit(...args);assert.ok(data.ok,args[1]+': '+data.message);return data.room};
+const timeout=setTimeout(()=>{console.error('test timed out');process.exit(1)},32000);
+try{
+ for(const id of [1,2,3,4]){
+  await db.run('INSERT INTO users(id,username,password_hash) VALUES(?,?,?)',[id,'match'+id,'test']);
+  await createPlayerData(id,'匹配'+id);
+  const c=connect('http://127.0.0.1:'+http.address().port,{auth:{token:jwt.sign({id},process.env.JWT_SECRET)},transports:['websocket']});
+  clients.push(c);
+  await new Promise((ok,no)=>c.once('connect',ok).once('connect_error',no));
+ }
+ const [a,b,c,d]=clients;
+ const create=s=>call(s,'room:create',{mode:'pvp',size:'3v3'});
+ const ra=await create(a);await create(b);
+ await call(a,'room:switch-team');
+ await call(a,'room:change-map',{mapId:'7'});
+ await call(b,'room:change-map',{mapId:'11'});
+ await call(a,'room:start');
+ assert.equal(roomManager.getRoomByUser(1).match.phase,'searching');
+ await call(a,'room:cancel-match');
+ assert.ok(!roomManager.getRoomByUser(1).match);
+ const pair=Promise.all([a,b].map(s=>event(s,'room:starting')));
+ await call(a,'room:start');
+ assert.equal((await emit(a,'room:change-map',{mapId:'2'})).ok,false);
+ await call(b,'room:start');
+ const [first,second]=await pair;
+ assert.equal(first.room.mapId,'7');assert.equal(second.room.mapId,'7');
+ assert.equal(first.room.id,ra.id);assert.deepEqual(first.room,second.room);
+ assert.equal(new Set(first.room.members.map(m=>m.team)).size,2);
+ assert.equal(first.room.members.filter(m=>m.isHost).length,1);
+ assert.equal(roomManager.getRoomByUser(2).id,ra.id);
+ console.log('real pair and cancellation passed');
+ const rc=await create(c);
+ await call(d,'room:join',{roomId:rc.id,team:'blue'});
+ await call(d,'room:switch-team');
+ assert.equal((await emit(c,'room:start')).ok,false);
+ await call(d,'room:ready',{ready:true});
+ await call(c,'room:start');await call(d,'room:cancel-match');
+ assert.equal(roomManager.getRoomByUser(3).members.get(4).ready,false);
+ await call(d,'room:ready',{ready:true});
+ const start=Date.now();let notice;
+ d.on('room:snapshot',r=>{if(r.match?.phase==='bots')notice=Date.now()-start});
+ const fallback=event(d,'room:starting');
+ await call(c,'room:start');
+ const {room}=await fallback;
+ assert.ok(notice>=19900 && notice<21000,'timeout '+notice);
+ assert.ok(room.members.some(m=>m.isBot));
+ console.log('all ready, bots after warning',notice,room.members.length);
+}finally{
+ clearTimeout(timeout);
+ for(const room of [...roomManager.rooms.values()]) roomManager.destroyRoom(room.id);
+ for(const c of clients)c.close();
+ await io.close();
+}

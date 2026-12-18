@@ -15,6 +15,7 @@
     {"id":3,"name":"优秀","weight":12,"color":"#2196f3"},
     {"id":4,"name":"完美","weight":3,"color":"#9c27b0"}
   ],
+  "decomposeDnaChance": 0.2,
   "decomposeBase": {
     "1": {"gem": 1, "gemExtraChance": 0.05, "parchmentChance": 0.5},
     "2": {"gem": 1, "gemExtraChance": 0.1, "parchmentChance": 0.5},

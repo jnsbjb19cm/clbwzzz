@@ -118,7 +118,67 @@ function displayAnnouncement(raw, ttl) {
   }, Math.max(4000, Number(ttl) || 14000));
 }
 
+let pendingStreak = 0;
+let dialog = null;
+
+let declarationRetry = 0;
+function showDeclaration(app) {
+  clearTimeout(declarationRetry);
+  if (!pendingStreak || dialog || !app) return;
+  // Room battles can return to the same route without a navigate event.
+  if (app.route === 'battle' || document.querySelector('.battle-game-wrap')?.getClientRects().length ||
+      document.querySelector('#lobby-battle:not(.hidden) .battle-page')?.getClientRects().length) {
+    declarationRetry = setTimeout(()=>showDeclaration(app), 750);
+    return;
+  }
+  const streak = pendingStreak;
+  const modal = document.createElement('dialog');
+  dialog = modal;
+  modal.className = 'victory-declaration';
+  modal.setAttribute('aria-labelledby','victory-title');
+  const wing = `<svg aria-hidden="true" viewBox="0 0 130 105" fill="#ffdf28" stroke="#75480a" stroke-width="3">
+    <path d="M125 55Q50 47 4 4Q-3 50 47 60Q41 76 70 82Q77 104 112 96Q132 88 125 55Z"/>
+    <path d="M5 8Q27 30 83 48Q30 40 7 21" fill="#ffffa8" stroke="none"/>
+    <path d="M12 37Q31 53 87 62M47 60Q67 71 87 72M70 82Q108 91 112 74C115 50 82 53 92 72Q95 78 102 72" fill="none"/>
+  </svg>`;
+  modal.innerHTML = `${wing}${wing}<h2 id="victory-title">你已连胜 <b>${streak}</b> 场了</h2>
+    <label for="victory-text">免费发表一次连胜宣言</label>
+    <textarea id="victory-text" maxlength="40" placeholder="和大家说点什么吧（限 40 字）"></textarea>
+    <div role="status"></div><footer><button type="button">发送</button><button type="button">取消</button></footer>`;
+  document.body.append(modal);
+  const field = modal.querySelector('textarea');
+  const [send,cancel] = modal.querySelectorAll('button');
+  const status = modal.querySelector('[role=status]');
+  const submit = async skip => {
+    if (send.disabled) return;
+    if (!skip && !field.value.trim()) { status.textContent='请先填写宣言'; field.focus(); return; }
+    send.disabled = cancel.disabled = true;
+    try {
+      const response = await socket().emitAck('pvp:declare',{streak,text:field.value.trim(),cancel:skip});
+      if (modal !== dialog) return;
+      if (response.expired && !skip) {
+        status.textContent='这次宣言已使用或已过期';
+        await new Promise(resolve=>setTimeout(resolve,1100));
+      }
+      if (modal !== dialog) return;
+      if (pendingStreak === streak) pendingStreak = 0;
+      modal.close(); modal.remove(); dialog = null;
+    } catch (error) {
+      status.textContent = error.message;
+      send.disabled = cancel.disabled = false;
+      if (skip && modal === dialog) { modal.close(); modal.remove(); dialog=null; pendingStreak=0; }
+    }
+  };
+  modal.oncancel = e => { e.preventDefault(); submit(true); };
+  send.onclick = () => submit(false);
+  cancel.onclick = () => submit(true);
+  modal.showModal(); field.focus();
+}
+
 function disconnectAnnouncements() {
+  clearTimeout(declarationRetry);
+  pendingStreak = 0;
+  dialog?.remove(); dialog = null;
   try { unsubscribe?.(); } catch {}
   unsubscribe = null;
   try { socketClient?.disconnect?.(); } catch {}
@@ -133,7 +193,31 @@ function disconnectAnnouncements() {
 
 function connectAnnouncements() {
   if (!authStore.isLoggedIn() || !authStore.token || unsubscribe) return;
-  unsubscribe = socket().on('system:announcement', (data) => publishAnnouncement(data));
+  const client = socket();
+  const receive = streak => {
+    pendingStreak = Number(streak) || 0;
+    if (dialog) { dialog.remove(); dialog=null; }
+    showDeclaration(window.__clbwzAppInstance);
+  };
+  unsubscribe = client.on('system:announcement', data => {
+    // 网络延迟或后台标签页可能使本机转盘晚于服务器停下。
+    if (data.kind === 'lucky-wheel' && Number(data.userId) === Number(authStore.user?.id)) {
+      const wheel = document.querySelector('[data-lucky-mask][aria-busy="true"]');
+      if (wheel) {
+        wheel.addEventListener('wheel-settled', () => {
+          if (Number(data.userId) === Number(authStore.user?.id)) publishAnnouncement(data);
+        }, {once:true});
+        return;
+      }
+    }
+    publishAnnouncement(data);
+    if (Number(data.userId) !== Number(authStore.user?.id ?? authStore.user?.userId)) return;
+    if (data.kind === 'streak-ended') receive(0);
+    if (data.kind === 'win-streak' && data.streak % 5 === 0) receive(data.streak);
+  });
+  client.emitAck('pvp:declare',{check:true}).then(data => {
+    if (client === socketClient && data.streak && !pendingStreak) receive(data.streak);
+  }).catch(()=>{});
 }
 
 function publishWelcomeOnce() {
@@ -199,7 +283,7 @@ function showNewPlayerTutorialPrompt(app) {
   overlay.append(style);
 
   const close = () => overlay.remove();
-  // 2026-10-10（玩家反馈）：「跳过」也要算完成新手教程 ——
+  // 2026-10-10「跳过」也要算完成新手教程 ——
   // 主线1「完成新手教程（跳过也算）」以前只有点完教程最后一步才上报，
   // 直接跳过的人永远完不成这个任务（而且这个弹窗问过就不再弹，等于卡死）。
   overlay.querySelector('[data-action="skip"]')?.addEventListener('click', () => {
@@ -256,6 +340,7 @@ export function installSystemAnnouncementClient() {
     const result = previousNavigate.apply(this, args);
     queueMicrotask(() => {
       applyAnnouncementToClassicBars();
+      showDeclaration(this);
       const data = currentAnnouncement();
       if (data) appendSystemToClassicChats(data);
     });

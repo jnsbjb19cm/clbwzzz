@@ -1,3 +1,4 @@
+import { installBattleSocial } from './PlayerSocial.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import './SacredBodyVine.css';
 import { shouldReportAdventureComplete } from '../battle/QuestEventRules.js';
@@ -469,6 +470,7 @@ export class BattleView {
               <span class="immersive-time">⏱ <b id="battle-time">0</b>s</span>
             </div>
             <div class="battle-fab">
+              <button id="battle-friends" class="fab-btn" type="button">好友</button>
               <button id="battle-skill" class="fab-btn" type="button" title="技能栏 Q/W/E/R/T/Y">技能</button>
               <button id="battle-settings" class="fab-btn" type="button">设置</button>
               <button id="battle-back" class="fab-btn fab-primary" type="button">退出</button>
@@ -484,6 +486,7 @@ export class BattleView {
     this.renderer.forceLowQuality = localStorage.getItem('clbwz_low_quality') === '1';
     this.buildPlaceGridOverlay(root);
     this.bindEvents(root);
+    installBattleSocial(root);
     this._onBattleResize = () => this.fitBattleScale(root);
     window.addEventListener('resize', this._onBattleResize);
     requestAnimationFrame(() => {
@@ -1443,6 +1446,7 @@ export class BattleView {
   }
 
   _onKeydown = (e) => {
+    if (this.viewRoot?.querySelector('dialog[open]')) return;
     // 输入框（战斗聊天、设置等）内不触发战斗快捷键。
     const target = e.target;
     if (target instanceof HTMLElement && (

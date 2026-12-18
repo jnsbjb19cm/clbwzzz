@@ -6,6 +6,7 @@ import { buildEndlessEncounter } from '../../src/data/EndlessAdventureRules.js';
 import { verifyToken } from '../middleware/auth.js';
 import { isAccountSessionCurrent, SESSION_REPLACED_MESSAGE } from '../accountSessions.js';
 import { roomManager } from '../rooms/RoomManager.js';
+import { createMatchQueue, deckStrength, singleTeam } from '../rooms/MatchQueue.js';
 // 2026-10-11: 暴露给战斗模块，让它能取到**活房间**（避免用建战斗时的旧副本 mapId ✗）
 globalThis.__clbwzRoomManager = roomManager;
 import { registerSocket, unregisterSocket, socketsForUser, setSocketServer } from '../online.js';
@@ -63,6 +64,17 @@ function startPvpBattle(roomId, io) {
 
 export function registerSocketHandlers(io) {
   setSocketServer(io);
+  const start = userId => {
+    const room = roomManager.markStarted(userId);
+    if (room.mode === 'pvp') startPvpBattle(room.id,io);
+    io.to('room:'+room.id).emit('room:starting',{room,countdownMs:3000,battleProtocol:'server-authoritative-v1'});
+    io.emit('rooms:list',roomManager.listRooms());
+    return room;
+  };
+  const matches = createMatchQueue({
+    manager:roomManager, io, start,
+    score:member=>deckStrength(db,member,getPvpCardDb()),
+  });
   // 2026-09-12：把"这条 socketId 是否还活着"交给 RoomManager 判定，
   // 用于"刷新/重连后接回原房间，而不是报'你已经在其他房间中'"（见 resumeMembershipForUser）。
   roomManager._hasLiveSocket = (socketId) => Boolean(io.sockets.sockets.get(String(socketId))?.connected);
@@ -213,6 +225,7 @@ export function registerSocketHandlers(io) {
 
     socket.on('room:set-deck', (payload = {}, ack) => {
       try {
+        if (roomManager.getRoomByUser(userId)?.match) throw new Error('请先取消匹配');
         const room = roomManager.setDeck(userId, payload.deckNo);
         io.to(`room:${room.id}`).emit('room:snapshot', room);
         ackOk(ack, { room });
@@ -338,25 +351,25 @@ function chatCooldownBlocked(socket, ack) {
       } catch (error) { ackError(ack, error); }
     });
 
+    socket.on('room:cancel-match', (_payload,ack) => {
+      try { matches.cancel(userId); ackOk(ack); }
+      catch(error) { ackError(ack,error); }
+    });
+
     socket.on('room:start', async (_payload, ack) => {
       try {
-        const pendingRoom = roomManager.getRoomByUser(userId);
-        if (pendingRoom) for (const member of pendingRoom.members.values()) {
-          if (!member.isBot) await assertAdventureAccess(db, member.userId, pendingRoom);
+        const room = roomManager.getRoomByUser(userId);
+        if (!room || !room.members.get(userId)?.isHost) throw new Error('只有房主可以开始');
+        if (room.match) throw new Error('正在匹配中');
+        if (singleTeam(room)) {
+          await matches.enter(room,userId);
+          return ackOk(ack,{room:roomManager.snapshot(roomManager.getRoomByUser(userId)?.id)});
         }
-        const room = roomManager.markStarted(userId);
-        io.to(`room:${room.id}`).emit('room:starting', {
-          room,
-          countdownMs: 3000,
-          battleProtocol: 'server-authoritative-v1',
-        });
-        io.emit('rooms:list', roomManager.listRooms());
-        ackOk(ack, { room });
-        // PVP 房间：启动服务端权威对战(快照广播 + 部署/结束事件)
-        // PVP 房间启动服务端权威对战；PVE(冒险)房间由客户端进入单机战斗
-        // 2026-09-11：PVP 启动「本地引擎+部署转发」；BOSS 与野外冒险(PVE)联机由客户端
-        // 进入房间后调用 pvp:authority:join，服务端再按房间 mode 创建权威合作战斗。
-        if (room.mode === 'pvp') startPvpBattle(room.id, io);
+        for (const member of room.members.values()) {
+          if (!member.isBot) await assertAdventureAccess(db, member.userId, room);
+        }
+        if (room !== roomManager.getRoomByUser(userId) || room.match || singleTeam(room)) throw new Error('房间状态已变化');
+        ackOk(ack,{room:start(userId)});
       } catch (error) { ackError(ack, error); }
     });
 

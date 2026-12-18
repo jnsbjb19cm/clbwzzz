@@ -1,3 +1,4 @@
+import { deliverMail } from '../domain/playerMail.js';
 import { Router } from 'express';
 import { db, withTransaction } from '../database.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -32,6 +33,8 @@ async function writeFriendPair(conn, a, b) {
   await conn.run('DELETE FROM friends WHERE user_id=? AND friend_id=?', [b, a]);
   await conn.run('INSERT INTO friends(user_id,friend_id) VALUES(?,?)', [a, b]);
   await conn.run('INSERT INTO friends(user_id,friend_id) VALUES(?,?)', [b, a]);
+  const profile = await conn.get('SELECT nickname FROM player_profiles WHERE user_id=?', [a]);
+  await deliverMail(conn, b, '好友申请已通过', `你和「${profile?.nickname || '玩家'}」已成为好友，现在可以互相写信了。`);
 }
 
 /**
@@ -58,7 +61,8 @@ socialFriendFixRouter.post('/friends/request', requireAuth, async (req, res) => 
       [targetId, senderId],
     );
     if (reverse) {
-      await conn.run("UPDATE friend_requests SET status='accepted' WHERE id=?", [reverse.id]);
+      const updated = await conn.run("UPDATE friend_requests SET status='accepted' WHERE id=? AND status='pending'", [reverse.id]);
+      if (!(updated.changes ?? updated.affectedRows)) return { missing: true };
       // 清理本方向旧的 accepted/rejected 记录，避免唯一键长期阻塞后续操作。
       await conn.run(
         'DELETE FROM friend_requests WHERE sender_id=? AND receiver_id=?',
@@ -90,6 +94,7 @@ socialFriendFixRouter.post('/friends/request', requireAuth, async (req, res) => 
     return { requested: true, requestId: inserted.lastInsertRowid ?? inserted.insertId ?? null };
   });
 
+  if (result.missing) return res.status(409).json({ message: '申请已处理，请刷新好友列表' });
   if (result.duplicate) {
     return res.status(409).json({ message: '好友申请已发送，等待对方处理', requestId: result.requestId });
   }
@@ -108,7 +113,8 @@ socialFriendFixRouter.post('/friends/accept', requireAuth, async (req, res) => {
     );
     if (!request) return { missing: true };
 
-    await conn.run("UPDATE friend_requests SET status='accepted' WHERE id=?", [requestId]);
+    const updated = await conn.run("UPDATE friend_requests SET status='accepted' WHERE id=? AND status='pending'", [requestId]);
+    if (!(updated.changes ?? updated.affectedRows)) return { missing: true };
     // 若双方恰好同时申请，将另一方向也收口为 accepted，避免残留“待接受”。
     await conn.run(
       "UPDATE friend_requests SET status='accepted' WHERE sender_id=? AND receiver_id=? AND status='pending'",

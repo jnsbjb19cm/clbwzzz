@@ -1,0 +1,96 @@
+/* Only the crest is animated. The task or battle below stays interactive. */
+.level-up-celebration {
+  position: fixed;
+  inset: 42% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(55vw, 84vh, 900px);
+  height: auto;
+  aspect-ratio: 840 / 270;
+  z-index: 2147483647;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  overflow: visible;
+  user-select: none;
+  animation: lu-life 1550ms linear both;
+}
+.level-up-celebration, .level-up-celebration *, .level-up-celebration::backdrop {
+  pointer-events: none !important;
+}
+.level-up-celebration::backdrop { background: transparent; }
+.level-up-celebration .lu-rise, .level-up-celebration .lu-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.level-up-celebration .lu-rise { animation: lu-lift 1550ms ease-out both; }
+.level-up-celebration .lu-flap {
+  transform-origin: 185px 148px;
+  animation: lu-open 1550ms ease-in-out both;
+}
+.level-up-celebration .lu-letters {
+  transform-origin: 420px 137px;
+  animation: lu-bounce 490ms cubic-bezier(.16,.72,.25,1) both;
+}
+.level-up-celebration .lu-flare { animation: lu-flash 1550ms ease-out both; }
+.level-up-celebration i {
+  display: block;
+  position: absolute;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, white 25%, #fffca3 54%, #ffd83a);
+  clip-path: polygon(50% 0,58% 39%,100% 50%,58% 59%,50% 100%,42% 59%,0 50%,42% 39%);
+  animation: lu-twinkle 610ms ease-in-out both;
+}
+@keyframes lu-life {
+  0% { opacity: 0; }
+  8%, 79% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes lu-lift {
+  0% { transform: translateY(20%) scale(.66); }
+  19% { transform: translateY(1%) scale(1.045); }
+  30% { transform: translateY(3%) scale(1); }
+  76% { transform: translateY(-1%) scale(1); }
+  100% { transform: translateY(-24%) scale(1.025); }
+}
+@keyframes lu-open {
+  0% { transform: rotate(-36deg) scaleX(.28); }
+  20% { transform: rotate(8deg) scaleX(1.04); }
+  37% { transform: rotate(-3deg); }
+  66% { transform: rotate(3deg); }
+  81% { transform: rotate(0deg); }
+  100% { transform: rotate(6deg); }
+}
+@keyframes lu-bounce {
+  0%, 12% { transform: scale(.45); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes lu-flash {
+  0%, 100% { opacity: 0; }
+  19% { opacity: 1; }
+  45%, 77% { opacity: .55; }
+}
+@keyframes lu-twinkle {
+  0% { opacity: 0; transform: translateY(60%) scale(0); }
+  36% { opacity: 1; transform: translateY(-50%) scale(1.04); }
+  100% { opacity: 0; transform: translateY(-240%) scale(.16); }
+}
+/* 减少动态效果时保留分层淡入和星光，不做弹跳、旋转或大幅位移。 */
+.level-up-celebration.lu-soft .lu-rise { animation: none; }
+.level-up-celebration.lu-soft .lu-flap { animation: lu-reveal 510ms ease-out both; }
+.level-up-celebration.lu-soft .lu-letters { animation: lu-reveal 370ms 120ms ease-out both; }
+.level-up-celebration.lu-soft .lu-flare { animation: lu-glow 1420ms ease-in-out both; }
+.level-up-celebration.lu-soft i { animation-name: lu-glow; animation-duration: 710ms; }
+.level-up-celebration.lu-soft i:nth-of-type(even) { display: none; }
+@keyframes lu-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lu-glow {
+  0%, 100% { opacity: 0; }
+  45% { opacity: .76; }
+}

@@ -2,6 +2,7 @@ import { COLS, LANES, roundBattleAmount } from '../battle/BattleConfig.js';
 import { consumeFieldDamageTicks } from '../battle/FieldDamageTicks.js';
 import { applyResetSkill, resetSkillError, tickResetSkills } from './ResetSkillEffects.js';
 import {
+  getCastVisualDuration,
   getSkillResolutionDelay,
   getSkillVisualDuration,
 } from '../battle/SkillAnimationConfig.js';
@@ -129,7 +130,10 @@ export class BattleSkillSystem {
     this.pendingEffect = null;
     this.engine.skillTargetError = '';
 
-    this.showEffect(skillId, effect, target);
+    const visual = effect.kind === 'fire_wall'
+      ? { ...effect, duration: getCastVisualDuration(skillId, effect) }
+      : effect;
+    this.showEffect(skillId, visual, target);
     const resolutionDelay = getSkillResolutionDelay(skillId, 0.9);
     if (resolutionDelay <= 0) {
       this.applyEffect(skillId, effect, target, card);

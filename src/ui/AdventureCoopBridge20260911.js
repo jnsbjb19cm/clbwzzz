@@ -1,3 +1,4 @@
+import { mountRoomActions } from './RoomBattleActions.js';
 /**
  * 2026-09-11：野外冒险(PVE)联机桥接。
  *
@@ -139,8 +140,7 @@ function buildOverlayControls(roomView, view) {
     roomView.exitBattle();
   });
 
-  controls.append(settings, exit);
-  document.body.append(controls);
+  mountRoomActions(roomView, controls, settings, exit);
   roomView._pvpExitBtn = exit;
   roomView._pvpSettingsBtn = settings;
   roomView._pvpOverlayControls = controls;

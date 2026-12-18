@@ -1,3 +1,7 @@
+import { TalentView } from './TalentView.js';
+import { bindItemHover, itemGrades, itemKinds } from './ItemHover.js';
+import './BagTalent.css';
+import './BagClassicLayout.css';
 ﻿import { getExpToNextLevel } from '../core/PlayerProgression.js';
 import { cardStarRows } from './CardStarRows.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
@@ -90,7 +94,7 @@ const CARD_TYPE_TABS = [
 ];
 
 export class BagView {
-  constructor(itemDb, inventory, cardDb, cardInventory, player, { onPlayerUpdate, onNavigate } = {}) {
+  constructor(itemDb, inventory, cardDb, cardInventory, player, { onPlayerUpdate, onNavigate, heroSkills } = {}) {
     this.itemDb = itemDb;
     this.inventory = inventory;
     this.cardDb = cardDb;
@@ -98,6 +102,7 @@ export class BagView {
     this.player = player;
     this.onPlayerUpdate = onPlayerUpdate;
     this.onNavigate = onNavigate;
+    this.heroSkills = heroSkills;
     this.itemUse = new ItemUseSystem(cardDb, itemDb);
     this.mode = 'item';
     this.tab = 'all';
@@ -137,9 +142,10 @@ export class BagView {
         </div>
         <div class="bag-toolbar" id="bag-toolbar"></div>
         <div class="bag-body">
+          <div class="bag-talent-mount" hidden></div>
           <aside class="bag-profile-panel classic-bag-profile" aria-label="角色资料">
-            <div class="bag-profile-title"><span id="bag-profile-name">${this.player?.nickname ?? this.player?.name ?? '森林守卫'}</span><b id="bag-profile-level"></b></div>
-            <div class="bag-profile-lines"><span>公会：${this.player?.guildName ?? '无'}</span><span>排名 <b>${honorRankText20261011(this.player)}</b></span></div>
+            <div class="bag-profile-title"><span id="bag-profile-name">昵称　${this.player?.nickname ?? this.player?.name ?? '森林守卫'}</span><b id="bag-profile-level"></b></div>
+            <div class="bag-profile-lines"><span>公会　${this.player?.guildName ?? '无'}</span><span>功勋　${Number(this.player?.honor) || 0}</span></div>
             <div class="bag-role-frame">
               ${referenceCharacterMarkup(this.player)}
               <button type="button" class="bag-equip-slot bag-equip-hat">帽子</button>
@@ -154,6 +160,7 @@ export class BagView {
               <button type="button" class="bag-equip-slot bag-equip-badge">翅膀</button>
             </div>
             <dl class="bag-profile-stats">
+              <div class="pack-rank"><dt>排名</dt><dd>${honorRankText20261011(this.player)}</dd></div>
               <div><dt>竞技积分</dt><dd id="bag-profile-arena"></dd></div><div><dt>经验</dt><dd id="bag-profile-exp" title=""></dd></div>
               <div><dt>生命</dt><dd id="bag-profile-hp"></dd></div><div><dt>荣誉</dt><dd id="bag-profile-honor"></dd></div>
               <div><dt>卡数</dt><dd>${this.cardInventory.getUsedCount()}</dd></div><div><dt>金币</dt><dd id="bag-profile-gold"></dd></div>
@@ -179,6 +186,7 @@ export class BagView {
       </div>
     `;
 
+    this.bindItemShortcuts(root, root.querySelector('#bag-grid'));
     root.querySelector('#bag-profile-level').textContent = `Lv.${Math.max(1, Number(this.player?.level) || 1)}`;
     // 2026-10-11 量显示真实血量（原来 hp 缺失时硬编码 1000 是假的）
     // 2026-10-11 量显示**我方基地血量**（= 玩家等级决定的战场英雄生命：1级 200，此后每级 +30）
@@ -193,6 +201,7 @@ export class BagView {
       const info = expInfo20261011(this.player);
       expCell.textContent = `${info.current} / ${info.next}`;
       expCell.title = info.tip;
+      expCell.style.setProperty('--progress', (info.next ? Math.min(100, 100 * info.current / info.next) : 100) + '%');
     }
     root.querySelector('#bag-profile-gold').textContent = Math.max(0, Number(this.player?.gold) || 0);
 
@@ -205,10 +214,35 @@ export class BagView {
       audio.playSfx('click');
       this.onNavigate?.('main');
     });
-    root.querySelector('[data-bag-section="talent"]')?.addEventListener('click', () => {
+    const mount = root.querySelector('.bag-talent-mount');
+    const profile = root.querySelector('.classic-bag-profile');
+    const tabs = root.querySelectorAll('[data-bag-section]');
+    const selectSection = showTree => {
+      if (showTree && (!this.heroSkills || !matchMedia('(min-width:760px)').matches)) {
+        this.onNavigate?.('talent');
+        return;
+      }
+      tabs.forEach(btn => {
+        const active = (btn.dataset.bagSection === 'talent') === showTree;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      profile.classList.toggle('showing-tree', showTree);
+      mount.hidden = !showTree;
+      if (!showTree) {
+        this.talents?.destroy();
+        mount.replaceChildren();
+        return;
+      }
+      this.talents ??= new TalentView(this.cardDb, this.heroSkills, this.player, {
+        onPlayerUpdate: this.onPlayerUpdate, onNavigate: this.onNavigate, compact: true,
+      });
+      this.talents.render(mount);
+    };
+    tabs.forEach(btn => btn.addEventListener('click', () => {
       audio.playSfx('click');
-      this.onNavigate?.('talent');
-    });
+      selectSection(btn.dataset.bagSection === 'talent');
+    }));
     root.querySelector('#bag-footer-organize')?.addEventListener('click', () => this.handleOrganize(root));
     root.querySelector('#bag-footer-sell')?.addEventListener('click', () => {
       root.querySelector('#bag-sell, #bag-card-drop')?.click();
@@ -605,6 +639,73 @@ export class BagView {
     refreshReferenceInventory(this, root);
   }
 
+  bindItemShortcuts(root, grid) {
+    const panel = root.querySelector('.classic-bag-screen');
+    const close = () => panel.querySelector('.pack-shortcuts')?.remove();
+    const cancel = () => {
+      close();
+      this._movingItem = null;
+      grid.querySelector('.pack-source')?.classList.remove('pack-source');
+    };
+    panel.addEventListener('pointerdown', e => {
+      if (!e.target.closest('.pack-shortcuts')) close();
+      if (!e.target.closest('#bag-grid,.pack-shortcuts,.reference-bag-pager')) cancel();
+    });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') cancel(); });
+    grid.addEventListener('contextmenu', e => {
+      const button = e.target.closest('.bag-slot:not(.empty)');
+      if (this.mode !== 'item' || !button) return;
+      e.preventDefault();
+      cancel();
+      const index = Number(button.dataset.index);
+      const slot = this.inventory.getSlots()[index];
+      const item = this.itemDb.getById(slot?.itemId);
+      if (!item) return;
+      const popup = document.createElement('div');
+      popup.className = 'pack-shortcuts';
+      popup.innerHTML = `<button type="button" data-quick-use ${this.itemUse.isUsable(item) ? '' : 'disabled'}>使用 ×1</button><button type="button" data-quick-move>✥　移动</button>`;
+      panel.append(popup);
+      const bounds = panel.getBoundingClientRect();
+      const pos = button.getBoundingClientRect();
+      popup.style.left = Math.max(0, Math.min(pos.right - bounds.left - 8, panel.clientWidth - popup.offsetWidth - 6)) + 'px';
+      popup.style.top = Math.max(0, Math.min(pos.bottom - bounds.top - 14, panel.clientHeight - popup.offsetHeight - 6)) + 'px';
+      popup.querySelector('[data-quick-use]').onclick = () => {
+        close();
+        this.useOneFromSlot(root, button, slot);
+      };
+      popup.querySelector('[data-quick-move]').onclick = () => {
+        close();
+        if (this.autoOrganize) return this.toast(root, '手动移动前，请先在背包操作中关闭自动整理');
+        this._movingItem = {index, slot};
+        button.classList.add('pack-source');
+        this.toast(root, '点击目标格移动，按 Esc 取消');
+      };
+      popup.querySelector('button:enabled')?.focus();
+    });
+    grid.addEventListener('click', e => {
+      const dest = e.target.closest('.bag-slot');
+      if (this.mode !== 'item' || !this._movingItem || !dest) return;
+      e.stopImmediatePropagation();
+      const {index, slot} = this._movingItem;
+      cancel();
+      const to = Number(dest.dataset.index);
+      const slots = this.inventory.getSlots();
+      if (index === to || slot !== slots[index] || to < 0 || to >= slots.length) return;
+      [slots[index],slots[to]] = [slots[to],slots[index]];
+      this.inventory.save();
+      this.selectedIndex = -1;
+      this.refresh(root, {rebuildToolbar:false});
+    }, true);
+  }
+
+  useOneFromSlot(root, button, slot) {
+    const index = Number(button.dataset.index);
+    if (!button.isConnected || this._movingItem || this.mode !== 'item' || this._usingItem ||
+        slot !== this.inventory.getSlots()[index] || Number(button.dataset.itemId) !== Number(slot.itemId)) return;
+    button.click();
+    if (this.selectedIndex === index) root.querySelector('#bag-detail #bag-use:not(:disabled)')?.click();
+  }
+
   renderItemGrid(root, grid) {
     if (this.autoOrganize && this.hasFrontGaps()) this.inventory.organize('default');
     const entries = this.getVisibleItemSlots();
@@ -618,7 +719,7 @@ export class BagView {
         const icon = this.itemIcon(item);
         return `
           <button type="button" class="bag-slot${this.selectedIndex === index ? ' selected' : ''}"
-            data-index="${index}" style="--quality:${q.color}" title="${item?.name ?? ''}">
+            data-index="${index}" style="--quality:${q.color}">
             <span class="bag-slot-icon">${icon}</span>
             <span class="bag-slot-count">${slot.count > 1 ? slot.count : ''}</span>
           </button>`;
@@ -628,6 +729,8 @@ export class BagView {
     grid.querySelectorAll('.bag-slot:not(.empty)').forEach((btn) => {
       const itemSlot = this.inventory.getSlots()[Number(btn.dataset.index)];
       btn.dataset.itemId = String(itemSlot?.itemId ?? '');
+      const item = this.itemDb.getById(itemSlot?.itemId);
+      bindItemHover(btn, item, itemSlot, this.itemDb.craftRegistry);
       btn.addEventListener('click', () => {
         audio.playButton('click');
         this.selectedIndex = Number(btn.dataset.index);
@@ -671,39 +774,7 @@ export class BagView {
     });
   }
 
-  itemIcon(item) {
-    const materialImage = getCraftMaterialImage(item?.id);
-    if (materialImage) {
-      return '<span class=bag-item-material data-material-item-id=' + item.id
-        + '><img src=' + materialImage + ' alt></span>';
-    }
-    const materialSprite = getCraftMaterialSprite(item?.id);
-    if (materialSprite) {
-      const rect = [materialSprite.x, materialSprite.y, materialSprite.width, materialSprite.height].join(',');
-      return `<span class='bag-item-material' data-bag-gem-tier='${materialSprite.level}'
-        data-sprite-rect='${rect}' style='${getCraftMaterialSpriteStyle(materialSprite)}'></span>`;
-    }
-    const extension = getItemExtensionSprite(item?.id);
-    if (extension) {
-      const scale = Math.min(0.5, 62 / Math.max(extension.width, extension.height));
-      const rect = [extension.x, extension.y, extension.width, extension.height].join(',');
-      return `<span class='bag-item-atlas bag-item-extension' data-sprite-rect='${rect}' aria-hidden='true'><i style='width:${extension.width}px;height:${extension.height}px;background-image:url(${ITEM_EXTENSION_URL});background-position:-${extension.x}px -${extension.y}px;transform:translate(-50%,-50%) scale(${scale.toFixed(4)})'></i></span>`;
-    }
-    // 2026-10-06：新材料（多特的巫蛊/沃里尔的铠甲/安娜的冰晶/树妖的精元/神秘技能书）
-    // 是单张美术图 resources/img/<名字>.png，没有图集条目 → 先按文件名兜底。
-    const named = namedItemIconUrl(item);
-    if (named) {
-      return `<span class="bag-item-atlas" aria-hidden="true"><i style="width:52px;height:52px;background-image:url(${named});background-size:contain;background-repeat:no-repeat;background-position:center;transform:translate(-50%,-50%)"></i></span>`;
-    }
-    const sprite = ITEM_ATLAS.get(String(item?.img ?? item?.id))
-      ?? ITEM_ATLAS.get(String(item?.id))
-      ?? ITEM_ATLAS.get('-1');
-    if (!sprite) return '<span class="bag-item-fallback">物</span>';
-    const width = Math.max(1, Number(sprite.width) || 45);
-    const height = Math.max(1, Number(sprite.height) || 45);
-    const scale = Math.min(1, 62 / Math.max(width, height));
-    return `<span class="bag-item-atlas" aria-hidden="true"><i style="width:${width}px;height:${height}px;background-position:-${sprite.x}px -${sprite.y}px;transform:translate(-50%,-50%) scale(${scale.toFixed(4)})"></i></span>`;
-  }
+  itemIcon(item) { return bagItemIcon(item); }
 
   bindGridWheel(grid) {
     if (!grid || grid.dataset.wheelScrollBound === 'true') return;
@@ -727,16 +798,16 @@ export class BagView {
     const item = this.itemDb.getById(slot.itemId);
     if (!item) return;
 
-    const q = item.qualityInfo;
+    const [grade, color] = itemGrades[item.quality] || ['特殊','#f2da95'];
     const canUse = this.itemUse.isUsable(item);
     const qtyMode = this.qtyMode === 'number' ? 'number' : 'slider';
-    detail.className = 'bag-detail';
+    detail.className = 'bag-detail item-sheet';
     detail.innerHTML = `
-      <div class="bag-detail-icon" style="--quality:${q.color}">${this.itemIcon(item)}</div>
-      <h2 style="color:${q.color}">${item.name}</h2>
-      <p class="bag-detail-meta">${item.showType || '物品'} · ${q.name}</p>
+      <div class="bag-detail-icon" style="--quality:${color}">${this.itemIcon(item)}</div>
+      <h2>${item.name}</h2>
+      <p class="bag-detail-meta">${itemKinds[item.type] || '道具'} · ${grade}</p>
       <p class="bag-detail-desc">${item.desc || '暂无描述'}</p>
-      <p class="bag-detail-count">数量：<b>${slot.count}</b> / 堆叠上限 ${item.maxStack}</p>
+      <p class="bag-detail-count">持有数量：<b>${slot.count}</b></p>
       <p class="bag-detail-sell">出售价格：${item.sellPrice} 金币</p>
       <div class="bag-batch-trade" data-batch-trade>
         <div class="bag-batch-trade-row">
@@ -745,7 +816,7 @@ export class BagView {
           <input type="number" min="1" max="${slot.count}" value="1" data-trade-count class="${qtyMode === 'number' ? '' : 'bag-qty-off'}" aria-label="数量输入" />
           <button type="button" class="bag-action" data-trade-all>全部</button>
         </div>
-        <p class="bag-batch-trade-meta">本次操作数量：<b data-trade-value>1</b>（最多 ${slot.count}）· ${qtyMode === 'number' ? '填数字' : '滑块'}</p>
+        <p class="bag-batch-trade-meta">本次选择 <b data-trade-value>1</b> / ${slot.count}</p>
       </div>
       <div class="bag-detail-actions bag-actions-stack">
         <button type="button" id="bag-use" class="bag-action primary" ${canUse ? '' : 'disabled'}>${canUse ? '打开/使用' : '不可使用'}</button>
@@ -1123,4 +1194,38 @@ export class BagView {
     clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
   }
+}
+
+export function bagItemIcon(item) {
+  const materialImage = getCraftMaterialImage(item?.id);
+  if (materialImage) {
+    return '<span class=bag-item-material data-material-item-id=' + item.id
+      + '><img src=' + materialImage + ' alt></span>';
+  }
+  const materialSprite = getCraftMaterialSprite(item?.id);
+  if (materialSprite) {
+    const rect = [materialSprite.x, materialSprite.y, materialSprite.width, materialSprite.height].join(',');
+    return `<span class='bag-item-material' data-bag-gem-tier='${materialSprite.level}'
+      data-sprite-rect='${rect}' style='${getCraftMaterialSpriteStyle(materialSprite)}'></span>`;
+  }
+  const extension = getItemExtensionSprite(item?.id);
+  if (extension) {
+    const scale = Math.min(0.5, 62 / Math.max(extension.width, extension.height));
+    const rect = [extension.x, extension.y, extension.width, extension.height].join(',');
+    return `<span class='bag-item-atlas bag-item-extension' data-sprite-rect='${rect}' aria-hidden='true'><i style='width:${extension.width}px;height:${extension.height}px;background-image:url(${ITEM_EXTENSION_URL});background-position:-${extension.x}px -${extension.y}px;transform:translate(-50%,-50%) scale(${scale.toFixed(4)})'></i></span>`;
+  }
+  // 2026-10-06：新材料（多特的巫蛊/沃里尔的铠甲/安娜的冰晶/树妖的精元/神秘技能书）
+  // 是单张美术图 resources/img/<名字>.png，没有图集条目 → 先按文件名兜底。
+  const named = namedItemIconUrl(item);
+  if (named) {
+    return `<span class="bag-item-atlas" aria-hidden="true"><i style="width:52px;height:52px;background-image:url(${named});background-size:contain;background-repeat:no-repeat;background-position:center;transform:translate(-50%,-50%)"></i></span>`;
+  }
+  const sprite = ITEM_ATLAS.get(String(item?.img ?? item?.id))
+    ?? ITEM_ATLAS.get(String(item?.id))
+    ?? ITEM_ATLAS.get('-1');
+  if (!sprite) return '<span class="bag-item-fallback">物</span>';
+  const width = Math.max(1, Number(sprite.width) || 45);
+  const height = Math.max(1, Number(sprite.height) || 45);
+  const scale = Math.min(1, 62 / Math.max(width, height));
+  return `<span class="bag-item-atlas" aria-hidden="true"><i style="width:${width}px;height:${height}px;background-position:-${sprite.x}px -${sprite.y}px;transform:translate(-50%,-50%) scale(${scale.toFixed(4)})"></i></span>`;
 }

@@ -1,3 +1,5 @@
+import './RoomMatch.css';
+import { installPlayerMenu } from './PlayerSocial.js';
 import {
   formatCraftCardName,
   resolveCraftQuality,
@@ -219,28 +221,8 @@ export class DeckSelectView {
       if (this._roomState.stageName) this._stageName = this._roomState.stageName;
       if (this._roomState.allowUnbalanced != null) this._allowUnbalanced = this._roomState.allowUnbalanced;
       if (this._roomState.randomMatch != null) this._randomMatch = this._roomState.randomMatch;
-      // 按队伍分边：蓝队左侧(含房主)，红队右侧 —— 玩家在哪个队就显示在哪边
-      const membersAll = this._roomState.members ?? [];
-      const blueMembers = membersAll.filter((m) => m.team === 'blue');
-      const redMembers = membersAll.filter((m) => m.team === 'red');
-      this._members = blueMembers.map((m, i) => ({
-        id: m.userId ?? i + 1,
-        name: m.nickname || '玩家',
-        lv: m.level ?? 1,
-        owner: Boolean(m.isHost),
-        ready: Boolean(m.ready),
-        avatar: '/sprites/cards/1.png',
-      }));
-      if (!this._members.length) {
-        this._members = [{ id: 1, name: playerName || '玩家', lv: playerLv || 1, owner: isOwner, ready: false, avatar: '/sprites/cards/1.png' }];
-      }
-      // 敌方成员 / BOSS：红队(PVP)或 BOSS 卡
-      if (mode === 'boss') {
-        this._enemyPlayers = [];
-        this._bossInfo = this._roomState.bossInfo || null;
-      } else {
-        this._enemyPlayers = redMembers.map((m, i) => ({ id: m.userId ?? 200 + i, name: m.nickname || '玩家', lv: m.level ?? 1, ready: Boolean(m.ready) }));
-      }
+      this._setRoomMembers(this._roomState.members ?? []);
+      this._bossInfo = mode === 'boss' ? this._roomState.bossInfo || null : null;
     }
 
     const bagSlots = cardInventory?.getSlots() ?? [];
@@ -263,13 +245,14 @@ export class DeckSelectView {
 
     // 更新房主信息(仅非 roomState 模式，roomState 已有真实成员)
     if (!this._roomState) {
+      if (!this._members.length) this._members = [{id:1,ready:false}];
       this._members[0].name = playerName;
       this._members[0].lv = playerLv;
       this._members[0].owner = isOwner;
     }
 
     // 如果是PVP且没有敌方玩家，模拟一个(roomState 模式已有真实敌方)
-    if (mode === 'pvp' && !this._enemyPlayers.length) {
+    if (!this._roomState && mode === 'pvp' && !this._enemyPlayers.length) {
       this._enemyPlayers = [
         { id: 101, name: '等待加入...', lv: '--', ready: false },
       ];
@@ -285,9 +268,11 @@ export class DeckSelectView {
     this._renderEnemy(root);
     this._updateReadyBtn(root);
     this._renderRoomStatus(root);
+    this._renderMatch(root);
     // 标记房间模式(供 BattleRoomExact 等补丁判断：PVP/PVE 房间不追加难度)
     const gameRoomTag = root.querySelector('.game-room');
     if (gameRoomTag) gameRoomTag.dataset.mode = this._mode;
+    if (gameRoomTag && this._roomState) installPlayerMenu(gameRoomTag);
   }
 
   /** 房间状态提示(roomState 模式)：房主看玩家准备进度 + 房间规则入口 */
@@ -302,7 +287,7 @@ export class DeckSelectView {
       const allReady = nonHost.length > 0 && nonHost.every((m) => m.ready);
       const readyCount = nonHost.filter((m) => m.ready).length;
       if (this._isOwner) {
-        if (!allReady) {
+        if (nonHost.length && !allReady) {
           // 常驻提示：等待玩家准备(固定顶部，不移动)
           const bar = document.createElement('div');
           bar.className = 'room-status-bar';
@@ -351,7 +336,8 @@ export class DeckSelectView {
         switchBtn.type = 'button';
         switchBtn.className = 'room-rule-btn';
         switchBtn.textContent = `切换阵营（当前${this._roomState.myTeam === 'red' ? '红' : '蓝'}）`;
-        switchBtn.title = '换到另一阵营；两名真人都换到蓝队后，开启随机匹配即可打红队人机';
+        switchBtn.dataset.teamSwitch = '';
+        switchBtn.title = '切换到另一阵营，换队后需重新准备';
         switchBtn.addEventListener('click', () => {
           this._roomState?.onSwitch?.();
         });
@@ -393,8 +379,9 @@ export class DeckSelectView {
         </label>
         <label class="room-rule-row ${this._isOwner ? '' : 'disabled'}">
           <input type="checkbox" id="rule-random-match" ${randomMatch ? 'checked' : ''} ${disabled} />
-          <span><b>随机匹配（补人机）</b><br/><small>人数不足时由系统补人机；2v2 房间两名真人同队时可打对面两个人机</small></span>
+          <span><b>自动补人机</b><br/><small>开局时由人机补齐空位，不会匹配其他房间的玩家。</small></span>
         </label>
+        <div class="room-rule-row"><span><b>真人匹配</b><br/><small>仅一方有人时，全员准备后由房主开始。优先匹配人数相同、携带卡牌实力相近的队伍，20 秒未找到对手将提示并补入人机。</small></span></div>
         <div class="room-rule-modal-actions">
           ${this._isOwner ? '<button id="rule-save" class="btn-sm">保存</button>' : ''}
           <button id="rule-close" class="btn-sm btn-ghost">关闭</button>
@@ -689,19 +676,24 @@ export class DeckSelectView {
 
     // 准备/开始按钮
     const readyBtn = root.querySelector('#room-ready-btn');
-    readyBtn?.addEventListener('click', () => {
+    readyBtn?.addEventListener('click', async () => {
       audio.playButton('sure');
       // 真实房间模式(socket 驱动)
       if (this._roomState) {
-        const valid = this._selected.filter((i) => this._bagSlots[i]);
-        if (!valid.length) { this._showToast(root, '请至少选择1张卡牌'); return; }
-        // 显式带上当前页签（战团）：不带组会按"当前选中组"猜，猜错就把这套卡写进别的战团。
-        DeckSelectView.saveDeck(this._selected, this._cardInventory, this._deckTab, { trusted: true });
-        if (this._isOwner) {
-          this._roomState.onStart?.();
-        } else {
-          this._roomState.onReady?.();
+        if (readyBtn.disabled) return;
+        const cancelling = !this._isOwner && this._roomState.members?.some(m => String(m.userId) === String(this._myId) && m.ready);
+        if (!cancelling && !this._selected.some(i => this._bagSlots[i])) {
+          this._showToast(root, '请至少选择1张卡牌'); return;
         }
+        if (this._isOwner && this._roomState.members?.some(m => !m.isHost && (!m.ready || m.connected === false))) {
+          this._showToast(root, '等待其他玩家准备'); return;
+        }
+        readyBtn.disabled = true;
+        try {
+          if (!cancelling) DeckSelectView.saveDeck(this._selected, this._cardInventory, this._deckTab, { trusted: true });
+          if (this._isOwner) await this._roomState.onStart?.();
+          else await this._roomState.onReady?.();
+        } finally { readyBtn.disabled = false; }
         return;
       }
       if (this._isOwner) {
@@ -742,7 +734,9 @@ export class DeckSelectView {
       this._pendingKickId = null;
     });
     root.querySelector('#kick-confirm')?.addEventListener('click', () => {
-      if (this._pendingKickId != null) {
+      if (this._pendingKickId != null && this._roomState) {
+        this._roomState.onKick?.(this._pendingKickId);
+      } else if (this._pendingKickId != null) {
         this._members = this._members.filter(m => m.id !== this._pendingKickId);
         this._renderMembers(root);
         this._updateReadyBtn(root);
@@ -860,64 +854,94 @@ export class DeckSelectView {
     });
   }
 
-  _renderMembers(root) {
-    const ownerSlot = root.querySelector('#owner-slot');
-    const m1 = root.querySelector('#member-slot-1');
-    const m2 = root.querySelector('#member-slot-2');
-    if (!ownerSlot) return;
+  _setRoomMembers(members) {
+    // 蓝、红阵营位置固定，房主身份可随交接或换队移到任一侧。
+    const team = side => members.filter(m => m.team === side)
+      .sort((a,b) => Number(Boolean(b.isHost)) - Number(Boolean(a.isHost)))
+      .map(m => ({
+        id: Number(m.userId), name: m.nickname || '玩家', lv: Number(m.level) || 1,
+        owner: Boolean(m.isHost), ready: Boolean(m.ready), offline: m.connected === false,
+      }));
+    this._members = team('blue');
+    this._enemyPlayers = this._mode === 'pvp' ? team('red') : [];
+  }
 
-    // 房主
-    const owner = this._members.find(m => m.owner);
-    if (owner) {
-      ownerSlot.innerHTML = `
-        <div class="member-avatar">
-          <img src="/sprites/cards/1.png" alt="" />
-          <span class="member-lv">Lv.${owner.lv}</span>
-        </div>
-        <div class="member-info">
-          <strong class="member-name">${owner.name}</strong>
-          <span class="member-tag owner-tag">房主</span>
-          ${owner.ready ? '<span class="ready-mark">✓ 已准备</span>' : ''}
-        </div>
-      `;
+  _renderMatch(root) {
+    const room = root.querySelector('.game-room');
+    if (!room) return;
+    const state = this._roomState;
+    const match = state?.match;
+    const guestReady = state?.members?.some(m => String(m.userId) === String(state.myUserId) && m.ready && !m.isHost);
+    const old = room.querySelector('.room-match-layer');
+    if (old && match && old.dataset.phase === match.phase) return;
+    old?.remove();
+    if (!match && !guestReady) return;
+    const layer = document.createElement('div');
+    layer.className = 'room-match-layer';
+    layer.dataset.phase = match?.phase || 'waiting';
+    room.append(layer);
+    if (!match) {
+      layer.innerHTML = '<section>等待房主开始游戏…</section>';
+      return;
     }
+    const bots = match.phase === 'bots';
+    layer.innerHTML = `<section role="status">
+      <strong>${bots ? '即将匹配人机' : '正在寻找真人对手'}</strong>
+      <p>${bots ? '20 秒内没有找到合适的真人对手' : '按双方携带的卡牌匹配　<span></span>'}</p>
+      <div class="match-track"><i></i></div>
+      <button type="button">取消匹配</button></section>`;
+    layer.querySelector('button').onclick = () => state.onCancelMatch?.();
+    if (!bots) {
+      const until = performance.now() + match.remainingMs;
+      const tick = () => {
+        const left = Math.max(0,Math.ceil((until-performance.now())/1000));
+        layer.querySelector('span').textContent = left + ' 秒';
+        if (left && layer.isConnected) setTimeout(tick,250);
+      };
+      tick();
+    }
+  }
 
-    // 其他成员
-    const others = this._members.filter(m => !m.owner);
-    [m1, m2].forEach((slot, i) => {
-      if (!slot) return;
-      const m = others[i];
-      if (m) {
-        slot.classList.remove('empty');
-        slot.innerHTML = `
-          <div class="member-avatar">
-            <img src="/sprites/cards/${(m.id % 20) + 1}.png" alt="" />
-            <span class="member-lv">Lv.${m.lv}</span>
-          </div>
-          <div class="member-info">
-            <strong class="member-name">${m.name}</strong>
-            ${m.ready ? '<span class="ready-mark">✓ 已准备</span>' : '<span class="not-ready">未准备</span>'}
-          </div>
-          ${this._isOwner ? `<button type="button" class="kick-btn" data-kick-id="${m.id}" title="踢出">×</button>` : ''}
-        `;
-      } else {
-        slot.classList.add('empty');
-        slot.innerHTML = '<span class="empty-slot-blank"></span>';
-      }
-    });
-
-    // 绑定踢人事件
-    root.querySelectorAll('.kick-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+  _renderSeat(root, slot, member, red) {
+    if (!slot) return;
+    const vacant = this._mode === 'pvp' && !member;
+    slot.classList.toggle('pvp-vacant', vacant);
+    slot.classList.toggle(red ? 'question-mark' : 'empty', !member && !vacant);
+    if (member?.id > 0) slot.dataset.playerId = member.id;
+    else delete slot.dataset.playerId;
+    if (!member) {
+      slot.innerHTML = vacant ? '<span class="pvp-waiting">等待中</span>' : red ? '' : '<span class="empty-slot-blank"></span>';
+      return;
+    }
+    const state = member.owner ? '<span class="member-tag owner-tag">房主</span>'
+      : member.offline ? '<span class="not-ready">已掉线</span>'
+      : member.ready ? '<span class="ready-mark seat-ready">准备</span>' : '<span class="not-ready">未准备</span>';
+    const avatar = !red && member.owner ? 1 : Math.abs(Number(member.id) || 0) % 20 + 1;
+    slot.innerHTML = `
+      <div class="member-avatar"><img src="/sprites/cards/${avatar}.png" alt="" /><span class="member-lv"></span></div>
+      <div class="member-info"><strong class="member-name"></strong>${state}</div>`;
+    slot.querySelector('.member-name').textContent = member.name;
+    slot.querySelector('.member-lv').textContent = 'Lv.' + member.lv;
+    if (this._isOwner && !member.owner && (!this._roomState || this._roomState.onKick)) {
+      const kick = document.createElement('button');
+      kick.type = 'button';
+      kick.className = 'kick-btn';
+      kick.dataset.kickId = member.id;
+      kick.title = '移出房间';
+      kick.textContent = '×';
+      kick.onclick = e => {
         e.stopPropagation();
-        const id = Number(btn.dataset.kickId);
-        const m = this._members.find(x => x.id === id);
-        if (m) {
-          this._pendingKickId = id;
-          root.querySelector('#kick-target-name').textContent = m.name;
-          root.querySelector('#kick-modal').style.display = 'flex';
-        }
-      });
+        this._pendingKickId = member.id;
+        root.querySelector('#kick-target-name').textContent = member.name;
+        root.querySelector('#kick-modal').style.display = 'flex';
+      };
+      slot.append(kick);
+    }
+  }
+
+  _renderMembers(root) {
+    ['#owner-slot','#member-slot-1','#member-slot-2'].forEach((selector,index) => {
+      this._renderSeat(root, root.querySelector(selector), this._members[index], false);
     });
   }
 
@@ -942,36 +966,10 @@ export class DeckSelectView {
         </div>
       `;
     } else {
-      // PVP模式：显示敌方玩家
-      const enemies = this._enemyPlayers;
-      container.innerHTML = `
-        <div class="enemy-slot top-enemy ${enemies[0] ? '' : 'question-mark'}">
-          ${enemies[0] ? `
-            <div class="member-avatar">
-              <img src="/sprites/cards/${(enemies[0].id % 20) + 1}.png" alt="" />
-              <span class="member-lv">Lv.${enemies[0].lv}</span>
-            </div>
-            <div class="member-info">
-              <strong class="member-name">${enemies[0].name}</strong>
-              ${enemies[0].ready ? '<span class="ready-mark">✓ 已准备</span>' : '<span class="not-ready">未准备</span>'}
-            </div>
-          ` : ''}
-        </div>
-        <div class="enemy-slots-row">
-          <div class="enemy-slot ${enemies[1] ? '' : 'question-mark'}">
-            ${enemies[1] ? `
-              <div class="member-avatar"><img src="/sprites/cards/${(enemies[1].id % 20) + 1}.png" alt="" /><span class="member-lv">Lv.${enemies[1].lv}</span></div>
-              <div class="member-info"><strong class="member-name">${enemies[1].name}</strong></div>
-            ` : ''}
-          </div>
-          <div class="enemy-slot ${enemies[2] ? '' : 'question-mark'}">
-            ${enemies[2] ? `
-              <div class="member-avatar"><img src="/sprites/cards/${(enemies[2].id % 20) + 1}.png" alt="" /><span class="member-lv">Lv.${enemies[2].lv}</span></div>
-              <div class="member-info"><strong class="member-name">${enemies[2].name}</strong></div>
-            ` : ''}
-          </div>
-        </div>
-      `;
+      container.innerHTML = '<div class="enemy-slot top-enemy"></div><div class="enemy-slots-row"><div class="enemy-slot"></div><div class="enemy-slot"></div></div>';
+      container.querySelectorAll('.enemy-slot').forEach((slot,index) => {
+        this._renderSeat(root, slot, this._enemyPlayers[index], true);
+      });
     }
   }
 
@@ -988,7 +986,7 @@ export class DeckSelectView {
     } else {
       btn.classList.remove('is-owner');
       const me = this._roomState
-        ? (this._members.find(m => m.id === this._myId) ?? this._enemyPlayers.find(m => m.id === this._myId))
+        ? this._roomState.members?.find(m => String(m.userId) === String(this._myId))
         : this._members.find(m => m.id === 1);
       const ready = me?.ready ?? false;
       if (textSpan) textSpan.textContent = ready ? '取消准备' : '准备';

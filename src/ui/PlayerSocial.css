@@ -1,0 +1,86 @@
+.battle-social {
+  position:absolute;inset:0;z-index:100000;display:grid;place-items:center;
+  background:#0016108c;pointer-events:auto;
+}
+.battle-social>div,.player-album {
+  position:relative;box-sizing:border-box;width:min(820px,88vw);max-height:84vh;overflow:auto;
+  background:linear-gradient(#ebf6aa,#a4c356);border:4px ridge #cbdf70;border-radius:13px;
+  box-shadow:0 0 0 2px #526621,0 14px 45px #08150fb3;
+}
+.battle-social>div {height:min(480px,80vh)}
+.battle-social .player-x,.player-album .album-top button,.player-actions .player-x {
+  position:absolute;right:7px;top:6px;z-index:2;
+  width:30px;height:30px;padding:0;color:#fff69a;font:bold 24px/1 SimSun,serif;
+  background:linear-gradient(#ffa77c,#c33310);border:2px solid #96390d;border-radius:6px;cursor:pointer;
+}
+.player-actions:popover-open {
+  position:fixed;z-index:99999;inset:auto;margin:0;box-sizing:border-box;
+  width:230px;max-height:95vh;overflow:auto;padding:12px 13px;
+  color:#fff4d0;font:bold 15px/1.55 SimSun,serif;text-shadow:0 1px 2px #612407;
+  border:2px solid #ffd460;border-radius:13px;
+  box-shadow:inset 0 0 0 2px #99480f,inset 0 -4px 14px #6c2b055e,0 6px 19px #32170499;
+  background:linear-gradient(115deg,#ffffff0f 35%,transparent 35%),linear-gradient(#803813,#c9782c 50%,#955018);
+  pointer-events:auto;
+}
+.player-actions section {padding:0 0 7px;margin-bottom:6px;border-bottom:1px solid #ffe0988c}
+.player-actions section div {display:flex;justify-content:space-between;gap:8px}
+.player-actions section div:first-child {padding-right:30px;color:#fff8ac;font-size:16px}
+.player-actions section div:nth-child(2){border-bottom:1px solid #fada9185;margin-bottom:5px;padding-bottom:5px}
+.player-actions b {overflow-wrap:anywhere;text-align:right;color:white}
+.player-actions button:not(.player-x) {display:block;cursor:pointer;width:100%;background:none;border:none;border-radius:5px;color:inherit;font:inherit;text-shadow:inherit;padding:3px 6px;text-align:left}
+.player-actions button:not(.player-x):is(:hover,:focus-visible){background:#ffdf7f44;color:#fffaa6}
+.player-actions output {display:block;font-size:13px;color:#fffcaf}
+dialog.player-album[open] {
+  position:fixed;inset:0;margin:auto;padding:0 12px 10px;max-width:95vw;
+  width:min(810px,94vw,139vh);max-height:95vh;pointer-events:auto;color:#39430a;
+  font:bold 16px/1.4 SimSun,serif;
+}
+.player-album::backdrop {background:#0009}
+.album-top {display:flex;align-items:center;gap:18px;padding:10px 32px 10px 14px;margin:0 -12px 10px;
+  background:linear-gradient(#dcf798,#7cab2a 62%,#597817);color:#fffbd4;text-shadow:0 2px 2px #3d480a}
+.album-top strong {font-size:19px;color:#fff987}
+.album-main {display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.album-slots {display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:7px;
+  background:#a5b94b;box-shadow:inset 1px 2px 5px #374e00;border-radius:7px}
+.album-slots>* {position:relative;aspect-ratio: .91;min-width:0;overflow:hidden;padding:0;
+  background:#738919;border:2px inset #d6e780;box-shadow:inset 0 2px 6px #2631008c}
+.album-slots>button {
+  --base:#8f947d;cursor:pointer;border:2px outset #f4f8dd;
+  background:linear-gradient(70deg,transparent 66%,#fff4 66%,#fffb),linear-gradient(#fff2,transparent 55%,#0004),var(--base);
+}
+.album-slots [data-grade="2"]{--base:#38833c}
+.album-slots [data-grade="3"]{--base:#097a9d}
+.album-slots [data-grade="4"]{--base:#823497}
+.album-slots [data-grade="5"],.album-slots [data-grade="6"]{--base:#bd9016}
+.album-slots .inspected {outline:3px solid #ffdb28;box-shadow:0 0 8px #ffe016;z-index:1}
+.album-slots button>img {width:98%;height:86%;object-fit:contain;position:absolute;top:1%;left:1%;filter:drop-shadow(1px 2px 1px #0009)}
+.album-slots b {position:absolute;inset:auto 0 0;background:#000a;color:white;font:bold clamp(12px,2vw,21px)/1.05 Georgia,serif;text-shadow:2px 1px 1px #000}
+.album-slots b img {position:absolute;left:3%;height:100%;object-fit:contain}
+.album-stars {position:absolute;top:3%;left:3%;width:94%;display:grid;gap:1px}
+.album-slots .album-stars.glass-card-stars {grid-template-columns:repeat(7,minmax(0,1fr))!important;width:86%!important;gap:0!important}
+.album-stars.glass-card-stars>.glass-star-row {display:block;grid-column:1 / span var(--stars-in-row);width:100%!important;aspect-ratio:var(--stars-in-row);background:url('/ui/card-star.png') left top / calc(100% / var(--stars-in-row)) 100% repeat-x}
+.hall-roster .online-player [data-player-id]{justify-self:center;max-width:100%;cursor:pointer}
+.hall-roster .online-player [data-player-id]:hover {color:#91440e;text-decoration:underline}
+.game-room [data-player-id] :is(.member-avatar img,.member-name){cursor:pointer}
+body:has(.battle-social) .battle-chat-shell {visibility:hidden!important}
+.player-album .classic-card-tooltip.album-info {
+  display:block!important;position:relative!important;inset:auto!important;transform:none!important;
+  width:auto!important;height:0!important;min-height:100%;box-sizing:border-box;overflow:auto!important;
+  pointer-events:auto!important;background:#0c1914f5;color:white;border-radius:6px;
+  padding:12px!important;white-space:normal;overflow-wrap:anywhere;font: bold clamp(13px,1.4vw,16px)/1.55 SimSun,serif;
+}
+.album-pages {display:flex;align-items:center;justify-content:center;gap:24px;margin-top:10px}
+.album-pages button {border:1px solid #485c09;border-radius:6px;background:linear-gradient(#bfec6b,#629015);padding:5px 14px;color:#fffde4;text-shadow:0 1px 2px #31480e;cursor:pointer;font:inherit}
+.album-pages button:disabled {opacity:.55;cursor:default}
+@media(max-width:700px){
+  .album-top {flex-wrap:wrap;gap:3px}
+  .album-main {grid-template-columns:1fr}
+  .player-album .classic-card-tooltip.album-info{height:180px!important;min-height:0}
+}
+body .battle-game-wrap .battle-fab.battle-field-controls:has(#battle-friends) {
+  display:grid!important;grid-template-columns:repeat(3,max-content)!important;
+  position:absolute!important;left:auto!important;top:auto!important;right:1.3vw!important;bottom:2vh!important;
+  justify-content:end;gap:5px!important;transform:none!important;
+}
+body .battle-game-wrap .battle-field-controls #battle-friends {grid-column:2}
+body .battle-game-wrap .battle-field-controls:has(#battle-friends) .fab-btn {white-space:nowrap}

@@ -287,6 +287,7 @@ export class CardInventoryStore {
       const idx = Number.isInteger(rawIndex) && rawIndex >= 0 ? rawIndex : i;
       if (idx >= slotCount) return;
       slots[idx] = normalizeSlot({
+        ...entry,
         cardId,
         star: Number(entry?.star ?? entry?.strengthLv ?? 0) || 0,
         strengthLv: Number(entry?.strengthLv ?? entry?.star ?? 0) || 0,

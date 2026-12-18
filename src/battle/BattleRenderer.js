@@ -716,7 +716,9 @@ export class BattleRenderer {
     } = layout;
 
     // 低画质：直接画静态精灵图，跳过逐帧动画计算（多单位时最贵）。
-    if (this._lowQuality) {
+    // 多特的原始待机图集已经固定双脚，低画质也为这一个 BOSS 保留逐帧动画。
+    const dott = Number(unit.res) === 75 && (unit.isBoss || unit.pvpBoss || unit.bossCommanderOnly);
+    if (this._lowQuality && !dott) {
       const staticImg = this.spriteCache.get(String(unit.res));
       if (staticImg) {
         ctx.save();
@@ -1215,12 +1217,13 @@ export class BattleRenderer {
     renderPhase('renderer.ensure-sprites', () => this.ensureSprites(engine));
     // 地面法阵先淡入；卡牌随后出现，最后法阵淡出。只影响显示，不改变部署规则。
     const visibleEngine = renderPhase('renderer.summon', () => drawSummonVisuals(this, ctx, engine)) ?? engine;
-    renderPhase('renderer.units', () => this.drawUnits(ctx, visibleEngine));
+    const drawLabels = renderPhase('renderer.units', () => this.drawUnits(ctx, visibleEngine, true));
     renderPhase('renderer.deploy-effects', () => this.drawDeployEffects(ctx, engine));
     renderPhase('renderer.loot-drops', () => this.drawLootDrops(ctx, engine));
     renderPhase('renderer.skill-effects', () => this.drawSkillFx(ctx, engine));
     renderPhase('renderer.impact-effects', () => this.drawImpactFx(ctx, engine));
     renderPhase('renderer.bump-effects', () => this.drawBumpFx(ctx, engine));
+    if (typeof drawLabels === 'function') renderPhase('renderer.unit-labels', drawLabels);
     renderPhase('renderer.floats', () => this.drawFloats(ctx, engine));
 
     // DEBUG：动画范围框(window.__debugAnimBounds = true 开启)

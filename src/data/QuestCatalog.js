@@ -574,6 +574,11 @@ const DAILY_QUESTS=[
   q('dq12','卡牌制作','制作1张卡牌。','',1,'card_craft',{...R('daily',3,null)}),
   q('dq14','全员平安','零阵亡获得1场战斗胜利。','',1,'battle_nodeath',{...R('daily',2,null)}),
   q('dq15','冒险试探','尝试1次野外冒险。','',1,'adventure_attempt',{...R('daily',2,null)}),
+  q('dq16','初试擂台','完成1场竞技对战，胜负均可。','守门的松鼠已经把擂台扫干净了，就差两支战团上场。',1,'battle_pvp',R('daily',2,'strengthen')),
+  q('dq17','三路开花','单场在至少3条路线上出牌并获胜。','三条小径都亮起了信号，别让任何一处孤军奋战。',1,'battle_lane_spread',{...R('daily',3,'craft'),minLanes:3}),
+  q('dq18','换个阵容','单场打出至少4种不同卡牌并获胜。','让平时坐冷板凳的伙伴也露一手吧。',1,'battle_variety',{...R('daily',3,'adventure'),minDistinctCards:4}),
+  q('dq19','战团点兵','战斗中累计打出12张卡牌。','每一次召唤都算数，同一位伙伴也可以多次出场。',12,'card_use',R('daily',1,'collection')),
+  q('dq20','林间游园','领取1次翻牌或点灯的每日奖励。','活动中心的灯已经点好了，带一枚印章回来吧。',1,'fair_stamp',R('daily',1,'material')),
 ];
 
 const WEEKLY_QUESTS=[
@@ -588,6 +593,11 @@ const WEEKLY_QUESTS=[
   q('wq9','转盘常客','本周参与3次大转盘。','',3,'lucky_wheel',{...R('weekly',2,null)}),
   q('wq10','加工流水线','本周加工5次材料。','',5,'material_combine',{...R('weekly',3,null)}),
   q('wq12','并肩作战','本周完成3场合作战斗。','',3,'coop_battle_complete',{...R('weekly',2,null)}),
+  q('wq13','擂台回响','本周赢得2场竞技对战。','擂台边的观众想再看一次你的拿手好戏。',2,'pvp_win',R('weekly',3,'strengthen')),
+  q('wq14','一鼓作气','本周在180秒内获胜3次。','林间的沙漏只够流三分钟，抓紧机会结束战斗。',3,'battle_duration',{...R('weekly',3,'adventure'),maxDuration:180}),
+  q('wq15','新卡出炉','本周制作3张卡牌。','工坊收到了新订单，三位新伙伴正在等你。',3,'card_craft',R('weekly',2,'craft')),
+  q('wq16','百次集结','本周战斗中累计打出100张卡牌。','远征队的点名册又翻过了一页。',100,'card_use',R('weekly',3,'collection')),
+  q('wq17','追萤人','本周从林间翻翻乐或萤火灯阵收集5枚印章。','沿着萤火的光去找藏在树叶下的伙伴。',5,'fair_stamp',R('weekly',3,'workshop')),
 ];
 
 const ACHIEVEMENT_QUESTS=[

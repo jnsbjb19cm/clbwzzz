@@ -104,7 +104,8 @@ function neutralIceUnits(mapId) {
   return result;
 }
 
-function socketStub(room, db) {
+function socketStub(room, db, viewerTeam = 'blue') {
+  const viewerUserId = viewerTeam === 'red' ? 2 : 1;
   const handlers = new Map();
   let seq = 0;
   let visualEventSeq = 0;
@@ -126,8 +127,8 @@ function socketStub(room, db) {
     protocol: 'server-authoritative-v3',
     seq: ++seq,
     serverNow: Date.now(),
-    viewerUserId: 1,
-    viewerTeam: 'blue',
+    viewerUserId,
+    viewerTeam,
     t: seq / 20,
     status: 'playing',
     winner: null,
@@ -203,8 +204,8 @@ function socketStub(room, db) {
       if (event === 'pvp:authority:join') {
         return {
           snapshot: snapshot(),
-          userId: 1,
-          team: 'blue',
+          userId: viewerUserId,
+          team: viewerTeam,
           protocol: 'server-authoritative-v3',
         };
       }
@@ -331,7 +332,7 @@ export function installPvpWildernessRoomDiagnostics() {
     const target = root.querySelector('#battle-fixture-root');
     const room = fixtureRoom();
     room.mapId = String(options.mapId ?? room.mapId);
-    const socket = options.socket ?? socketStub(room, db);
+    const socket = options.socket ?? socketStub(room, db, options.team);
     const deckSlots = inventory.getSlots()
       .map((slot, index) => (slot ? index : -1))
       .filter((index) => index >= 0)

@@ -1,5 +1,5 @@
 import { getElementArrowImpactTime, getSkillFxSizeScale } from '../battle/SkillAnimationConfig.js';
-import { drawSkillStandby } from '../battle/SkillStandbyVisual.js';
+import { drawSkillStandby, skillGridRect } from '../battle/SkillStandbyVisual.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { BattleView } from './BattleView.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
@@ -304,7 +304,7 @@ function targetOf(effect) {
   const nested = effect?.target ?? effect?.targetCell ?? {};
   return {
     lane: clamp(Math.round(finite(effect?.targetLane ?? effect?.lane ?? nested?.lane ?? nested?.row, 2)), 0, LANES - 1),
-    col: clamp(finite(effect?.targetCol ?? effect?.col ?? nested?.col ?? nested?.column, 5), 0, COLS - 1),
+    col: clamp(Math.round(finite(effect?.targetCol ?? effect?.col ?? nested?.col ?? nested?.column, 5)), 0, COLS - 1),
   };
 }
 
@@ -495,17 +495,32 @@ export function installBattlefieldVisibleGridMapFinal() {
       const elapsed = Math.max(0, finite(effect.t));
       const remain = 1 - elapsed / duration;
       if (remain <= 0) continue;
-      const alpha = elapsed < 0.05 ? elapsed / 0.05 : Math.min(1, remain * 4);
       const kind = effect.kind ?? getSkillEffect(skillId)?.kind;
+      // 火墙在最后一次伤害前保持清晰，不按总时长提前四分之一淡出。
+      const alpha = elapsed < 0.05 ? elapsed / 0.05 : kind === 'fire_wall' ? 1 : Math.min(1, remain * 4);
       if (arrowColors[skillId]) {
         drawElementArrow(ctx, skillId, targetPoint, g.cellH, elapsed, duration);
         continue;
       }
-      if (kind === 'row_damage') {
-        const left = g.x0 - g.cellW / 2;
-        const width = g.stepX * (COLS - 1) + g.cellW;
-        const top = targetPoint.y - g.cellH / 2;
-        drawRowSkillVisual(ctx, effect, {left,top,width,height:g.cellH}, elapsed, duration, alpha);
+      if (kind === 'aoe_rect') {
+        const bounds = skillGridRect(g, target.lane, target.col, getSkillEffect(skillId) ?? effect);
+        const {left, top, width, height} = bounds;
+        const field = skillGridRect(g, 0, 0, {kind:'aoe_rect', lanes:LANES, cols:COLS, laneOffset:0, colOffset:0});
+        ctx.save();
+        try {
+          ctx.beginPath();
+          ctx.rect(field.left, field.top, field.width, field.height);
+          ctx.clip();
+          skillAnimPlayer.drawCover(ctx, skillId, left, top, width, height, elapsed, alpha);
+        } finally { ctx.restore(); }
+        this._runtimeCoordinateSkillAudit.push({skillId, kind, targetLane:target.lane, targetCol:target.col,
+          drawX:left + width / 2, drawY:top + height / 2, cellX:targetPoint.x, cellY:targetPoint.y, width, height});
+        continue;
+      }
+      if (kind === 'row_damage' || kind === 'row_damage_stun') {
+        const rect = skillGridRect(g, target.lane, target.col, effect);
+        const {left, width} = rect;
+        drawRowSkillVisual(ctx, effect, rect, elapsed, duration, alpha);
         this._runtimeCoordinateSkillAudit.push({skillId, kind, targetLane:target.lane, targetCol:target.col,
           drawX:left + width / 2, drawY:targetPoint.y, cellX:targetPoint.x, cellY:targetPoint.y, width, height:g.cellH});
         continue;
@@ -522,7 +537,8 @@ export function installBattlefieldVisibleGridMapFinal() {
       }
 
       let drawX = targetPoint.x;
-      let drawY = targetPoint.y;
+      // 闪电锤按土堆着地位置对齐脚下，其他技能仍使用格心。
+      let drawY = targetPoint.y + (skillId === 506 ? g.cellH / 2 : 0);
       if (positionType === 5) {
         const viewport = viewportFieldBounds(this);
         if (effect.targetBase === 'player' || effect.side === 'player') drawX = viewport.left + g.cellW * 0.2;
@@ -532,9 +548,12 @@ export function installBattlefieldVisibleGridMapFinal() {
         drawX = g.x0 + (Number(effect.fixedX) / 977) * g.stepX * (COLS - 1);
       }
 
-      const size = Math.max(g.cellW, g.cellH)
-        * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35)
-        * getSkillFxSizeScale(skillId);
+      // 507 的帧顶有透明留白，火焰稍高于行距使相邻火舌衔接。
+      const size = kind === 'fire_wall'
+        ? g.stepY * 1.16
+        : Math.max(g.cellW, g.cellH)
+          * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35)
+          * getSkillFxSizeScale(skillId);
       if (positionType === 4) {
         skillAnimPlayer.draw(ctx, skillId, drawX - g.stepX * 0.85, drawY, size * 0.9, elapsed, alpha, effect.loop === true);
         skillAnimPlayer.draw(ctx, skillId, drawX + g.stepX * 0.85, drawY, size * 0.9, elapsed, alpha, effect.loop === true);

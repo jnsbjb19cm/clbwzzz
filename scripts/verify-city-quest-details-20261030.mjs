@@ -115,8 +115,22 @@ try {
     view.renderDetail(document.querySelector('#quest-test-body'),entry);
   });
   await page.getByRole('button',{name:'领取奖励',exact:true}).click({trial:true});
-  assert.equal(await page.locator('#quest-detail').evaluate(el=>el.scrollTop>0),true);
-  if(!baseline)assert.equal(await page.locator('#quest-detail').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(242, 219, 176)');
+  const claim = page.getByRole('button',{name:'领取奖励',exact:true});
+  const initial = await claim.boundingBox();
+  const paper = page.locator('#quest-detail .quest-parchment-inner');
+  assert.ok(await paper.evaluate(el => {
+    el.scrollTop = el.scrollHeight;
+    const rewards = el.querySelector('.quest-detail-rewards').getBoundingClientRect();
+    const bounds = el.getBoundingClientRect();
+    return el.scrollTop > 0 && rewards.top >= bounds.top && rewards.bottom <= bounds.bottom + 1;
+  }), 'Long quest text scrolls through the final reward');
+  const after = await claim.boundingBox();
+  // Hover scales the circular button about its center.
+  assert.ok(Math.abs(after.x + after.width / 2 - initial.x - initial.width / 2) < 1 &&
+    Math.abs(after.y + after.height / 2 - initial.y - initial.height / 2) < 1,
+    'Claim center stays fixed while the story scrolls');
+  await claim.click({trial:true});
+  if(!baseline)assert.match(await page.locator('#quest-detail').evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/radial-gradient/);
   assert.equal(await page.locator('.quest-list-icon svg[data-atlas-crop]').count()>0,true);
   const referenceSkin=await page.evaluate(()=>[...document.querySelectorAll('#city-quest-test *')].some(el=>[null,'::before','::after'].some(p=>/rwbj|jmck|gameroom/.test(getComputedStyle(el,p).backgroundImage))));
   assert.equal(referenceSkin,false,'Reference screenshots must not become UI skins');

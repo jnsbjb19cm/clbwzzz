@@ -1,0 +1,81 @@
+.forest-mail {box-sizing:border-box;display:flex;flex-direction:column;gap:12px;width:min(930px,96%);height:min(700px,83vh,100%);min-height:min(380px,70vh);margin:1vh auto;padding:16px;background:#153d35;color:#fff3cb;border:3px solid #d8b45e;border-radius:16px;box-shadow:inset 0 0 0 2px #395942,0 10px 34px #071d1d66;font:16px/1.5 "Microsoft YaHei",sans-serif}
+.forest-mail :is(header,footer,nav) {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.forest-mail header img {width:40px;height:40px;object-fit:contain}
+.forest-mail h2 {font-size:22px;color:#ffdf8b;margin:0 auto 0 0}
+.forest-mail button {border-radius:7px;padding:6px 14px;font:inherit;color:#fffbe3;background:#366554;border:1px solid #80a574;cursor:pointer}
+.forest-mail button.accent {background:linear-gradient(#ffe49d,#eda93a);border-color:#af7426;color:#582e0b;font-weight:bold}
+.forest-mail button:hover:enabled {filter:brightness(1.12)}
+.forest-mail button:disabled {opacity:.55;cursor:default}
+.forest-mail .mail-split {display:grid;grid-template-columns:minmax(215px,36%) minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.forest-mail :is(aside,article,.mail-body) {display:flex;flex-direction:column;min-height:0;gap:10px}
+.forest-mail .mail-list {flex:1;overflow:auto;background:#0c2926;border-radius:8px}
+.forest-mail .mail-list button {display:block;width:100%;border:none;border-bottom:1px solid #467062;text-align:left;background:transparent;padding:12px}
+.forest-mail .mail-list button.current {background:#456645;box-shadow:inset 4px 0 #ffda7b}
+.forest-mail .mail-list strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.forest-mail .mail-list .unread strong {font-weight:bold;color:#ffda7b}
+.forest-mail .unread strong:before {content:'●';font-size:11px;margin-right:6px}
+.forest-mail small {font-size:13px;opacity:.85}
+.forest-mail nav {justify-content:space-between;font-size:13px}
+.forest-mail article {background:#fff3d4;color:#513e25;border-radius:9px;padding:clamp(12px,2vw,28px);overflow:auto;overflow-wrap:anywhere}
+.forest-mail h3 {margin:0;color:#344d2c;font-size:20px}
+.forest-mail .mail-body {flex:1;min-height:72px;overflow:auto;white-space:pre-wrap;line-height:1.85}
+.forest-mail p.mail-body {display:block;border-top:1px solid #dac395;padding-top:16px;margin:0}
+.forest-mail footer {justify-content:flex-end}
+.forest-mail :is(select,input,textarea) {box-sizing:border-box;display:block;width:100%;flex:1;padding:8px;background:#fffdf1;color:#392711;border:1px solid #c0a675;border-radius:5px;font:inherit;resize:none}
+.forest-mail .mail-empty {margin:auto;color:#79623d}
+@media(max-width:620px){.forest-mail .mail-split {grid-template-columns:100%;grid-template-rows:35% 1fr}.forest-mail {padding:9px;font-size:14px}.forest-mail button {padding:5px 9px}.forest-mail h2{font-size:17px}}
+
+/* 入场先展开信纸，再抬起封口。全部动效只在打开时播放一次。 */
+.forest-mail {position:relative;isolation:isolate;background:radial-gradient(ellipse at 15% 0%,#286158,#153d35 50%,#0d322f);box-shadow:inset 0 0 0 2px #395942,0 16px 48px #03191288;animation:mail-arrive .38s cubic-bezier(.18,.82,.25,1.12) both}
+.forest-mail>header {padding-right:26px}
+.forest-mail>header img {width:46px;height:46px;animation:mail-stamp .48s .18s both}
+.forest-mail .mail-index {display:flex;justify-content:space-between;align-items:center;padding:0 8px;color:#ffe49c;font-weight:bold}
+.forest-mail .mail-index small {color:#c5dfc7;font-weight:400}
+.forest-mail .mail-list {padding:5px;box-shadow:inset 0 3px 9px #061d19}
+.forest-mail .mail-list button {border-radius:5px;transition:background .15s}
+.forest-mail .mail-list button:hover {background:#214c42}
+.forest-mail article {position:relative;border:2px solid #dbba79;background:radial-gradient(ellipse at 45% 25%,#fffdf0,#fff3d4 68%,#f4dfac);box-shadow:inset 0 0 0 4px #fff6d7,inset 0 0 0 5px #dbba7980;animation:mail-paper .36s .09s both}
+.forest-mail article>h3 {border-bottom:1px solid #c9ad71;padding-bottom:7px}
+.forest-mail .mail-empty {display:grid;justify-items:center;text-align:center;gap:14px;max-width:310px;font-size:15px}
+.forest-mail .letter-art {position:relative;isolation:isolate;background:#b77c3b;width:126px;height:78px;border:3px solid #b47735;border-radius:9px;box-shadow:0 10px 15px -6px #68402077;transform:rotate(-7deg);margin:36px auto 16px}
+.forest-mail .letter-art:before,.forest-mail .letter-art:after {content:"";position:absolute;inset:0;border-radius:5px}
+.forest-mail .letter-art:before {clip-path:polygon(0 0,100% 0,50% 70%);background:#edb968;transform-origin:top;animation:mail-open .42s .28s both}
+.forest-mail .letter-art:after {clip-path:polygon(0 0,50% 60%,100% 0,100% 100%,0 100%);background:linear-gradient(35deg,#e8a750 42%,#ffce7c 43% 60%,#f3b65b 61%)}
+.forest-mail .letter-art i {position:absolute;inset:7px 8px;background:repeating-linear-gradient(#fffae3 0 10px,#d9c9a8 10px 12px);border:7px solid #fff9df;border-radius:5px;animation:mail-peek .42s .49s both}
+.forest-mail .letter-art b {position:absolute;z-index:1;top:32px;left:calc(50% - 16px);border:2px solid #8c301e;box-shadow:0 2px 3px #6c3515aa,inset 0 0 0 2px #fa8364;background:#b83821;color:#ffde87;border-radius:50%;width:32px;line-height:30px;font-size:22px}
+.forest-mail .mail-fields,.forest-mail .mail-goods {display:flex;gap:10px;align-items:center}
+.forest-mail .mail-fields label {flex:1;min-width:0;font-size:13px;font-weight:600}
+.forest-mail .mail-fields label:first-child {flex:1.5}
+.forest-mail .mail-fields input,.forest-mail .mail-fields select {margin-top:3px;font-size:15px;padding:4px 7px}
+.forest-mail .mail-goods:not(:empty) {border:1px solid #c7ab67;border-radius:8px;padding:8px;background:#e7cd932f}
+.forest-mail .mail-choice {flex:1;min-width:0;font-size:14px}
+.forest-mail .mail-choice .mail-fields label:first-child {flex:.6}
+.forest-mail footer strong {margin-right:auto;font-size:14px;color:#805015}
+.forest-mail .mail-art {flex:none;display:grid;place-content:center;overflow:hidden;width:60px;height:60px;padding:0;border-radius:8px;border:2px solid #b99147;background:radial-gradient(#f8edc4,#b5a668)}
+.forest-mail .mail-art img {width:54px;height:54px;object-fit:contain}
+.forest-mail .mail-art>span {scale:.78}
+.forest-mail .mail-picker {position:absolute;z-index:2;inset:4px;display:flex;flex-direction:column;gap:10px;padding:12px;background:#fff3d4;border-radius:7px}
+.forest-mail .mail-picker header {justify-content:space-between}
+.forest-mail .mail-picker input {flex:none}
+.forest-mail .mail-options {overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:6px;align-content:start}
+.forest-mail .mail-options button {display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;font-size:12px;line-height:1.4}
+.forest-mail textarea.mail-body {flex:1 0 72px;line-height:1.5}
+.forest-mail input:focus,.forest-mail textarea:focus,.forest-mail select:focus {outline:2px solid #478463}
+@keyframes mail-arrive {from{opacity:0;transform:translateY(28px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes mail-paper {from{opacity:0;transform:translateX(-16px) rotate(-1deg)}to{opacity:1;transform:none}}
+@keyframes mail-stamp {0%{transform:rotate(-18deg) scale(.6)}65%{transform:rotate(7deg) scale(1.14)}100%{transform:none}}
+@keyframes mail-open {from{transform:perspective(250px) rotateX(0)}to{transform:perspective(250px) rotateX(170deg)}}
+@keyframes mail-peek {from{transform:translateY(0)}to{transform:translateY(-33px)}}
+@media (max-height:760px),(max-width:680px) {
+  .forest-mail article {padding:12px;gap:7px}
+  .forest-mail .mail-goods:not(:empty) {padding:5px;flex-wrap:wrap}
+  .forest-mail .mail-empty {gap:8px}
+  .forest-mail .letter-art {zoom:.7}
+  .forest-mail .mail-picker {min-height:300px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .forest-mail,.forest-mail * {animation-duration:1ms!important;animation-delay:0s!important}
+}
+
+.forest-mail input[name=subject]{flex:none;height:42px}
+.forest-mail article:has(.mail-picker){overflow:hidden}

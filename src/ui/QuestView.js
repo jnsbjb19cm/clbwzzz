@@ -1,3 +1,4 @@
+import './QuestBook.css';
 import { mergeQuestState } from '../data/QuestStateMerge.js';
 import { itemIconMarkup } from './ItemIcon.js';
 import { questIconMarkup, questExperienceIconMarkup } from './QuestIcon.js';
@@ -310,7 +311,10 @@ export class QuestView{
         if(!requirementsMet(state,cat,quest))continue;
         const before=state[pk][quest.id]||0;
         let after=before;
-        if(quest.event==='boss_unlock'){
+        if(quest.event==='fair_stamp' && event==='fair_stamp'){
+          const count = cat==='weekly' ? data.weekly : data.daily;
+          after=Math.max(before,Math.min(quest.goal,Number(count)||0));
+        }else if(quest.event==='boss_unlock'){
           const needed=Number(quest.unlockAdventures||((quest.bossId==='boss_dot')?12:0));
           if(needed>0&&Number(extra.totalAdventures||0)>=needed)after=quest.goal;
         }else{
@@ -344,10 +348,10 @@ export class QuestView{
     // 2026-10-09：进度推进（例如买道具/世界频道发言）时，已打开的任务面板立即刷新。
     window.addEventListener('clbwz:quest-progress',()=>{if(root.isConnected&&root.querySelector('.quest-page'))this.renderContent(root);},{signal:this._questEvents.signal});
     root.innerHTML=[
-      '<div class="page quest-page quest-page-formal"><div class="quest-window">',
+      '<div class="page quest-page quest-page-formal quest-book"><div class="quest-window">',
       '<header class="quest-window-title"><h1>任务</h1><p>推进主线，处理支线委托，并领取日常、周常、成就与挑战奖励</p></header>',
       '<div class="quest-workspace"><aside class="quest-category-rail" id="quest-category-rail"></aside>',
-      '<section class="quest-list-panel"><div class="quest-list-panel-head"><h2 id="quest-list-title"></h2><span id="quest-list-meta"></span></div><div id="quest-list" class="quest-list"></div></section>',
+      '<section class="quest-list-panel"><nav class="quest-secondary" aria-label="其他任务"></nav><div class="quest-list-panel-head"><h2 id="quest-list-title"></h2><span id="quest-list-meta"></span></div><div id="quest-list" class="quest-list"></div></section>',
       '<section id="quest-detail" class="quest-detail-parchment"></section></div></div><p id="quest-toast" class="bag-toast hidden"></p></div>',
     ].join('');
     const parentClose = root.closest('.city-modal-window')?.querySelector('.city-modal-close');
@@ -358,7 +362,11 @@ export class QuestView{
       root.querySelector('.quest-window-title').append(close);
     }
     root.querySelector('#quest-category-rail').innerHTML=CATEGORIES.map((c)=>'<button type="button" class="quest-category-btn" data-category="'+c.id+'"><strong>'+c.label+'</strong><small>'+c.subtitle+'</small></button>').join('');
-    root.querySelectorAll('.quest-category-btn').forEach((b)=>b.addEventListener('click',()=>{audio.playSfx('click');this.category=b.dataset.category;this.renderContent(root);}));
+    const secondary = root.querySelector('.quest-secondary');
+    for (const button of root.querySelectorAll('.quest-category-btn')) {
+      if (!['main','side','daily'].includes(button.dataset.category)) secondary.append(button);
+    }
+    root.querySelectorAll('.quest-category-btn').forEach((b)=>b.addEventListener('click',()=>{audio.playSfx('click');this.category=b.dataset.category;root.querySelector('#quest-list').scrollTop=0;this.renderContent(root);}));
     this.renderContent(root);
     void this.hydrateQuestProgressFromDatabase(root);
     void this.syncQuestClaimsFromDatabase(root);
@@ -498,10 +506,26 @@ export class QuestView{
     root.querySelector('#quest-list-title').textContent=cat?.label||'任务';
     const active=entries.filter((e)=>!this.stateFor(e).claimed);
     root.querySelector('#quest-list-meta').textContent=this.category==='daily'?todayKey()+' 重置':this.category==='weekly'?weekKey()+' 周重置':active.length+' / '+entries.length+' 项';
-    const renderItem=(entry)=>{const s=this.stateFor(entry),pct=Math.min(100,s.progress/Math.max(s.goal,1)*100),selectedClass=String(entry.id)===String(selected?.id)?' selected':'',status=s.claimed?'已领取':s.ready?'可领取':s.progress+' / '+s.goal;return`<button type="button" class="quest-list-item ${selectedClass}${s.claimed?' claimed':''}" data-entry="${entry.id}">${questIconMarkup(entry)}<span class="quest-list-copy"><strong>${escaped(entry.name)}</strong><span>${escaped(entry.desc)}</span><span class="quest-list-progress"><i style="width:${pct}%"></i></span></span><em class="quest-list-state ${s.claimed?'claimed':s.ready?'ready':''}">${status}</em></button>`;};
+    const renderItem = entry => {
+      const state = this.stateFor(entry);
+      const isSelected = String(entry.id) === String(selected?.id);
+      const status = state.claimed ? '已领取' : state.ready ? '可领取' : state.progress+' / '+state.goal;
+      const icons = ['gold','gem','honor','exp'].filter(k => entry[k]).map(rewardIcon);
+      for (const it of (entry.items || []).slice(0,3)) icons.push(itemIconMarkup(it.id, 24));
+      for (const raw of (entry.cards || []).slice(0,2)) {
+        const card = this.cardDb?.getById?.(Number(raw?.id ?? raw));
+        if (card?.spriteRes) icons.push(`<img src="/sprites/cards/${escaped(card.spriteRes)}.png" alt="" loading="lazy">`);
+      }
+      return `<button type="button" class="quest-list-item${isSelected?' selected':''}${state.claimed?' claimed':''}" data-entry="${entry.id}" aria-pressed="${isSelected}">
+        ${questIconMarkup(entry)}<span class="quest-list-copy"><strong title="${escaped(entry.name)}">${escaped(entry.name)}</strong>
+        <span class="quest-prizes"><span aria-hidden="true">${icons.slice(0,5).join('')}</span>
+        <em class="quest-list-state ${state.claimed?'claimed':state.ready?'ready':''}">${status}</em></span></span></button>`;
+    };
     const completed=entries.filter((e)=>this.stateFor(e).claimed),list=root.querySelector('#quest-list');
     list.innerHTML=active.map(renderItem).join('')+(completed.length?'<div class="quest-list-section-sep">已完成</div>'+completed.map(renderItem).join(''):'');
     list.querySelectorAll('.quest-list-item').forEach((b)=>b.addEventListener('click',()=>{audio.playSfx('click');this.selected[this.category]=b.dataset.entry;this.renderContent(root);}));
+    const fillers = Math.max(0, 6 - entries.length - Number(completed.length > 0));
+    list.insertAdjacentHTML('beforeend', '<div class="quest-blank" aria-hidden="true"></div>'.repeat(fillers));
     this.renderDetail(root,selected);
   }
   /** 2026-10-09：任务文本里的 %玩家名% 显示玩家自己的昵称（取当前登录，读不到就回落「勇士」）。 */
@@ -516,7 +540,7 @@ export class QuestView{
   }
 
   renderDetail(root,entry){
-    const detail=root.querySelector('#quest-detail');if(!entry){detail.innerHTML='<div class="quest-parchment-empty">选择一个任务查看详情</div>';return;}
+    const detail=root.querySelector('#quest-detail');if(!entry){detail.innerHTML='<div class="quest-parchment-empty">当前暂无可接任务</div>';return;}
     const s=this.stateFor(entry),pct=Math.min(100,s.progress/Math.max(s.goal,1)*100),label=entry.chapter||entry.arc||(this.category==='level'?'成长计划':this.category==='achievement'?'里程碑':'任务委托'),action=s.claimed?'<span class="quest-detail-claimed">已领取</span>':s.ready?'<button type="button" class="quest-claim-btn quest-detail-claim" data-entry="'+entry.id+'">领取奖励</button>':'<span class="quest-detail-locked">继续完成</span>';
     // 2026-10-09：领奖时要扣的东西（材料 + 金币），在详情里先讲清楚。
     const submitParts=[];
@@ -524,6 +548,8 @@ export class QuestView{
     for(const c of entry.consumeItems||[])submitParts.push(escaped(this.itemDb?.getById?.(Number(c.id))?.name||('道具 '+c.id))+' ×'+Math.max(0,Math.floor(Number(c.count)||0)));
     const submitNote=submitParts.length?('<section class="quest-detail-block"><h3>需要提交</h3><p>'+submitParts.join('、')+'（领奖时扣除）</p></section>'):'';
     detail.innerHTML=['<div class="quest-parchment-inner"><p class="quest-detail-kicker">',escaped(label),'</p><h2>',escaped(entry.name),'</h2><div class="quest-parchment-rule"></div><section class="quest-detail-block"><h3>任务目标</h3><p>',escaped(entry.desc),'</p><div class="quest-detail-progress"><i style="width:',pct,'%"></i></div><span>',s.progress,' / ',s.goal,'</span></section><section class="quest-detail-block"><h3>详细描述</h3><p>',escaped(this.fillPlayerName(entry.story||entry.desc)),'</p></section>',submitNote,'<section class="quest-detail-block quest-detail-rewards"><h3>任务奖励</h3><div>',rewardChips(entry,this.cardDb,this.itemDb),'</div></section><footer class="quest-detail-footer">',action,'</footer></div>'].join('');
+    detail.append(detail.querySelector('.quest-detail-footer'));
+    detail.scrollTop = 0;
     detail.querySelector('.quest-detail-claim')?.addEventListener('click',()=>this.claim(root,entry));
   }
   recordClaim(category,entry,period=questPeriodKey(category)){

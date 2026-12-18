@@ -1,5 +1,4 @@
 const STORAGE_KEY = 'clbwz_star_upgrade_v2';
-const DAY_MS = 24 * 60 * 60 * 1000;
 export const REVERSE_CARD_ID = 50041;
 export const MAX_CARD_STAR = 12;   // 第四轮 T1：所有品质统一 12 星
 
@@ -55,32 +54,22 @@ export class StarUpgradeSystem {
     return this.state.escrow.map((entry) => ({ ...entry, slot: { ...entry.slot } }));
   }
 
-  validate(mainIndex, subIndices, { requireSub = true } = {}) {
+  validate(mainIndex, subIndices = []) {
     const slots = this.cardInventory.getSlots();
     const main = slots[mainIndex];
     if (!main) return { ok: false, error: '请先放入主卡。' };
     const star = Math.max(0, Number(main.star ?? main.strengthLv) || 0);
     const cap = starCapFor(this, main.cardId);
     if (star >= cap) return { ok: false, error: `已达到${cap}星上限（${this?.db?.getById?.(main.cardId)?.quality ?? 5} 级卡）。` };
-    const indices = [...new Set(subIndices)].filter((index) => index !== mainIndex);
-    if (requireSub && !indices.length) return { ok: false, error: '必须放入至少一张同卡、同星级副卡。' };
-    const subs = indices.map((index) => ({ index, slot: slots[index] })).filter((entry) => entry.slot);
-    if (subs.length !== indices.length) return { ok: false, error: '副卡不存在，请重新选择。' };
-    const invalid = subs.find(({ slot }) => (
-      slot.cardId !== main.cardId
-      || Math.max(0, Number(slot.star ?? slot.strengthLv) || 0) !== star
-    ));
-    if (invalid) return { ok: false, error: '副卡必须与主卡相同，并且星级一致。' };
-    return { ok: true, main, star, subs, key: bindingKey(main) };
+    if (subIndices.length) return { ok: false, error: '当前仅支持强化粉升星' };
+    return { ok: true, main, star, key: bindingKey(main) };
   }
 
-  preview(mainIndex, subIndices, { charmId = null, route = 'duplicate' } = {}) {
-    const check = this.validate(mainIndex, subIndices, { requireSub: route !== 'powder' });
+  preview(mainIndex, subIndices, { charmId = null, route = 'powder' } = {}) {
+    if (route !== 'powder') return { ok: false, error: '当前仅支持强化粉升星' };
+    const check = this.validate(mainIndex, subIndices);
     if (!check.ok) return check;
-    const count = check.subs.length;
     const baseRate = BASE_RATES[Math.min(check.star, BASE_RATES.length - 1)];
-    const sameCardBonus = check.star <= 5 ? 50 : 25;
-    const formulaBonus = check.star * count;
     const charmLevel = charmId ? Math.max(1, Math.min(4, Number(charmId) - 50020)) : 0;
     const storedProtection = this.state.protections[check.key];
     const storedLevel = Number(storedProtection?.charges) > 0
@@ -88,17 +77,14 @@ export class StarUpgradeSystem {
       : 0;
     const protectionBonus = Math.max(charmLevel, storedLevel) * 5;
     const pityActive = Boolean(this.state.pity[check.key]);
-    let rawRate = baseRate + sameCardBonus * count + formulaBonus + protectionBonus;
+    let rawRate = baseRate + protectionBonus;
     if (pityActive) rawRate *= 2;
     if (check.star === 0) rawRate = 100;
     const successRate = Math.min(100, rawRate);
     const doubleRate = Math.min(100, Math.max(0, rawRate - 100));
     return {
       ...check,
-      count,
       baseRate,
-      sameCardBonus,
-      formulaBonus,
       protectionBonus,
       pityActive,
       successRate,
@@ -108,7 +94,7 @@ export class StarUpgradeSystem {
     };
   }
 
-  upgrade(mainIndex, subIndices, { route = 'duplicate', charmId = null, powderNeed = null } = {}) {
+  upgrade(mainIndex, subIndices, { route = 'powder', charmId = null, powderNeed = null } = {}) {
     const preview = this.preview(mainIndex, subIndices, { charmId, route });
     if (!preview.ok) return preview;
     if (charmId && this.inventory.countItem(charmId) < 1) {
@@ -127,15 +113,7 @@ export class StarUpgradeSystem {
       this.state.protections[preview.key] = { itemId: charmId, level, charges: level };
     }
 
-    const consumedSnapshots = preview.subs.map(({ slot }) => ({ ...slot }));
-    // Removing a sub-card before the main card shifts the main slot left.
-    // Consume in descending order and retain the main card's post-removal index.
-    const mainTargetIndex = mainIndex - preview.subs.filter(({ index }) => index < mainIndex).length;
-    for (const { index } of [...preview.subs].sort((a, b) => b.index - a.index)) {
-      this.cardInventory.removeAt(index);
-    }
-    this.pushEscrow(consumedSnapshots);
-
+    const mainTargetIndex = mainIndex;
     const success = this.random() * 100 < preview.successRate;
     if (success) {
       const double = preview.doubleRate > 0 && this.random() * 100 < preview.doubleRate;
@@ -179,23 +157,9 @@ export class StarUpgradeSystem {
       dropped,
       pityActive: Boolean(this.state.pity[preview.key]),
       message: dropped
-        ? `连续失败${failures}次，主卡降低1星；副卡已进入销毁层。`
-        : `升星失败(连续${failures}次)；副卡已进入销毁层。`,
+        ? `连续失败${failures}次，主卡降低1星。`
+        : `升星失败(连续${failures}次)。`,
     };
-  }
-
-  pushEscrow(slots) {
-    const now = Date.now();
-    for (const slot of slots) {
-      const highTier = Number(slot.craftQuality || 1) >= 4;
-      this.state.escrow.push({
-        id: `${now}-${Math.random().toString(36).slice(2)}`,
-        slot,
-        consumedAt: now,
-        expiresAt: now + (highTier ? 5 : 3) * DAY_MS,
-      });
-    }
-    this.save();
   }
 
   restoreEscrow(entryId) {

@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { db, withTransaction } from '../database.js';
 import { requireAuth } from '../middleware/auth.js';
-import { isOnline } from '../online.js';
+import { isOnline, onlineUserIds } from '../online.js';
+import { readCardInventory } from './cardInventoryPersistence20260906.js';
 
 export const socialRouter = Router();
 socialRouter.use(requireAuth);
@@ -15,8 +16,11 @@ function clampInt(value, min, max) {
 async function publicProfile(userId) {
   return db.get(`
     SELECT u.id AS userId, u.username,
-           p.nickname, p.level, p.honor, p.arena, p.gold, p.diamond,
-           p.selected_deck_no AS selectedDeckNo
+           p.nickname, p.level, p.honor, p.arena,
+           (SELECT g.name FROM guild_members gm JOIN guilds g ON g.id=gm.guild_id WHERE gm.user_id=u.id LIMIT 1) AS guildName,
+           (SELECT COUNT(*) FROM player_cards pc WHERE pc.user_id=u.id) AS cardCount,
+           (SELECT COUNT(*) FROM player_battle_results br WHERE br.user_id=u.id) AS rounds,
+           (SELECT COUNT(*) FROM player_battle_results br WHERE br.user_id=u.id AND br.won=1) AS wins
     FROM users u
     JOIN player_profiles p ON p.user_id = u.id
     WHERE u.id = ?
@@ -24,13 +28,9 @@ async function publicProfile(userId) {
 }
 
 async function friendCards(userId) {
-  const rows = await db.all(`
-    SELECT card_id AS cardId, star, craft_quality AS craftQuality
-    FROM player_cards
-    WHERE user_id=?
-    ORDER BY slot_index
-  `, [Number(userId)]);
-  return rows;
+  const inventory = await readCardInventory(userId);
+  return (inventory?.cards ?? []).map(({cardId,slotIndex,star,craftQuality,customName,bound,attributeRoll,expiresAt}) =>
+    ({cardId,slotIndex,star,craftQuality,customName,bound,attributeRoll,expiresAt}));
 }
 
 async function areFriends(a, b) {
@@ -55,7 +55,8 @@ socialRouter.get('/friends', async (req, res) => {
     ...row,
     online: isOnline(row.userId),
   }));
-  return res.json({ ok: true, friends });
+  const sent = await db.all("SELECT receiver_id AS id FROM friend_requests WHERE sender_id=? AND status='pending'", [req.user.id]);
+  return res.json({ ok: true, friends, pendingIds: sent.map(row => Number(row.id)) });
 });
 
 socialRouter.get('/requests', async (req, res) => {
@@ -150,9 +151,10 @@ socialRouter.get('/players/:userId', async (req, res) => {
   if (!profile) return res.status(404).json({ message: '玩家不存在' });
 
   const isFriend = targetId === Number(req.user.id) || await areFriends(req.user.id, targetId);
-  const cards = isFriend ? await friendCards(targetId) : [];
+  const cards = isFriend && req.query.summary !== '1' ? await friendCards(targetId) : [];
+  res.set('Cache-Control','no-store');
   return res.json({
-    ok: true,
+    ok: true, isFriend,
     profile: { ...profile, online: isOnline(targetId) },
     cards,
   });
@@ -177,6 +179,31 @@ socialRouter.get('/search', async (req, res) => {
   });
 });
 
+// Lobby presence comes from authenticated sockets, including players outside rooms.
+socialRouter.get('/lobby-online', async (req, res) => {
+  const ids = [...new Set([Number(req.user.id), ...onlineUserIds()])];
+  const players = [];
+  for (let i=0; i<ids.length; i+=400) {
+    const batch = ids.slice(i,i+400);
+    players.push(...await db.all(`
+      SELECT user_id AS userId,nickname,level FROM player_profiles
+      WHERE user_id IN (${batch.map(()=>'?').join(',')})
+    `,batch));
+  }
+  players.sort((a,b)=>b.level-a.level || a.userId-b.userId);
+  const profile = await db.get(`
+    SELECT p.level,p.exp,p.honor,p.nickname,g.name AS guildName,
+      CASE WHEN p.honor>0 THEN 1+(SELECT COUNT(*) FROM player_profiles other
+        WHERE other.honor>p.honor OR (other.honor=p.honor AND
+          (other.updated_at<p.updated_at OR (other.updated_at=p.updated_at AND other.user_id<p.user_id))))
+      END AS honorRank
+    FROM player_profiles p LEFT JOIN guild_members gm ON gm.user_id=p.user_id
+    LEFT JOIN guilds g ON g.id=gm.guild_id WHERE p.user_id=?
+  `,[req.user.id]);
+  res.set('Cache-Control','no-store');
+  return res.json({ok:true,players,profile});
+});
+
 socialRouter.get('/hall-of-fame', async (req, res) => {
   const honor = await db.all(`
     SELECT u.id AS userId, p.nickname, p.level, p.honor, p.arena,
@@ -184,19 +211,27 @@ socialRouter.get('/hall-of-fame', async (req, res) => {
     FROM player_profiles p
     JOIN users u ON u.id=p.user_id
     WHERE p.honor > 0
-    ORDER BY p.honor DESC, p.updated_at ASC
+    ORDER BY p.honor DESC, p.updated_at ASC, p.user_id ASC
     LIMIT 50
   `);
 
+  const guilds = await db.all(`
+    SELECT g.id AS guildId, g.name AS nickname, g.level, COUNT(gm.user_id) AS memberCount,
+           COALESCE(SUM(p.honor),0) AS honor
+    FROM guilds g LEFT JOIN guild_members gm ON gm.guild_id=g.id
+    LEFT JOIN player_profiles p ON p.user_id=gm.user_id
+    GROUP BY g.id, g.name, g.level ORDER BY honor DESC, g.id LIMIT 100
+  `);
+  const membership = await db.get('SELECT guild_id AS guildId FROM guild_members WHERE user_id=?',[req.user.id]);
   const fastestRows = await db.all(`
-    SELECT s.stage_id AS stageId, s.best_time_ms AS bestTimeMs,
+    SELECT * FROM (SELECT s.stage_id AS stageId, s.best_time_ms AS bestTimeMs,
+           ROW_NUMBER() OVER (PARTITION BY s.stage_id ORDER BY s.best_time_ms,u.id) AS place,
            u.id AS userId, p.nickname, p.level
     FROM player_stage_progress s
     JOIN users u ON u.id=s.user_id
     JOIN player_profiles p ON p.user_id=s.user_id
     WHERE s.cleared=1 AND s.best_time_ms > 0
-    ORDER BY s.best_time_ms ASC
-    LIMIT 5000
+    ) ranked WHERE place <= 100 ORDER BY stageId, place
   `);
   const fastestGroupsMap = new Map();
   for (const row of fastestRows) {
@@ -207,7 +242,7 @@ socialRouter.get('/hall-of-fame', async (req, res) => {
     .map(([stageId, rows]) => ({
       stageId,
       best: rows[0],
-      top: rows.slice(0, 5),
+      top: rows,
     }))
     .sort((a, b) => (a.best.bestTimeMs - b.best.bestTimeMs));
   const fastest = fastestGroups.slice(0, 50).map((g) => g.best);
@@ -226,6 +261,7 @@ socialRouter.get('/hall-of-fame', async (req, res) => {
 
   return res.json({
     ok: true,
+    guilds, myGuildId: membership?.guildId ?? null,
     honor: honor.map((row) => ({ ...row, online: isOnline(row.userId) })),
     fastest: fastest.map((row) => ({ ...row, online: isOnline(row.userId) })),
     fastestGroups: fastestGroups.map((group) => ({

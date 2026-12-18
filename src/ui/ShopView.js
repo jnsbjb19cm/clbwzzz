@@ -1,3 +1,4 @@
+import './MarketHall.css';
 import { audio } from '../core/AudioManager.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
 import { referenceCharacterMarkup } from './ReferenceInventoryLayout.js';
@@ -131,17 +132,21 @@ export class ShopView {
     this.cart = new Map();
   }
 
-  render(root) {
-    root.innerHTML = `<div class="page shop-page classic-shop-screen">
+  render(root, shortcuts = []) {
+    root.innerHTML = `<div class="page shop-page classic-shop-screen market-window">
       <header class="classic-shop-header">
         <h1>商城</h1>
         <nav class="classic-shop-categories" aria-label="商城分类">
-          ${CLASSIC_SHOP_CATEGORIES.map((category) => `<button type="button" data-shop-category="${category.id}">${category.label}</button>`).join('')}
+          ${CLASSIC_SHOP_CATEGORIES.filter(c => !['cart','fitting'].includes(c.id)).map((category) => `<button type="button" data-shop-category="${category.id}">${category.label}</button>`).join('')}
         </nav>
         <button type="button" class="classic-shop-close" aria-label="返回大厅">×</button>
       </header>
       <div class="classic-shop-layout">
-        <aside class="classic-shop-profile">
+        <aside class="classic-shop-profile" data-pane="cart">
+          <nav class="market-tabs" aria-label="商城左栏">
+            <button type="button" data-pane-tab="fitting">试衣间</button>
+            <button type="button" data-pane-tab="cart" aria-pressed="true">购物车</button>
+          </nav>
           <div class="classic-shop-player-line"><strong>${this.player?.nickname ?? this.player?.name ?? '森林守卫'}</strong><span>排名 ${Number(this.player?.rank) > 0 ? Number(this.player.rank) : '暂无'}</span></div>
           <div class="classic-shop-avatar" aria-label="角色预览">
             ${referenceCharacterMarkup(this.player)}
@@ -155,43 +160,41 @@ export class ShopView {
             <button type="button" class="shop-equip shop-equip-neck">项链</button>
           </div>
           <section class="classic-shop-cart">
-            <div><strong>购物车中已有 <b data-cart-count>0</b> 件商品</strong><span>目前拥有</span></div>
-            <ul data-cart-list><li>购物车为空</li></ul>
-            <div class="classic-shop-wallet">
-              <span>${this.renderCurrencyIcon('gem')}<b data-shop-gem>${Math.max(0, Number(this.player?.gem) || 0)}</b></span>
-              <span>${this.renderCurrencyIcon('gold')}<b data-shop-gold>${Math.max(0, Number(this.player?.gold) || 0)}</b></span>
+            <ul data-cart-list></ul>
+            <div class="market-receipt">
+              <div class="market-cost" data-shop-cart-cost><strong>需要支付</strong>
+                <span>${this.renderCurrencyIcon('gem')}<b data-cart-required-gem>0</b></span>
+                <span>${this.renderCurrencyIcon('gold')}<b data-cart-required-gold>0</b></span>
+              </div>
+              <div class="market-owned" data-shop-player-wallet><strong>目前拥有</strong>
+                <span>${this.renderCurrencyIcon('gem')}<b data-shop-gem>0</b></span>
+                <span>${this.renderCurrencyIcon('gold')}<b data-shop-gold>0</b></span>
+              </div>
+              <strong class="market-count" aria-live="polite">共 <b data-cart-count>0</b> 件商品</strong>
             </div>
-            <button type="button" class="classic-shop-checkout" data-shop-checkout>结算购物车</button>
+            <div class="market-pay">
+              <button type="button" data-shop-gift title="前往邮箱，赠送背包中的未绑定物品">去送礼<img src="${new URL('../../resources/img/specialgift.png', import.meta.url).href}" alt=""></button>
+              <button type="button" class="classic-shop-checkout" data-shop-checkout>购买</button>
+            </div>
           </section>
         </aside>
         <main class="classic-shop-catalog">
           <div class="classic-shop-subcategories" data-shop-subcategories></div>
           <div class="classic-shop-title"><h2 data-shop-title>推荐商品</h2></div>
           <div class="classic-shop-products" data-shop-products></div>
-          <div class="classic-shop-pager"><button type="button">上一页</button><b>1 / 1</b><button type="button">下一页</button></div>
+          <div class="classic-shop-pager"><button type="button" aria-label="上一页">⬅</button><b>1 / 1</b><button type="button" aria-label="下一页">➡</button></div>
+          <nav class="market-foot" aria-label="快捷入口">${shortcuts.map(n => `<button type="button" data-market-go="${n.id}">${n.icon ? `<img src="${n.icon}" alt="">` : `<i class="market-${n.id}"></i>`}<span>${n.label}</span></button>`).join('')}</nav>
         </main>
       </div>
       <p id="shop-toast" class="bag-toast hidden"></p>
     </div>`;
 
-    const cartCost = root.querySelector('.classic-shop-wallet');
-    if (cartCost) {
-      cartCost.classList.add('classic-shop-cart-cost');
-      cartCost.dataset.shopCartCost = '';
-      cartCost.innerHTML = '<span>' + this.renderCurrencyIcon('gem')
-        + '<b data-cart-required-gem>0</b></span><span>' + this.renderCurrencyIcon('gold')
-        + '<b data-cart-required-gold>0</b></span>';
-    }
-    const cartCaption = root.querySelector('.classic-shop-cart > div:first-child span');
-    if (cartCaption) cartCaption.textContent = '购物车所需';
-    root.querySelector('.classic-shop-screen')?.insertAdjacentHTML(
-      'beforeend',
-      '<div class=classic-shop-player-wallet data-shop-player-wallet><strong>当前货币</strong><span>'
-        + this.renderCurrencyIcon('gem') + '<b data-shop-gem>'
-        + Math.max(0, Number(this.player?.gem) || 0) + '</b></span><span>'
-        + this.renderCurrencyIcon('gold') + '<b data-shop-gold>'
-        + Math.max(0, Number(this.player?.gold) || 0) + '</b></span></div>',
-    );
+    root.querySelectorAll('[data-pane-tab]').forEach(btn => btn.onclick = () => {
+      this.setShopPane(root, btn.dataset.paneTab);
+      if (btn.dataset.paneTab === 'fitting') root.querySelector('[data-shop-category="fashion"]')?.click();
+    });
+    root.querySelectorAll('[data-market-go]').forEach(btn => btn.onclick = () => this.onNavigate?.(btn.dataset.marketGo));
+    root.querySelector('[data-shop-gift]').onclick = () => this.onNavigate?.('mail');
 
     root.querySelector('.classic-shop-close')?.addEventListener('click', () => {
       audio.playSfx('click');
@@ -206,6 +209,11 @@ export class ShopView {
     }));
     root.querySelector('[data-shop-checkout]')?.addEventListener('click', () => this.checkoutClassicCart(root));
     this.renderClassicCatalog(root);
+  }
+
+  setShopPane(root, pane) {
+    root.querySelector('.classic-shop-profile').dataset.pane = pane;
+    root.querySelectorAll('[data-pane-tab]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.paneTab === pane)));
   }
 
   getClassicProducts() {
@@ -288,7 +296,7 @@ export class ShopView {
 
   getClassicVisibleProducts() {
     const products = this.getClassicProducts();
-    if (this.classicCategory === 'cart') return [...this.cart.values()].map((entry) => entry.product);
+
     if (this.classicCategory === 'recommend') {
       const packs = products.filter(product => product.kind === 'pack');
       const day = Math.floor(Date.now() / 86400000);
@@ -296,7 +304,7 @@ export class ShopView {
       const featured = [...packs.slice(first), ...packs.slice(0, first)].slice(0, 4);
       return [...featured, ...products.filter(product => product.kind === 'item').slice(0, 8)];
     }
-    if (this.classicCategory === 'fitting') return products.filter((product) => product.category === 'fashion').slice(0, 12);
+
     // 2026-10-11 要求「融合」：折扣商品并入「特惠区」商品列表（排最前），用同一套卡片渲染；
     // 折扣商品按钮是「购买」（额度校验 + 折后价），普通商品仍是「加入购物车」。
     if (this.classicCategory === 'coupon') {
@@ -386,8 +394,12 @@ export class ShopView {
   formatClassicPrice(product) {
     if (product.kind === 'recharge') return `¥${product.data.pay_price}`;
     if (product.kind === 'pack') {
-      if (Number(product.data.redDiamond) > 0) return `${this.renderCurrencyIcon('gem')} ${product.data.redDiamond}`;
-      return `${this.renderCurrencyIcon('gold')} ${Math.max(0, Number(product.data.gold) || 0)}`;
+      const gem = Math.max(0, Number(product.data.redDiamond) || 0);
+      const gold = Math.max(0, Number(product.data.gold) || 0);
+      return [
+        gem ? `${this.renderCurrencyIcon('gem')} ${gem}` : '',
+        gold || !gem ? `${this.renderCurrencyIcon('gold')} ${gold}` : '',
+      ].filter(Boolean).join(' + ');
     }
     return `${this.renderCurrencyIcon('gold')} ${Math.max(0, Number(product.data.price) || 0)}`;
   }
@@ -411,9 +423,9 @@ export class ShopView {
     const products = allProducts.slice(pageStart, pageStart + CLASSIC_SHOP_PAGE_SIZE);
     const catalog = root.querySelector('[data-shop-products]');
     // 2026-10-11 要求「融合」：折扣商品不单独一块，直接并进商品列表（见 getClassicVisibleProducts 的 coupon 分支）
-    catalog.innerHTML = products.length ? products.map((product, i) => `<article class="classic-shop-product${this.classicCategory === 'recommend' && pageStart + i === 0 ? ' shop-featured' : ''}">
+    catalog.innerHTML = products.length ? products.map((product) => `<article class="classic-shop-product">
       <div class="classic-shop-product-art">${this.renderClassicProductIcon(product)}</div>
-      <div class="classic-shop-product-copy">${this.classicCategory === 'recommend' && pageStart + i === 0 ? '<small class="shop-feature-label">今日精选</small>' : ''}<h3>${product.name}</h3><p>${product.desc}</p><span>${this.formatClassicPrice(product)}</span></div>
+      <div class="classic-shop-product-copy"><h3>${product.name}</h3><p>${product.desc}</p><span>${this.formatClassicPrice(product)}</span></div>
       ${product.discountQuotaKey
         ? `<button type="button" class="shop-buy-btn shop-discount-buy" data-discount-buy data-discount-quota-key="${product.discountQuotaKey}" data-discount-limit="${product.discountLimit}" data-discount-item-id="${Number(product.data?.effect?.realId) || 0}" data-discount-count="${Number(product.data?.effect?.count) || 1}" data-discount-price="${Number(product.price) || 0}">购买</button>`
         : `<button type="button" class="shop-buy-btn" data-add-cart="${product.key}" aria-label="加入购物车：${product.name}">加入购物车</button>`}
@@ -426,6 +438,7 @@ export class ShopView {
     });
     catalog.querySelectorAll('.classic-shop-product').forEach((article, index) => {
       const product = products[index];
+      article.title = [product?.name, product?.desc].filter(Boolean).join('\n');
       article.dataset.shopItemId = String(product?.realId ?? '');
       const extension = getShopExtensionSprite(product?.shopIndex, product?.realId);
       const extensionNode = article.querySelector('.classic-shop-extension');

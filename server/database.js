@@ -414,6 +414,15 @@ CREATE TABLE IF NOT EXISTS guild_join_requests (
   FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS player_guild_vault (
+  user_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  is_bound INTEGER NOT NULL CHECK(is_bound IN (0,1)),
+  count INTEGER NOT NULL DEFAULT 0 CHECK(count >= 0),
+  PRIMARY KEY(user_id, item_id, is_bound),
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS guild_warehouse (
   guild_id INTEGER NOT NULL,
   item_id INTEGER NOT NULL,
@@ -622,6 +631,14 @@ const MYSQL_TABLES = [
     CONSTRAINT fk_gjr_guild FOREIGN KEY(guild_id) REFERENCES guilds(id) ON DELETE CASCADE,
     CONSTRAINT fk_gjr_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS player_guild_vault (
+    user_id BIGINT NOT NULL,
+    item_id INT NOT NULL,
+    is_bound TINYINT(1) NOT NULL,
+    count BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY(user_id, item_id, is_bound),
+    CONSTRAINT fk_player_guild_vault_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS guild_warehouse (
     guild_id BIGINT NOT NULL,
     item_id INT NOT NULL,
@@ -686,6 +703,11 @@ function migrateSqlite() {
   const tableColumns = (table) => new Set(
     sqlite.prepare(`PRAGMA table_info("${table}")`).all().map((row) => String(row.name)),
   );
+
+  const auctionCols = tableColumns('auction_listings');
+  if (!auctionCols.has('currency')) sqlite.exec("ALTER TABLE auction_listings ADD COLUMN currency TEXT NOT NULL DEFAULT 'gold'");
+  if (!auctionCols.has('expires_at')) sqlite.exec('ALTER TABLE auction_listings ADD COLUMN expires_at INTEGER');
+  sqlite.exec('CREATE INDEX IF NOT EXISTS auction_expiry ON auction_listings(status,expires_at)');
 
   // 旧 player_stage_progress 缺少 best_time_ms
   const stageCols = tableColumns('player_stage_progress');
@@ -898,6 +920,13 @@ async function migrateMysql() {
     `, [table, column]);
     return Boolean(rows[0]);
   };
+
+  if (!(await hasColumn('auction_listings', 'currency'))) {
+    await pool.query("ALTER TABLE auction_listings ADD COLUMN currency VARCHAR(12) NOT NULL DEFAULT 'gold'");
+  }
+  if (!(await hasColumn('auction_listings', 'expires_at'))) {
+    await pool.query('ALTER TABLE auction_listings ADD COLUMN expires_at BIGINT NULL, ADD INDEX auction_expiry(status,expires_at)');
+  }
 
   if (!(await hasColumn('player_stage_progress', 'best_time_ms'))) {
     await pool.query('ALTER TABLE player_stage_progress ADD COLUMN best_time_ms BIGINT NOT NULL DEFAULT 0');

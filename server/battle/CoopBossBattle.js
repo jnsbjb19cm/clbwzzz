@@ -30,7 +30,7 @@ const {
 } = await import('../../src/core/SkillRegistry.js');
 const {
   getSkillResolutionDelay,
-  getSkillVisualDuration,
+  getCastVisualDuration,
 } = await import('../../src/battle/SkillAnimationConfig.js');
 const { BOSS_DIFFICULTY_MULT, getBossById } = await import('../../src/data/bossList.js');
 
@@ -734,7 +734,7 @@ export class CoopBossBattle {
     const economy = applyManaEconomy(state, this.playerTalentBonuses.get(Number(userId)), state.loadout, skillId, effect);
     state.mp -= mpCost;
     state.cooldowns[skillId] = getSkillCooldownSec(card) + economy.extraCooldown;
-    const duration = getSkillVisualDuration(skillId, 0.9);
+    const duration = getCastVisualDuration(skillId, economy.effect);
     const applyAt = this.engine.time + getSkillResolutionDelay(skillId, 0.9);
     const cast = { userId: Number(userId), skillId, card, effect: economy.effect, target, applyAt };
     if (applyAt <= this.engine.time) this.applyPlayerSkill(cast);
@@ -822,7 +822,7 @@ export class CoopBossBattle {
     boss._bossCastStartedAt = Number(this.engine.time) || 0;
     boss._bossCastUntil = boss._bossCastStartedAt + 1.35;
     const effect = getSkillEffect(skillId) ?? {};
-    const duration = getSkillVisualDuration(skillId, 0.9);
+    const duration = getCastVisualDuration(skillId, effect);
     const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
     let target = null;
 

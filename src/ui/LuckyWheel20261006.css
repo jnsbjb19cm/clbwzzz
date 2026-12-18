@@ -34,127 +34,77 @@
 .lucky-wheel-mask[hidden] { display: none; }
 
 .lucky-wheel-panel {
-  width: min(880px, 94vw);
-  max-height: 90vh;
-  overflow: auto;
-  border: 3px solid #6b4a1e;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #f6efd8, #e3d2ac);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+  width:min(974px,96vw);max-height:96dvh;overflow:auto;scrollbar-width:thin;
+  background:radial-gradient(ellipse at 18% 34%,#fff8d9,#f6e6b7 55%,#e5c58a);
+  color:#553314;border:3px solid #533315;border-radius:16px;
+  box-shadow:inset 0 0 0 2px #ffeca2,0 12px 40px #0008;
+  font: bold 14px/1.35 SimSun,"宋体",serif;
 }
-
 .lucky-wheel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: 2px solid rgba(107, 74, 30, .4);
-  background: linear-gradient(180deg, #e8d6a8, #d2ba86);
+  display:flex;align-items:center;justify-content:space-between;padding:7px 14px;
+  background:linear-gradient(#46847a,#175349 50%,#103e37);border-bottom:3px ridge #f5c061;
 }
-.lucky-wheel-head strong { color: #4b3416; font-size: 1rem; letter-spacing: 1px; }
-.lucky-wheel-head-actions { display: flex; gap: 8px; align-items: center; }
-.lucky-wheel-log-btn,
-.lucky-wheel-back {
-  padding: 5px 12px;
-  border: 1px solid #7c5422;
-  border-radius: 8px;
-  background: #f3e6c0;
-  color: #4b3416;
-  font-size: .76rem;
-  cursor: pointer;
+.lucky-wheel-head strong {color:#ffe597;font-size:22px;letter-spacing:2px;text-shadow:0 2px #372301}
+.lucky-wheel-head-actions {display:flex;gap:10px}
+.lucky-wheel-head button,.lucky-wheel-back {
+  background:linear-gradient(#fff2ae,#e7ad53);color:#623408;padding:3px 12px;border:2px solid #734418;
+  border-radius:8px;font:bold 14px SimSun,serif;box-shadow:inset 0 1px 2px white;cursor:pointer;
 }
-.lucky-wheel-close {
-  width: 28px;
-  height: 28px;
-  border: 1px solid #7c5422;
-  border-radius: 50%;
-  background: #f3e6c0;
-  color: #4b3416;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.lucky-wheel-body { display: flex; gap: 16px; padding: 16px; }
-.lucky-wheel-body[hidden] { display: none; }
-
-.lucky-wheel-stage { flex: 0 0 320px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.lucky-wheel-head .lucky-wheel-close {width:30px;height:30px;padding:0;background:linear-gradient(#ffab70,#c43c1f);color:#ffefae;font:900 24px/1 Arial}
+.lucky-wheel-body {display:flex;align-items:center;gap:18px;padding:18px 20px 12px}
+.lucky-wheel-body[hidden] {display:none}
+.lucky-wheel-stage {flex:0 0 326px;display:grid;justify-items:center;gap:8px;padding-top:6px}
+.lucky-wheel-wheel {position:relative;width:300px;height:300px;border-radius:50%;box-shadow:0 5px 10px #45200062,0 0 0 3px #874619}
 .lucky-wheel-disc {
-  position: relative;
-  width: 268px;
-  height: 268px;
-  border: 6px solid #7c5422;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 4px #e7d5a8, 0 4px 12px rgba(0, 0, 0, .35);
+  width:100%;height:100%;border:9px solid #f3bb50;box-sizing:border-box;position:relative;
+  border-radius:50%;box-shadow:inset 0 0 0 3px #8b471e,inset 0 0 14px #31190090,0 0 0 2px #ffed99;
 }
+.lucky-wheel-disc::after {content:"";position:absolute;inset:-8px;border-radius:50%;border:4px dotted #fff3af;pointer-events:none}
 .lucky-wheel-pointer {
-  position: absolute;
-  left: 50%;
-  top: -20px;
-  width: 0;
-  height: 0;
-  transform: translateX(-50%);
-  border-left: 12px solid transparent;
-  border-right: 12px solid transparent;
-  border-top: 24px solid #c0392b;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5));
+  position:absolute;top:-17px;left:50%;width:32px;height:37px;transform:translateX(-50%);z-index:2;
+  filter:drop-shadow(0 2px 1px #5a1901);pointer-events:none;
 }
-.lucky-wheel-hub {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  transform: translate(-50%, -50%);
-  border: 3px solid #7c5422;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f8efcd, #cbab6a);
-  color: #4b3416;
-  font-size: 1.1rem;
-  font-weight: 700;
+.lucky-wheel-pointer::before {content:"";display:block;height:100%;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(90deg,#ad240d,#ff8550 45%,#e83919 50%,#982810);border-top:3px solid #ffd077}
+.lucky-wheel-panel .lucky-wheel-hub,.lucky-wheel-panel .lucky-wheel-spin {
+  background:linear-gradient(#ffed94,#ffa72f 48%,#e5640d 54%,#ffb224);color:#fffbe3;
+  border:2px solid #903f10;border-radius:40px;padding:7px 36px;
+  box-shadow:inset 0 0 0 2px #ffdf79,0 3px 5px #67330777;
+  font:bold 19px SimSun,serif;letter-spacing:2px;text-shadow:0 1px 2px #6e2305,0 0 3px #672409;cursor:pointer;
 }
-.lucky-wheel-count { margin: 0; color: #5b421f; font-size: .76rem; }
-.lucky-wheel-spin {
-  padding: 10px 26px;
-  border: 2px solid #7c5422;
-  border-radius: 24px;
-  background: radial-gradient(circle at 34% 26%, #f6d68a, #c8973f 66%, #8a6127);
-  color: #3d2a10;
-  font-size: .88rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .3), 0 3px 6px rgba(0, 0, 0, .3);
-}
-.lucky-wheel-spin:disabled { opacity: .5; cursor: not-allowed; }
-.lucky-wheel-result { min-height: 20px; margin: 0; color: #7a3b12; font-size: .8rem; text-align: center; }
-
-.lucky-wheel-side { flex: 1 1 auto; min-width: 0; }
-.lucky-wheel-side h4 { margin: 10px 0 6px; color: #5b421f; font-size: .8rem; }
-.lucky-wheel-tasks ul,
-.lucky-wheel-prizes ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.lucky-wheel-tasks li,
-.lucky-wheel-prizes li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid rgba(124, 88, 37, .45);
-  border-radius: 6px;
-  background: rgba(255, 250, 211, .6);
-  color: #5b421f;
-  font-size: .72rem;
-}
-.lucky-wheel-tasks li.is-done { opacity: .55; }
-.lucky-wheel-tasks li span,
-.lucky-wheel-prizes li span { color: #8a5a1e; font-weight: 700; }
-.lucky-wheel-prizes li em { color: #7b623a; font-style: normal; font-size: .68rem; }
-.lucky-wheel-prizes .lucky-wheel-rare li {
-  border-color: #b8860b;
-  background: linear-gradient(180deg, #fdf3cd, #efd489);
-  box-shadow: 0 0 0 1px rgba(184, 134, 11, .35);
+.lucky-wheel-panel .lucky-wheel-hub {position:absolute;inset:0;margin:auto;width:76px;height:76px;padding:0;font-size:30px;border:5px ridge #f8ce67}
+.lucky-wheel-panel button:disabled {filter:grayscale(.65);cursor:default}
+.lucky-wheel-panel button:enabled:hover {filter:brightness(1.1)}
+.lucky-wheel-count,.lucky-wheel-result {margin:0;text-align:center;font-size:14px;color:#744214}
+.lucky-wheel-count b {font:bold 20px Georgia;color:#b74612}
+.lucky-wheel-result {min-height:20px;color:#a2370d}
+.lucky-wheel-side {flex:1;min-width:0}
+.lucky-wheel-side h4 {display:flex;align-items:baseline;gap:12px;color:#194c39;font-size:17px;margin:11px 0 6px}
+.lucky-wheel-side h4 small {font-size:13px;color:#785225;font-weight:normal}
+.lucky-wheel-tasks h4 {margin-top:0}
+.lucky-wheel-side ul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.lucky-wheel-side li {background:#fff8df;border:1px solid #c49652;border-radius:6px;display:flex;align-items:center;gap:7px;padding:6px 9px;font-size:14px;box-shadow:inset 0 1px 0 white}
+.lucky-wheel-side li span {margin-left:auto;white-space:nowrap;color:#a84c16;font:bold 13px Georgia,SimSun,serif}
+.lucky-wheel-tasks li {position:relative;overflow:hidden;padding-bottom:9px}
+.lucky-wheel-tasks li::after {position:absolute;content:"";inset:auto 0 0;height:4px;background:linear-gradient(90deg,#53a959 var(--progress),#ddd6ab var(--progress))}
+.lucky-wheel-tasks .is-done {background:#e2edbf;color:#35571c}
+.lucky-wheel-prizes li em {font-size:12px;color:#74582f;font-style:normal;font-weight:normal}
+.lucky-wheel-prizes .lucky-wheel-rare {grid-template-columns:1fr}
+.lucky-wheel-prizes .lucky-wheel-rare li {background:linear-gradient(#fff4ad,#ffcf6a);border-color:#bf7325;color:#863808;padding:9px}
+.lucky-wheel-prizes .lucky-wheel-rare li span {margin:0 6px}
+.lucky-wheel-prizes .lucky-wheel-rare li em {font-size:13px;color:#713c0a}
+.lucky-wheel-sector {position:absolute;left:50%;top:50%;pointer-events:none;text-align:center}
+.wheel-reward {display:grid;transform:rotate(var(--upright));justify-items:center;align-items:center;gap:2px;color:#fff7d5;text-shadow:0 1px 2px #001c16;font:bold 14px SimSun,serif;white-space:nowrap}
+.lucky-wheel-sector.is-winner .wheel-reward {filter:drop-shadow(0 0 5px #ffe55d)}
+.lucky-wheel-sector.is-winner b {background:#fff1a6;color:#81320e;text-shadow:none;box-shadow:0 0 0 2px #cc7217;border-radius:8px;padding:0 5px}
+.wheel-reward img {object-fit:contain}
+.lucky-wheel-sector-emoji {font-size:25px;line-height:30px}
+.lucky-wheel-sector[data-sector=rare] .wheel-reward {color:#983707;text-shadow:0 1px #fff6ac}
+.lucky-wheel-sector[data-sector=rare] .lucky-wheel-sector-emoji {color:#d64211;font-size:32px}
+@media(max-width:880px) {
+  .lucky-wheel-body {gap:10px;padding:18px 12px 10px}
+  .lucky-wheel-stage {flex-basis:310px}
+  .lucky-wheel-side li {font-size:13px;gap:4px;padding-inline:5px}
+  .lucky-wheel-prizes ul:not(.lucky-wheel-rare) li em {display:none}
 }
 
 .lucky-wheel-log { display: block; }
@@ -166,6 +116,8 @@
 @media (max-width: 720px) {
   .lucky-wheel-body { flex-direction: column; }
   .lucky-wheel-stage { flex: 0 0 auto; }
+  .lucky-wheel-side {width:100%}
+  .lucky-wheel-side .lucky-wheel-tasks ul {grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}
 }
 
 /* 大厅公告栏里的「更新公告」入口 */
@@ -183,28 +135,7 @@
 }
 .lucky-wheel-log-entry:hover { filter: brightness(1.06); }
 
-/* 扇区上的道具图标 + 名字（转盘上直接看得见奖励） */
-.lucky-wheel-sector {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  width: 78px;
-  pointer-events: none;
-  text-align: center;
-}
-.lucky-wheel-sector b {
-  color: #3d2a10;
-  font-size: .6rem;
-  font-weight: 700;
-  line-height: 1.15;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, .5);
-}
-.lucky-wheel-sector-emoji { font-size: .95rem; line-height: 1; }
-.lucky-wheel-sector [data-item-icon] { transform: scale(.82); }
+
 
 /* 入口图标（备用）：resources/img/大转盘.png。当前用 emoji，需要时把 img 换回来即可。 */
 .lucky-wheel-entry-art {
@@ -214,15 +145,7 @@
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35));
 }
 
-/* 转盘容器：指针和中心钮放这一层，只有里面的 .lucky-wheel-disc 会转 */
-.lucky-wheel-wheel {
-  position: relative;
-  width: 268px;
-  height: 268px;
-}
-.lucky-wheel-wheel .lucky-wheel-disc { width: 100%; height: 100%; }
-.lucky-wheel-wheel .lucky-wheel-pointer { top: -16px; }
-.lucky-wheel-wheel .lucky-wheel-hub { z-index: 2; }
+
 
 /* 更新公告 · 独立面板（不再借转盘的壳） */
 .update-log-mask {

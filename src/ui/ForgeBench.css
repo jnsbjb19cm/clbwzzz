@@ -1,0 +1,156 @@
+/* 强化台按所在游戏画面缩放，房间内嵌时也使用同一组比例。 */
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] {
+  container-type:size;
+  display:block!important;
+  background:radial-gradient(ellipse 59% 61% at 42% 50%,#64d6ff 0%,#48baf0 38%,#1c78a7 65%,transparent 97%),linear-gradient(#001c39,#025480 52%,#001d38)!important;
+  border:3px solid #bf690c!important;box-shadow:inset 0 0 0 2px #ffbf41,inset 0 0 32px #00162d!important;
+}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode]::after,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-system-broadcast,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-header>div:first-child,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-header::after,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tabs::before,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tab::after {display:none!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-header {display:contents!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-help {display:block!important;position:absolute!important;inset:1.2% 1% auto auto!important;width:3.1cqw;height:3.1cqw;min-width:24px;min-height:24px;padding:0;font-size:2.2cqw;z-index:45}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tabs {inset:6.5% auto auto 1%!important;flex-flow:row nowrap!important;width:21.8%!important;height:26%!important;justify-content:space-between;gap:0!important;overflow:visible!important;align-items:flex-start!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tabs .smithy-tab {
+  --wood:#97591b;--grain:#633308;--light:#e9b358;
+  display:grid!important;place-items:center;width:20.2%!important;min-width:0!important;min-height:0!important;height:72%!important;
+  padding:2.1cqh 0 0!important;letter-spacing:.21em;font:bold min(2.67cqw,4.8cqh)/1 'Microsoft YaHei',sans-serif!important;
+  color:#fff0c3!important;text-shadow:0 2px 2px #321700,0 0 4px #301200;-webkit-text-stroke:.05em #552c0b;paint-order:stroke fill;
+  border:3px solid #361b06!important;border-radius:35% 35% 27% 27% / 17% 17% 13% 13%!important;
+  background:radial-gradient(circle at 50% 11%,#1a0d03 0 5%,#502706 6%,#cb8830 8%,transparent 9%),repeating-linear-gradient(94deg,transparent 0 5%,#401e0640 6%,#ffe09218 8%,transparent 13%),linear-gradient(90deg,var(--grain),var(--wood) 9%,var(--light) 12%,var(--wood) 17% 82%,var(--grain) 88%,var(--wood) 92%,var(--grain))!important;
+  box-shadow:inset 0 2px var(--light),inset 0 -4px #31150088,0 4px 7px #001020ab!important;transition:transform .18s;
+}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tabs .smithy-tab.active {--wood:#ed9c19;--grain:#ab5709;--light:#ffed83;transform:translateY(44%)!important;color:#fff466!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tabs .smithy-tab:hover {filter:brightness(1.16)}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-tabs .smithy-tab::before {display:block!important;content:"";position:absolute;inset:auto auto 89% 43%;height:100%;width:14%;border-radius:5px;background:repeating-linear-gradient(132deg,#795228 0 2px,#deb967 3px,#fff4af 4px,#846034 6px);box-shadow:0 0 0 1px #452800,2px 2px 3px #180d05}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-guide {display:block!important;position:absolute!important;inset:35% auto auto 1.6%!important;min-width:0!important;width:20.1%!important;height:39%!important;max-height:none!important;overflow:auto!important;padding:0!important;border:none!important;box-shadow:none!important;background:none!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-guide h2,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-guide p {text-align:left!important;color:#fff0a4!important;margin:0 0 1.1cqh!important;font:bold min(1.42cqw,2.54cqh)/1.46 'Microsoft YaHei',sans-serif!important;text-shadow:0 1px 2px #02253a,0 0 3px #002644!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-guide h2 {font-size:1.9cqw!important;color:#c5f671!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] #smithy-body.smithy-body {position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-height:none!important;margin:0!important;padding:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important;z-index:12}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-wallet {position:absolute!important;inset:79.2% 4% auto auto!important;margin:0!important;transform:none!important;z-index:30!important;display:flex!important;gap:3cqw!important;font-size:1.45cqw!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-wallet span {padding:0!important;min-width:0!important;color:#ffdf72!important;border:0!important;background:none!important;box-shadow:none!important;text-shadow:0 2px 2px #06223a;font-weight:bold}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .smithy-wallet b {color:white;float:none}
+.anvil {position:absolute;inset:0;color:#ffefb0;font:bold min(1.42cqw,2.55cqh)/1.25 'Microsoft YaHei',sans-serif}
+.anvil button {font:inherit;cursor:pointer;padding:0;min-width:0;min-height:0;color:inherit}
+.anvil button:disabled {cursor:default;filter:saturate(.32) brightness(.8)}
+.anvil button:not(:disabled):hover {filter:brightness(1.15)}
+.anvil button:focus-visible {outline:2px solid #fff482;outline-offset:1px}
+.anvil-rates {position:absolute;left:24%;top:7%;height:18.5%;display:grid;align-content:space-around;color:#ffc638;font-size:min(2.2cqw,3.95cqh);text-shadow:0 2px 1px #683600,0 0 5px #1b1d16;-webkit-text-stroke:.09em #50300a;paint-order:stroke fill}
+.anvil-rates div {display:grid;grid-template-columns:5.7em auto}
+.anvil-rates b {color:#ffea4a;letter-spacing:.06em}
+.anvil-rates b:before {content:'：';color:#ffbc36}
+.anvil .short {color:#ff9572}
+.anvil-stone {position:absolute;inset:26.5% auto auto 23%;height:50%;width:22.4%;border-radius:4%;box-shadow:inset 2px 3px 5px #d4d2bd70,inset -3px -3px 6px #041218a6,0 7px 10px #002e4899;background:radial-gradient(ellipse at 9% 8%,#d2ceb837,transparent 51%),repeating-radial-gradient(ellipse at 0 30%,transparent 0 14px,#a9c8c40a 16px 18px,transparent 21px 33px),linear-gradient(135deg,#626964,#20353a 52%,#09181b 95%);text-shadow:0 2px 3px #010509}
+.anvil-portrait {position:absolute;inset:3.5% 16% 47%;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse,#a39b86,#393631 57%,#141517 92%);border-radius:7%;box-shadow:inset 0 2px 8px #090908,0 1px 2px #efffec44;color:#ffefb9}
+.anvil-portrait img {position:absolute;inset:2%;width:96%;height:96%;object-fit:contain;filter:drop-shadow(0 5px 3px #080601aa)}
+.anvil-name {position:absolute;top:56%;left:10%;width:86%;font-size:min(1.65cqw,2.96cqh);color:#ffe667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anvil-stars {position:absolute;top:69%;left:7%;width:43%;display:grid;grid-template-columns:repeat(6,1fr);color:#aaddf3;font-size:min(1.54cqw,2.73cqh)}
+.anvil-stars i {font-style:normal}
+.anvil-stars .lit,.anvil-level {color:#ffdf10;text-shadow:0 1px 2px #321500,0 0 3px #733501}
+.anvil-next {position:absolute;bottom:5%;left:6%;width:51%;text-align:center;color:#e2f1e9;font-size:min(1.23cqw,2.23cqh)}
+#smithy-body .anvil .anvil-orb {position:absolute!important;inset:auto 3% 6% auto!important;margin:0!important;transform:none!important;width:min(7.9cqw,13.6cqh)!important;height:min(7.9cqw,13.6cqh)!important;min-height:0!important;display:grid!important;place-content:center!important;border:solid .22cqw #ffed8b!important;border-radius:50%!important;background:radial-gradient(ellipse 65% 34% at 48% 16%,#fff 3%,#fff2bb90 57%,transparent 73%),linear-gradient(#ffe986,#fc5814 48%,#ff9021 70%,#ffeb56)!important;box-shadow:0 0 0 2px #8f3e14,0 0 12px 4px #ffe0899a,inset 0 0 6px white!important;color:#fff9cb!important;font:bold min(2.1cqw,3.66cqh)/1.04 'Microsoft YaHei',sans-serif!important;text-shadow:0 2px 2px #b33706,0 0 4px #9f3800}
+.anvil-kit {position:absolute;inset:27.6% auto auto 46.6%;width:13.4%;height:46%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:22% 8% 23% 23% 13%;gap:2.5% 4%;text-shadow:0 1px 2px #001320}
+.anvil-powder,.anvil-rune {border:.21cqw solid #064066;border-radius:8%;box-shadow:inset 0 0 0 1px #61bcdb80,0 1px 2px #b2f5ff;background:radial-gradient(#39352d,#080d0f 90%);display:flex;justify-content:center;align-items:center;position:relative;overflow:hidden}
+.anvil-powder {grid-column:span 2;gap:.5cqw;font-size:1.1cqw;border-radius:6px}
+.anvil-powder b {display:block;text-align:center;color:white;margin-top:.28em;font-size:1.45cqw}
+.anvil-powder .smithy-material-art {display:grid!important;place-content:center;width:5.4cqw!important;height:100%!important;flex:0 0 5.4cqw!important}
+.anvil-powder [data-item-icon] {zoom:clamp(.43,calc(100cqw / 1440px),1.4)}
+.anvil-dust {font-size:3cqw;color:#dbb96b}
+.anvil-kit-title {grid-column:span 2;text-align:center;font-size:1.25cqw;align-self:center;color:white}
+.anvil-rune .smithy-material-art {width:83%!important;height:87%!important;flex:auto!important}
+.anvil-rune img {width:100%;height:100%;object-fit:contain}
+.anvil-rune span:last-child,.anvil-rune b {position:absolute;right:4%;bottom:4%;font-size:1.06cqw;color:white;text-shadow:0 1px 2px black,0 0 3px black}
+.anvil-rune b {left:3%;top:3%;right:auto;bottom:auto;color:#ffe5a1}
+.anvil-rune[aria-pressed=true],button.anvil-cell[aria-pressed=true] {border-color:#ffdb4d;box-shadow:inset 0 0 4px #ff9700,0 0 8px 2px #ffbe17;z-index:1}
+.anvil-pager button,.anvil #star-grant-test {background:linear-gradient(#29a6d8,#075993);border:2px solid #064271;box-shadow:inset 0 1px 2px #84eeff;border-radius:7px;text-shadow:0 2px 2px #052f57;color:#ecfaff}
+.anvil #star-grant-test {display:block!important;grid-column:span 2;font-size:1.32cqw}
+.anvil-picker {position:absolute;inset:14.5% 0 auto auto;width:38.6%;height:69%;border:.2cqw solid #117fb3;border-radius:2.5% 0 0 2.5%;background:linear-gradient(100deg,#0b7eb1aa,#00365ce6);box-shadow:inset 0 0 14px #003c6a}
+.anvil-heading {position:absolute;bottom:100%;width:100%;display:flex;align-items:center;height:9%;font-size:min(2cqw,3.4cqh)}
+.anvil-heading strong {flex:1;text-align:center;color:#ffcb50;text-shadow:0 2px 2px #502801,0 0 4px #251d00}
+.anvil-heading button {height:100%;width:19%;background:#003657;color:#6babc8;border:.19cqw solid #076ea5;border-bottom:none;border-radius:18% 18% 0 0 / 33% 33% 0 0;text-shadow:0 2px 2px #002041}
+.anvil-heading button[aria-pressed=true] {background:linear-gradient(#0f75a6,#074672);color:#bdeaff;box-shadow:inset 0 2px 2px #45bde9}
+.anvil-grid {position:absolute;inset:2% 10.5% 13% 1.7%;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:1.1% 1.35%;padding:.4%;background:#07669377}
+.anvil-cell {display:block;position:relative;overflow:hidden;min-width:0;min-height:0;box-sizing:border-box;border:.24cqw solid #0a6097;box-shadow:inset 0 0 .9cqw #007abc,0 0 0 .14cqw #278fbc;background:#24bfdc;border-radius:5%}
+button.anvil-cell {background:linear-gradient(70deg,transparent 67%,#ffffff36 67%,#fff9),linear-gradient(95deg,var(--grade) 20%,#fff8),var(--grade);box-shadow:inset 1px 1px 3px #fff9,0 0 0 .14cqw #278fbc}
+.anvil-unit {position:absolute;inset:3% 1% auto;width:98%;height:89%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 2px 1px #0009)}
+.anvil-level {position:absolute;top:2%;left:3%;width:92%;font-size:min(.82cqw,1.4cqh);line-height:1.08;text-align:left;word-break:break-all;white-space:normal;-webkit-text-stroke:.04em #583100;paint-order:stroke fill}
+.anvil-cost {position:absolute;inset:auto 0 0;height:22%;background:#06131ec2;display:flex;align-items:center;justify-content:space-between;color:white;text-shadow:1px 1px 1px black;font:bold min(1.32cqw,2.25cqh)/1 Georgia,serif}
+.anvil-cost img {width:24%;height:112%;object-fit:contain}
+.anvil-pager {position:absolute;inset:auto 1% 13% auto;width:8%;height:47%;display:grid;grid-template-rows:12% 41% 41%;gap:3%;text-align:center;font-size:1.06cqw;align-items:stretch}
+.anvil-pager button {font-size:min(1.75cqw,3cqh);writing-mode:vertical-rl;letter-spacing:.2em;display:grid;place-items:center}
+.anvil-search {position:absolute;inset:auto 3% 7.2% 2.5%;height:5.5%;display:flex;gap:3%;justify-content:space-between}
+.anvil-search :is(input,select) {font-size:min(1.06cqw,2cqh);background:#03375a;color:white;border:1px solid #2e9ccd;border-radius:5px;padding:0 .65em;min-height:0;width:34%;height:100%}
+.anvil-search input {width:62%}
+.anvil-search input::placeholder {color:#a0d7ec}
+.anvil-details {position:absolute;inset:78% auto auto 38%;width:22.7%;font-size:1.02cqw;text-align:center;color:#ffedb4;text-shadow:0 1px 2px #002344}
+.anvil-empty {position:absolute;top:45%;left:8%;right:8%;background:#003459de;padding:.6em;border-radius:6px;text-align:center}
+.anvil-history {position:absolute;inset:3% auto auto 47%;z-index:5;background:#042c49;padding:.4em;border-radius:6px;font-size:1cqw;max-width:38%}
+.anvil-history summary {cursor:pointer}
+.anvil-history .starup-escrow-grid {max-height:35cqh;overflow:auto}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat {max-height:22%!important;width:37%!important;left:1%!important;bottom:1%!important}
+
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat {background:none!important;box-shadow:none!important;border:0!important;min-height:0!important;padding:34px 0 0!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-log {background:transparent!important;border:0!important;color:#ffe471!important;text-shadow:1px 1px 2px #001326}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-log p {color:#ffdb61!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-log p.is-guild {color:#4fee6c!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-channel-menu button,.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-compose {background:linear-gradient(#267aac,#084974)!important;color:white!important;border-color:#57b7df!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-channel-menu button.active {color:#ffe486!important;background:#003354!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-compose input {background:#021526!important;color:white!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat .classic-chat-collapse {width:3cqw;height:3cqw;min-width:22px;min-height:22px;font-size:1.65cqw;right:0;top:0}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat.is-minimized {height:4cqw!important}
+.classic-smithy-screen.jungle-smithy-forge[data-smithy-mode] .classic-chat-channel-menu {right:max(3.6cqw,35px)!important;left:0!important}
+
+.classic-smithy-screen[data-smithy-mode] .classic-chat .classic-chat-log p {text-shadow:0 1px 2px #002642!important}
+.classic-smithy-screen[data-smithy-mode] .classic-chat .classic-chat-compose button {background:#065787!important;border-color:#58c0fa!important}
+.anvil-powder .smithy-material-art [data-item-icon] {max-height:100%}
+
+.anvil-odds {position:absolute;top:65%;left:10%;font-size:min(1.29cqw,2.25cqh);line-height:1.55;color:#e3f7ff}
+.anvil .craft-kit {grid-template-rows:20% 20% 12% 12% 9% 12%;gap:2.8%;height:48%}
+.craft-kit label,.craft-kit select,.anvil-safe,.combine-kinds button,.combine-options button,#do-decompose-clear {background:linear-gradient(#167eaa,#044571);border:2px solid #034370;border-radius:6px;box-shadow:inset 0 1px 2px #75dcf9;color:white}
+.craft-kit label,.craft-kit select {grid-column:span 2;display:flex;align-items:center;font-size:min(1.24cqw,2.28cqh);cursor:pointer;gap:.3cqw;padding:0 .38cqw;min-width:0}
+.craft-kit label:has(:checked),.combine-kinds button[aria-pressed=true],.combine-options button[aria-pressed=true] {border-color:#ffd451;color:#ffefac;background:linear-gradient(#9d651f,#53330b);box-shadow:0 0 6px #ffca45}
+.craft-kit select {font-size:1.03cqw;background:#0a537b}
+.craft-kit label .smithy-material-art {height:min(3cqw,5cqh);width:min(3cqw,5cqh);flex:none}
+.craft-kit input,.anvil-safe input {accent-color:#fac642;width:1.1em;height:1.1em;margin:0}
+.anvil-quality {position:absolute;top:6%;right:41%;display:grid;gap:.4em;font-size:min(1.09cqw,1.97cqh);text-shadow:0 1px 3px #002d51}
+.anvil-quality i {display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.5em}
+.anvil-quality span {color:#fff}
+.anvil .combine-stone,.anvil .recycle-stone {width:35%;left:23.7%}
+.anvil .combine-art {inset:6% 6% 48%;grid-template-columns:1fr auto 1fr;padding:0 2%;font-size:min(1.38cqw,2.22cqh)}
+.combine-art>div {display:grid;justify-items:center;gap:.35em}
+.combine-art i {font-style:normal;color:#ffe576}
+.combine-art .smithy-material-art:not([data-smithy-art=powder]),.combine-options .smithy-material-art:not([data-smithy-art=powder]) {width:min(5.6cqw,10cqh)!important;height:min(5.6cqw,10cqh)!important}
+.combine-art .smithy-material-art img {position:static;width:100%;height:100%;filter:none}
+.combine-kinds {display:flex;gap:2%;position:absolute;inset:4% 4% auto;height:9%}
+.combine-kinds button {flex:1;font-size:min(1.45cqw,2.3cqh)}
+.combine-options {position:absolute;inset:16% 4% 10%;display:grid;grid-template-rows:repeat(4,1fr);gap:3%}
+.combine-options button {display:grid;grid-template-columns:18% 26% 12% 18% 26%;font-size:min(1.25cqw,2.13cqh);place-items:center}
+.combine-options .smithy-material-art,.combine-art .smithy-material-art {display:grid!important;place-content:center;overflow:visible!important;max-width:100%;max-height:100%}
+.combine-options .smithy-material-art img,.combine-art .smithy-material-art img {max-width:min(5.6cqw,10cqh)!important;max-height:min(5.6cqw,10cqh)!important}
+.combine-options [data-item-icon],.combine-art [data-item-icon] {zoom:clamp(.45,calc(100cqw / 1490px),1.35)}
+.anvil .recycle-stone .smithy-decompose-readout {position:absolute;inset:4% 4% 36%;overflow:auto;display:grid;align-content:start;gap:6px;background:#0a131ab0;border-radius:8px;padding:.75em;color:#fff4c8;scrollbar-width:thin}
+.recycle-stone .smithy-decompose-readout>p {text-align:center;margin:12% 0 0;line-height:1.8}
+.anvil .recycle-stone .smithy-decompose-readout {container: decompose / inline-size}
+@container decompose (max-width: 515px) {
+  .classic-smithy-screen .recycle-stone .smithy-decompose-row {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    gap:4px 8px;
+  }
+  .classic-smithy-screen .recycle-stone .smithy-decompose-rewards {
+    grid-column:1/-1;
+    justify-content:space-around;
+    flex-wrap:wrap;
+  }
+}
+.anvil .anvil-safe,.anvil #do-decompose-clear {position:absolute;left:6%;bottom:20%;height:12%;width:54%;display:flex;align-items:center;justify-content:center;gap:.5em;cursor:pointer}
+.anvil #do-decompose-clear {bottom:5%}
+.anvil .anvil-orb.is-locked {filter:grayscale(.95)}
+.anvil-portrait .smithy-star-scratch {border-radius:7%}
+.classic-smithy-screen .anvil-portrait .smithy-star-emote {width:42%;height:42%;background:none;box-shadow:none;object-fit:contain;animation:smithy-emote-pop .38s ease-out both}
+.anvil-portrait .smithy-star-emote::before,.anvil-portrait .smithy-star-emote::after {content:none}
+.classic-smithy-screen .anvil-portrait .smithy-star-speech:not([hidden]) {position:absolute;inset:5% 4% auto;width:auto;max-width:none;font-size:min(1.05cqw,1.69cqh);line-height:1.35;padding:.46em;text-shadow:none}
+.anvil-portrait .smithy-new-star {display:none}
+.anvil-portrait .glass-wiper {position:absolute;z-index:44;left:50%;width:23%;height:23%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px #02142099);transform:translate(-50%,-30%);inset:auto auto auto 50%}
+
+.classic-smithy-screen[data-smithy-mode="strengthen"] #smithy-toast.bag-toast {color:white!important;text-shadow:0 2px 2px #352305,1px 0 2px #150e02,-1px 0 2px #150e02!important;-webkit-text-stroke:1px #351b00;paint-order:stroke fill}
+.anvil .anvil-portrait .glass-wiper {max-width:23%;max-height:23%}
+.anvil-stone:has(.smithy-star-scratch) #do-star-upgrade {filter:grayscale(1);pointer-events:none}

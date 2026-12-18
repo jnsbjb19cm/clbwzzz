@@ -1,3 +1,4 @@
+import { freeCardSlots } from '../domain/cardBagSpace.js';
 /**
  * 2026-10-09：新道具的「权威使用」接口。
  *
@@ -193,18 +194,7 @@ function pickCardForEntry(entry) {
   return null;
 }
 
-/** 找 need 个空卡牌槽位（可能少于 need）。 */
-async function freeCardSlots(conn, userId, need) {
-  const bag = await conn.get('SELECT slot_count AS slotCount FROM player_card_bags WHERE user_id=?', [userId]);
-  const slotCount = Math.max(1, Math.min(500, int(bag?.slotCount, 0) || 0));
-  const rows = await conn.all('SELECT slot_index AS slotIndex FROM player_cards WHERE user_id=?', [userId]);
-  const occupied = new Set(rows.map((row) => int(row.slotIndex, -1)));
-  const free = [];
-  for (let index = 0; index < slotCount && free.length < need; index += 1) {
-    if (!occupied.has(index)) free.push(index);
-  }
-  return free;
-}
+
 
 /** 塞一张卡；带 expiresAt 时写进实例 state_json（体验卡）。 */
 async function addCardInstance(conn, userId, slotIndex, cardId, expiresAt = 0) {
@@ -229,7 +219,7 @@ async function grantGiftRoll(conn, userId, out, obtainedCards) {
     for (const entry of cardEntries) {
       const card = pickCardForEntry(entry);
       if (!card) { names.push('（卡池为空）'); continue; }
-      if (cursor >= slots.length) { names.push(`卡牌「${cardDisplayName(card.raw)}」（卡牌背包已满）`); continue; }
+      if (cursor >= slots.length) throw new Error('卡牌背包已满，未消耗道具');
       await addCardInstance(conn, userId, slots[cursor], card.cardId, 0);
       obtainedCards.push({ cardId: card.cardId });
       cursor += 1;

@@ -1,13 +1,6 @@
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { collectSelfCenteredTargets } from '../battle/SelfCenteredTargeting.js';
-import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { BattleView } from './BattleView.js';
-import {
-  COLS,
-  LANES,
-  cellCenterY,
-  fracColToCenterX,
-} from '../battle/BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldRuntimeAuditFix');
 const TRANSPARENT_DRAG_CANVAS = document.createElement('canvas');
@@ -36,92 +29,6 @@ function isBattleHandDrag(event) {
   return Boolean(target?.closest('#hand [data-hand-idx]'));
 }
 
-function clamp01(value) {
-  return Math.max(0, Math.min(1, Number(value) || 0));
-}
-
-function effectColor(kind) {
-  const key = String(kind ?? '').toLowerCase();
-  if (key.includes('heal') || key.includes('revival') || key.includes('buff')) {
-    return { main: '#8ff58d', glow: 'rgba(125,255,155,.72)' };
-  }
-  if (key.includes('freeze') || key.includes('ice')) {
-    return { main: '#9deaff', glow: 'rgba(78,202,255,.78)' };
-  }
-  if (key.includes('thunder') || key.includes('lightning')) {
-    return { main: '#fff37a', glow: 'rgba(126,183,255,.88)' };
-  }
-  if (key.includes('poison') || key.includes('curse')) {
-    return { main: '#d88cff', glow: 'rgba(106,255,137,.70)' };
-  }
-  if (key.includes('fire') || key.includes('meteor') || key.includes('damage')) {
-    return { main: '#ffb14a', glow: 'rgba(255,74,53,.78)' };
-  }
-  return { main: '#fff5aa', glow: 'rgba(255,255,255,.70)' };
-}
-
-function pushRuntimeEffect(engine, effect) {
-  engine._battleVisualEffects ??= [];
-  const now = Number(engine.time) || 0;
-  const lane = Math.max(0, Math.min(LANES - 1, Number(effect.lane) || 0));
-  const col = Math.max(-1, Math.min(COLS, Number(effect.col) || 0));
-  const life = Math.max(0.18, Number(effect.life) || 0.38);
-  engine._battleVisualEffects.push({
-    ...effect,
-    lane,
-    col,
-    life,
-    maxLife: life,
-    bornAt: now,
-    seed: Math.random() * Math.PI * 2,
-  });
-  if (engine._battleVisualEffects.length > 160) {
-    engine._battleVisualEffects.splice(0, engine._battleVisualEffects.length - 160);
-  }
-}
-
-function drawSkillEffect(ctx, effect, progress, color) {
-  const x = fracColToCenterX(effect.col);
-  const y = cellCenterY(effect.lane);
-  const radiusCells = Math.max(0.55, Number(effect.radius) || 0.8);
-  const radius = 22 + radiusCells * 31 + Math.sin(progress * Math.PI) * 18;
-  const alpha = Math.max(0, 1 - progress * 0.86);
-
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color.main;
-  ctx.fillStyle = color.glow;
-  ctx.shadowColor = color.glow;
-  ctx.shadowBlur = 22;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.globalAlpha = alpha * 0.85;
-  ctx.lineWidth = 2;
-  for (let index = 0; index < 3; index += 1) {
-    const ring = radius * (0.35 + index * 0.24 + progress * 0.12);
-    ctx.beginPath();
-    ctx.arc(x, y, ring, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawRuntimeEffects(renderer, engine) {
-  const effects = engine?._battleVisualEffects ?? [];
-  if (!effects.length) return;
-  const ctx = renderer.ctx;
-  for (const effect of effects) {
-    const progress = 1 - clamp01(effect.life / Math.max(0.001, effect.maxLife));
-    const color = effectColor(effect.effectKind ?? effect.kind);
-    // 已要求移除攻击/受击/治疗命中的小圈圈点特效，不再绘制 hit/heal。
-    if (effect.kind === 'hit' || effect.kind === 'heal') continue;
-    drawSkillEffect(ctx, effect, progress, color);
-  }
-}
 
 export function installBattlefieldRuntimeAuditFix() {
   if (globalThis[PATCH_FLAG]) return;
@@ -157,63 +64,7 @@ export function installBattlefieldRuntimeAuditFix() {
       }));
   };
 
-  const originalSpawnFloat = BattleEngine.prototype.spawnFloat;
-  BattleEngine.prototype.spawnFloat = function spawnFloatWithImpact(lane, col, amount) {
-    const result = originalSpawnFloat.call(this, lane, col, amount);
-    const numeric = Number(amount) || 0;
-    if (numeric !== 0) {
-      this._runtimeFxThrottle ??= new Map();
-      const kind = numeric > 0 ? 'heal' : 'hit';
-      const key = `${kind}:${Math.round(lane)}:${Math.round(col * 2)}`;
-      const now = Number(this.time) || 0;
-      const previous = this._runtimeFxThrottle.get(key) ?? -99;
-      if (now - previous >= 0.07) {
-        this._runtimeFxThrottle.set(key, now);
-        pushRuntimeEffect(this, { kind, lane, col, life: kind === 'heal' ? 0.48 : 0.34 });
-      }
-    }
-    return result;
-  };
-
-  const originalPushSkillEffect = BattleEngine.prototype.pushSkillEffect;
-  BattleEngine.prototype.pushSkillEffect = function pushVisibleSkillEffect(
-    kind,
-    target,
-    radius = 0,
-    skillId = null,
-    duration = 0.9,
-    loop = false,
-  ) {
-    originalPushSkillEffect?.call(this, kind, target, radius, skillId, duration, loop);
-    const fallbackTarget = target ?? { lane: 2, col: 5.5 };
-    pushRuntimeEffect(this, {
-      kind: 'skill',
-      effectKind: kind,
-      skillId,
-      lane: fallbackTarget.lane ?? 2,
-      col: fallbackTarget.col ?? 5.5,
-      radius,
-      life: Math.min(1.45, Math.max(0.62, Number(duration) * 0.35 || 0.9)),
-    });
-  };
-
-  const originalUpdateFloats = BattleEngine.prototype.updateFloats;
-  BattleEngine.prototype.updateFloats = function updateFloatsAndEffects(dt) {
-    const result = originalUpdateFloats.call(this, dt);
-    for (const effect of this._battleVisualEffects ?? []) effect.life -= dt;
-    this._battleVisualEffects = (this._battleVisualEffects ?? []).filter(
-      (effect) => effect.life > 0,
-    );
-    return result;
-  };
-
-  const originalRendererDraw = BattleRenderer.prototype.draw;
-  BattleRenderer.prototype.draw = function drawWithRuntimeEffects(engine) {
-    const result = originalRendererDraw.call(this, engine);
-    drawRuntimeEffects(this, engine);
-    return result;
-  };
-
+  // 施法只走可见网格的 skillFx。旧的画布像素圆环会在缩放后偏离目标格。
   /* 最后一层覆盖所有旧 dragstart 设置，彻底移除浏览器复制框/小加号。 */
   document.addEventListener('dragstart', (event) => {
     if (!isBattleHandDrag(event)) return;

@@ -13,7 +13,7 @@ const conn={async get(sql,params=[]){
  if(sql.includes('SET gold=gold+'))gold+=params[0];
  return {changes:1};
 }};
-globalThis.__questRouteTest={Router:()=>({use(){},post(path,fn){handler=fn;}}),db:conn,withTransaction:fn=>fn(conn),requireAuth(){},findQuestReward:()=>({id:'daily-one',goal:1,gold:10}),grantPlayerExp(){},readPlayerItems20260908:async()=>[],readCardInventory:async()=>({slots:[]})};
+globalThis.__questRouteTest={Router:()=>({use(){},get(){},post(path,fn){handler=fn;}}),db:conn,withTransaction:fn=>fn(conn),requireAuth(){},findQuestReward:()=>({id:'daily-one',goal:1,gold:10}),grantPlayerExp(){},readPlayerItems20260908:async()=>[],readCardInventory:async()=>({slots:[]})};
 try{
  let source=readFileSync('server/routes/questRewardAuthority20260908.js','utf8');
  source=source.replace(/^import .*;\r?\n/gm,'');

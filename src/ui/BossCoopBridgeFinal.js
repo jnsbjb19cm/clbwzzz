@@ -1,3 +1,4 @@
+import { mountRoomActions } from './RoomBattleActions.js';
 import { audio } from '../core/AudioManager.js';
 import { markBossCleared } from '../core/BossProgress.js';
 import { DeckSelectView } from './DeckSelectView.js';
@@ -190,8 +191,7 @@ function enterCoopBossBattle(roomView) {
     roomView.exitBattle();
   });
 
-  controls.append(settings, exit);
-  document.body.append(controls);
+  mountRoomActions(roomView, controls, settings, exit);
   roomView._pvpExitBtn = exit;
   roomView._pvpSettingsBtn = settings;
   roomView._pvpOverlayControls = controls;

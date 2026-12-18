@@ -36,6 +36,7 @@ function cloneRoom(room) {
     difficulty: room.difficulty,
     allowUnbalanced: room.allowUnbalanced,
     randomMatch: room.randomMatch,
+    match: room.match ? {phase:room.match.phase, remainingMs:Math.max(0,room.match.deadline-Date.now())} : null,
     mode: room.mode,
     endless: room.endless ?? null,
     size: room.size,
@@ -65,7 +66,7 @@ export class RoomManager {
   listRooms() {
     // 大厅列表展示等待/即将开始/进行中的房间：等待房可加入，战斗房可打观战入口。
     return [...this.rooms.values()]
-      .filter((room) => !room.endless && ['waiting', 'starting', 'battling'].includes(room.status))
+      .filter((room) => !room.match && !room.endless && ['waiting', 'starting', 'battling'].includes(room.status))
       .map(cloneRoom);
   }
 
@@ -136,7 +137,7 @@ export class RoomManager {
       this.attachMembership(existing, member, user?.socketId);
       return cloneRoom(existing);
     }
-    this.removeMember(existing, userId);
+    this.leave(userId);
     return null;
   }
 
@@ -150,7 +151,7 @@ export class RoomManager {
       return true;
     }
     if (this.membershipHeldByLiveConnection(existing, userId, user?.socketId)) return false;
-    this.removeMember(existing, userId);
+    this.leave(userId);
     return true;
   }
 
@@ -187,6 +188,7 @@ export class RoomManager {
     const room = {
       id,
       name: displayName.slice(0, 24),
+      autoHostName: mode === 'pvp' && !String(name || '').trim(),
       bossId: bossId ? String(bossId) : null,
       difficulty: difficulty ? String(difficulty) : null,
       allowUnbalanced: false,
@@ -214,6 +216,7 @@ export class RoomManager {
     const room = this.getRoom(roomId);
     if (!room) throw new Error('房间不存在');
     if (room.status !== 'waiting') throw new Error('房间已经开始战斗');
+    if (room.match) throw new Error('房间正在匹配，请选择其他房间');
 
     // PVP：未指定队伍时自动进入人数较少的队伍(自动平衡)；指定红队才强制红队
     let team = preferredTeam === 'red' ? 'red' : 'blue';
@@ -258,8 +261,9 @@ export class RoomManager {
   }
 
   resetReady(room) {
+    room.match = null;
     for (const member of room.members.values()) {
-      if (!member.isHost) member.ready = false;
+      member.ready = !member.isHost && Boolean(member.isBot);
     }
   }
 
@@ -268,6 +272,8 @@ export class RoomManager {
     if (!room) throw new Error('你不在房间中');
     const member = room.members.get(Number(userId));
     if (member.isHost) throw new Error('房主不需要准备');
+    if (room.status !== 'waiting' || !member.connected || typeof ready !== 'boolean') throw new Error('当前无法更改准备状态');
+    if (!ready) room.match = null;
     member.ready = Boolean(ready);
     return cloneRoom(room);
   }
@@ -300,6 +306,7 @@ export class RoomManager {
     if (!member?.isHost) throw new Error('只有房主可以切换地图');
     if (room.mode !== 'pvp') throw new Error('只有PVP房间可以随机地图');
     if (room.status !== 'waiting') throw new Error('战斗开始后不能切换地图');
+    if (room.match) throw new Error('请先取消匹配再切换地图');
     if (!PVP_MAP_IDS.includes(String(mapId))) throw new Error('地图不存在');
     room.mapId = String(mapId);
     // 2026-10-11 ：战斗准备随机 roll 都不对 → 玩家手动 roll 过就记下来，
@@ -347,7 +354,10 @@ export class RoomManager {
     const member = room.members.get(Number(userId));
     if (!member?.isHost) throw new Error('只有房主可以设置房间规则');
     if (room.mode !== 'pvp') throw new Error('仅 PVP 房间支持该规则');
-    room.allowUnbalanced = Boolean(allowUnbalanced);
+    if (room.allowUnbalanced !== Boolean(allowUnbalanced)) {
+      room.allowUnbalanced = Boolean(allowUnbalanced);
+      this.resetReady(room);
+    }
     return cloneRoom(room);
   }
 
@@ -358,8 +368,10 @@ export class RoomManager {
     const member = room.members.get(Number(userId));
     if (!member?.isHost) throw new Error('只有房主可以设置随机匹配');
     if (room.mode !== 'pvp') throw new Error('仅 PVP 房间支持随机匹配');
-    room.randomMatch = Boolean(enabled);
-    this.resetReady(room);
+    if (room.randomMatch !== Boolean(enabled)) {
+      room.randomMatch = Boolean(enabled);
+      this.resetReady(room);
+    }
     return cloneRoom(room);
   }
 
@@ -476,9 +488,13 @@ export class RoomManager {
   }
 
   ensureHost(room) {
-    const members = [...room.members.values()].sort((a, b) => a.joinOrder - b.joinOrder);
-    if (members.some((member) => member.isHost)) return;
-    if (members[0]) members[0].isHost = true;
+    const members = [...room.members.values()].filter(m => !m.isBot);
+    if (members.some(m => m.isHost)) return;
+    const next = members.sort((a,b) => Number(b.connected) - Number(a.connected) || a.joinOrder - b.joinOrder)[0];
+    if (!next) return;
+    next.isHost = true;
+    next.ready = false;
+    if (room.autoHostName) room.name = ((next.nickname || '玩家') + '的房间').slice(0,24);
   }
 
   reconnect(userId, socketId) {
@@ -499,6 +515,8 @@ export class RoomManager {
     const member = room.members.get(Number(userId));
     if (!member) return null;
     member.connected = false;
+    room.match = null;
+    if (room.status === 'waiting') member.ready = false;
     member.socketId = null;
     if (member.disconnectTimer) clearTimeout(member.disconnectTimer);
     member.disconnectTimer = setTimeout(() => {

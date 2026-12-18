@@ -138,7 +138,7 @@ function pushSkillVisualEvent(battle, userId, castResult) {
     effectKind: castResult.effectKind ?? null,
     target: castResult.target ? { ...castResult.target } : null,
     startedAt: round2(battle.engine.time),
-    duration: round2(getSkillVisualDuration(castResult.skillId, 0.9)),
+    duration: castResult.duration ?? round2(getSkillVisualDuration(castResult.skillId, 0.9)),
     direction: castResult.team === 'red' ? -1 : 1,
     repeatCount: Number(castResult.skillId) === 517 ? 2 : 1,
   };

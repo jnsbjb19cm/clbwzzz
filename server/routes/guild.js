@@ -1,3 +1,4 @@
+import { deliverMail } from '../domain/playerMail.js';
 import { Router } from 'express';
 import { db, withTransaction } from '../database.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -52,7 +53,8 @@ guildRouter.get('/list', async (req, res) => {
     GROUP BY g.id
     ORDER BY g.id
   `);
-  return res.json({ ok: true, guilds: rows });
+  const sent = await db.all("SELECT guild_id AS id FROM guild_join_requests WHERE user_id=? AND status='pending'", [req.user.id]);
+  return res.json({ ok: true, guilds: rows, pendingIds: sent.map(row => Number(row.id)) });
 });
 
 guildRouter.get('/my', async (req, res) => {
@@ -161,13 +163,17 @@ guildRouter.post('/:guildId/approve', async (req, res) => {
   );
   if (!request) return res.status(404).json({ message: '申请不存在或已处理' });
 
-  await withTransaction(async (conn) => {
-    await conn.run('UPDATE guild_join_requests SET status=? WHERE id=?', [approve ? 'approved' : 'rejected', request.id]);
+  const processed = await withTransaction(async (conn) => {
+    const update = await conn.run("UPDATE guild_join_requests SET status=? WHERE id=? AND status='pending'", [approve ? 'approved' : 'rejected', request.id]);
+    if (!(update.changes ?? update.affectedRows)) return false;
+    await deliverMail(conn, userId, '入会审批结果', `「${my.guildName}」${approve ? '已通过你的入会申请，欢迎加入！' : '未通过本次入会申请。'}`);
     if (approve) {
       await conn.run('DELETE FROM guild_members WHERE guild_id=? AND user_id=?', [guildId, userId]);
       await conn.run('INSERT INTO guild_members(guild_id,user_id,role) VALUES(?,?,\'member\')', [guildId, userId]);
     }
+    return true;
   });
+  if (!processed) return res.status(409).json({ message: '申请已处理，请刷新列表' });
   return res.json({ ok: true, approved: approve });
 });
 
@@ -267,55 +273,4 @@ guildRouter.post('/:guildId/promote', async (req, res) => {
   return res.json({ ok: true });
 });
 
-guildRouter.get('/:guildId/warehouse', async (req, res) => {
-  const guildId = Number(req.params.guildId);
-  const rows = await db.all(`
-    SELECT item_id AS itemId, count
-    FROM guild_warehouse
-    WHERE guild_id=? AND count>0
-    ORDER BY item_id
-  `, [guildId]);
-  return res.json({ ok: true, items: rows });
-});
-
-guildRouter.post('/:guildId/warehouse/deposit', async (req, res) => {
-  const guildId = Number(req.params.guildId);
-  const my = await getUserMember(req.user.id);
-  if (!my || my.guildId !== guildId) return res.status(403).json({ message: '只有本公会成员可以使用仓库' });
-  const itemId = clampInt(req.body.itemId, 1, 100_000);
-  const count = clampInt(req.body.count, 1, 10_000);
-  const owned = await db.get('SELECT count FROM player_items WHERE user_id=? AND item_id=?', [req.user.id, itemId]);
-  if (!owned || owned.count < count) return res.status(400).json({ message: '道具数量不足' });
-
-  await withTransaction(async (conn) => {
-    await conn.run('UPDATE player_items SET count=count-? WHERE user_id=? AND item_id=?', [count, req.user.id, itemId]);
-    const existing = await conn.get('SELECT * FROM guild_warehouse WHERE guild_id=? AND item_id=?', [guildId, itemId]);
-    if (existing) {
-      await conn.run('UPDATE guild_warehouse SET count=count+?, updated_at=CURRENT_TIMESTAMP WHERE guild_id=? AND item_id=?', [count, guildId, itemId]);
-    } else {
-      await conn.run('INSERT INTO guild_warehouse(guild_id,item_id,count) VALUES(?,?,?)', [guildId, itemId, count]);
-    }
-  });
-  return res.json({ ok: true });
-});
-
-guildRouter.post('/:guildId/warehouse/withdraw', async (req, res) => {
-  const guildId = Number(req.params.guildId);
-  const my = await getUserMember(req.user.id);
-  if (!my || my.guildId !== guildId) return res.status(403).json({ message: '只有本公会成员可以使用仓库' });
-  const itemId = clampInt(req.body.itemId, 1, 100_000);
-  const count = clampInt(req.body.count, 1, 10_000);
-  const stored = await db.get('SELECT * FROM guild_warehouse WHERE guild_id=? AND item_id=?', [guildId, itemId]);
-  if (!stored || stored.count < count) return res.status(400).json({ message: '仓库道具不足' });
-
-  await withTransaction(async (conn) => {
-    await conn.run('UPDATE guild_warehouse SET count=count-?, updated_at=CURRENT_TIMESTAMP WHERE guild_id=? AND item_id=?', [count, guildId, itemId]);
-    const existing = await conn.get('SELECT * FROM player_items WHERE user_id=? AND item_id=?', [req.user.id, itemId]);
-    if (existing) {
-      await conn.run('UPDATE player_items SET count=count+? WHERE user_id=? AND item_id=?', [count, req.user.id, itemId]);
-    } else {
-      await conn.run('INSERT INTO player_items(user_id,item_id,count) VALUES(?,?,?)', [req.user.id, itemId, count]);
-    }
-  });
-  return res.json({ ok: true });
-});
+// Personal warehouse routes are registered by guildWarehouseGridRouter.

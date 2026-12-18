@@ -49,7 +49,7 @@
       "item_id": 50001,
       "item_name": "一级羊皮纸",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作1级卡不可或缺的材料，集齐1个该材料和2个对应等级宝石即可做出1级卡牌",
       "quality": 1,
       "max_num": 9999,
       "sell_price": 10
@@ -58,7 +58,7 @@
       "item_id": 50002,
       "item_name": "二级羊皮纸",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作2级卡不可或缺的材料，集齐1个该材料和2个对应等级宝石即可做出2级卡牌",
       "quality": 2,
       "max_num": 9999,
       "sell_price": 30
@@ -67,7 +67,7 @@
       "item_id": 50003,
       "item_name": "三级羊皮纸",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作3级卡不可或缺的材料，集齐1个该材料和2个对应等级宝石即可做出3级卡牌",
       "quality": 3,
       "max_num": 9999,
       "sell_price": 80
@@ -76,7 +76,7 @@
       "item_id": 50004,
       "item_name": "四级羊皮纸",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作4级卡不可或缺的材料，集齐1个该材料和2个对应等级宝石即可做出4级卡牌",
       "quality": 4,
       "max_num": 9999,
       "sell_price": 200
@@ -85,7 +85,7 @@
       "item_id": 50011,
       "item_name": "一级宝石",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作1级卡不可或缺的材料，集齐2个该材料和1个对应等级羊皮纸即可做出1级卡牌",
       "quality": 1,
       "max_num": 9999,
       "sell_price": 15
@@ -94,7 +94,7 @@
       "item_id": 50012,
       "item_name": "二级宝石",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作2级卡不可或缺的材料，集齐2个该材料和1个对应等级羊皮纸即可做出2级卡牌",
       "quality": 2,
       "max_num": 9999,
       "sell_price": 45
@@ -103,7 +103,7 @@
       "item_id": 50013,
       "item_name": "三级宝石",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作3级卡不可或缺的材料，集齐2个该材料和1个对应等级羊皮纸即可做出3级卡牌",
       "quality": 3,
       "max_num": 9999,
       "sell_price": 120
@@ -112,7 +112,7 @@
       "item_id": 50014,
       "item_name": "四级宝石",
       "item_type": 3,
-      "show_type": "制作材料",
+      "show_type": "制作4级卡不可或缺的材料，集齐2个该材料和1个对应等级羊皮纸即可做出4级卡牌",
       "quality": 4,
       "max_num": 9999,
       "sell_price": 300
@@ -121,7 +121,7 @@
       "item_id": 50021,
       "item_name": "一级保护符",
       "item_type": 3,
-      "show_type": "保护符",
+      "show_type": "1级保护符，可用在制作对应等级卡牌时提高成功率;也可用于强化卡牌时提高5%成功率",
       "quality": 2,
       "max_num": 9999,
       "sell_price": 50
@@ -130,7 +130,7 @@
       "item_id": 50022,
       "item_name": "二级保护符",
       "item_type": 3,
-      "show_type": "保护符",
+      "show_type": "2级保护符，可用在制作对应等级卡牌时提高成功率;也可用于强化卡牌时提高10%成功率",
       "quality": 3,
       "max_num": 9999,
       "sell_price": 120
@@ -139,7 +139,7 @@
       "item_id": 50023,
       "item_name": "三级保护符",
       "item_type": 3,
-      "show_type": "保护符",
+      "show_type": "3级保护符，可用在制作对应等级卡牌时提高成功率;也可用于强化卡牌时提高15%成功率",
       "quality": 4,
       "max_num": 9999,
       "sell_price": 280
@@ -148,7 +148,7 @@
       "item_id": 50024,
       "item_name": "四级保护符",
       "item_type": 3,
-      "show_type": "保护符",
+      "show_type": "4级保护符，可用在制作对应等级卡牌时提高成功率;也可用于强化卡牌时提高20%成功率",
       "quality": 5,
       "max_num": 9999,
       "sell_price": 600
@@ -157,7 +157,7 @@
       "item_id": 50031,
       "item_name": "一级卡牌DNA",
       "item_type": 3,
-      "show_type": "DNA",
+      "show_type": "通用DNA,可用于制作1级卡牌，制作时如果成功，则必定为该卡牌",
       "quality": 2,
       "max_num": 9999,
       "sell_price": 80
@@ -166,7 +166,7 @@
       "item_id": 50032,
       "item_name": "二级卡牌DNA",
       "item_type": 3,
-      "show_type": "DNA",
+      "show_type": "通用DNA,可用于制作2级卡牌，制作时如果成功，则必定为该卡牌",
       "quality": 3,
       "max_num": 9999,
       "sell_price": 200
@@ -175,7 +175,7 @@
       "item_id": 50033,
       "item_name": "三级卡牌DNA",
       "item_type": 3,
-      "show_type": "DNA",
+      "show_type": "通用DNA,可用于制作3级卡牌，制作时如果成功，则必定为该卡牌",
       "quality": 4,
       "max_num": 9999,
       "sell_price": 450
@@ -184,7 +184,7 @@
       "item_id": 50034,
       "item_name": "四级卡牌DNA",
       "item_type": 3,
-      "show_type": "DNA",
+      "show_type": "通用DNA,可用于制作4级卡牌，制作时如果成功，则必定为该卡牌",
       "quality": 5,
       "max_num": 9999,
       "sell_price": 900
@@ -203,7 +203,7 @@
       "item_id": 10001,
       "item_name": "一级强化粉",
       "item_type": 3,
-      "show_type": "强化材料",
+      "show_type": "普通的强化材料，可用于强化1级卡牌",
       "quality": 1,
       "max_num": 9999,
       "sell_price": 20
@@ -212,7 +212,7 @@
       "item_id": 10002,
       "item_name": "二级强化粉",
       "item_type": 3,
-      "show_type": "强化材料",
+      "show_type": "精良的强化材料，可用于强化2级卡牌",
       "quality": 2,
       "max_num": 9999,
       "sell_price": 60
@@ -221,7 +221,7 @@
       "item_id": 10003,
       "item_name": "三级强化粉",
       "item_type": 3,
-      "show_type": "强化材料",
+      "show_type": "优秀的强化材料，可用于强化3级卡牌",
       "quality": 3,
       "max_num": 9999,
       "sell_price": 150
@@ -230,7 +230,7 @@
       "item_id": 10004,
       "item_name": "四级强化粉",
       "item_type": 3,
-      "show_type": "强化材料",
+      "show_type": "优秀的强化材料，可用于强化4级卡牌",
       "quality": 4,
       "max_num": 9999,
       "sell_price": 400
@@ -239,7 +239,7 @@
       "item_id": 10005,
       "item_name": "五级强化粉",
       "item_type": 3,
-      "show_type": "强化材料",
+      "show_type": "珍稀的强化材料，可用于强化5级卡牌",
       "quality": 5,
       "max_num": 9999,
       "sell_price": 1000

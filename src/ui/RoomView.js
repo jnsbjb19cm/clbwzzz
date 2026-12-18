@@ -1,3 +1,9 @@
+import { installPlayerMenu } from './PlayerSocial.js';
+import { getExpToNextLevel } from '../core/PlayerProgression.js';
+import { HERO_MP_MAX } from '../core/SkillRegistry.js';
+import { referenceCharacterMarkup } from './ReferenceInventoryLayout.js';
+import { MailView } from './MailView.js';
+import { TEMPLE_BOSS_IDS } from '../data/AdventureCampaign.js';
 /**
  * 战斗大厅(全屏，素材1.png 样式)→ 房间 → 对战。
  *
@@ -10,7 +16,7 @@ import { authStore } from '../core/AuthStore.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { BattleView } from './BattleView.js';
 import { BattleUnit } from '../battle/BattleUnit.js';
-import { LANES, COLS, CELL_W, CELL_H, cellX, cellY, FIELD_LEFT, FIELD_TOP, FIELD_BOTTOM, FIELD_W, FIELD_H } from '../battle/BattleConfig.js';
+import { calcPlayerHeroHp, LANES, COLS, CELL_W, CELL_H, cellX, cellY, FIELD_LEFT, FIELD_TOP, FIELD_BOTTOM, FIELD_W, FIELD_H } from '../battle/BattleConfig.js';
 import { audio } from '../core/AudioManager.js';
 import { BOSS_LIST } from '../data/bossList.js';
 import { markBossCleared } from '../core/BossProgress.js';
@@ -36,7 +42,13 @@ const SIZE_OPTIONS = [
   { size: '3v3', label: '3v3' },
 ];
 
-const TYPE_LABEL = { pvp: 'PVP', boss: 'BOSS', pve: 'PVE' };
+const TYPE_LABEL = { pvp: '竞技房间', boss: 'BOSS 挑战', pve: '冒险大陆', practice: '练习房间' };
+
+function roomCapacity(room) {
+  if (room.endless) return 1;
+  return Number(room.maxPlayers) || Number(room.maxTeamSize)*2
+    || String(room.size||'').split('v').reduce((n,v)=>n+Number(v),0) || 6;
+}
 
 export class RoomView {
   constructor(db, {
@@ -167,9 +179,10 @@ export class RoomView {
         <div class="lobby-stage">
           <div class="lobby-title-bar"><span class="lobby-title">游戏大厅</span></div>
           <div class="lobby-tabs">
-            ${['all', 'pvp', 'boss', 'pve', 'practice']
+            ${['all', 'waiting', 'pvp', 'boss', 'pve', 'practice']
               .map((t, i) => `<button class="lobby-tab ${i === 0 ? 'active' : ''}" data-filter="${t}">${this.tabLabel(t)}</button>`)
               .join('')}
+            <input id="lobby-room-query" aria-label="查找房间" type="search" placeholder="房间号或房名" maxlength="40" />
           </div>
 
           <div class="lobby-rooms">
@@ -184,25 +197,27 @@ export class RoomView {
           </div>
 
           <div class="lobby-player">
-            <div class="lobby-player-rank"><span>萝卜人</span><b>排名　4044</b></div>
             <div class="lobby-player-name" id="lobby-player-name">玩家</div>
-            <div class="lobby-player-avatar"></div>
+            <div class="lobby-player-rank"><span>排名</span><b id="lobby-honor"></b></div>
+            <div class="lobby-hero">${referenceCharacterMarkup(this.player)}
+              <b>Lv.<span id="lobby-player-level"></span></b>
+            </div>
             <div class="lobby-player-stats">
               <div class="lobby-stat"><span class="lobby-stat-label">竞技积分</span><span class="lobby-stat-bar" style="--fill:#E7E54A" id="lobby-stat-honor"></span></div>
               <div class="lobby-stat"><span class="lobby-stat-label">经验</span><span class="lobby-stat-bar" style="--fill:#F4A62A" id="lobby-stat-exp"></span></div>
               <div class="lobby-stat"><span class="lobby-stat-label">生命</span><span class="lobby-stat-bar" style="--fill:#F04432;--edge:#9B2118" id="lobby-stat-hp"></span></div>
-              <div class="lobby-stat"><span class="lobby-stat-label">魔法</span><span class="lobby-stat-bar" style="--fill:#16A9E8;--edge:#0879B0" id="lobby-stat-mp"></span></div>
+              <div class="lobby-stat"><span class="lobby-stat-label">魔力</span><span class="lobby-stat-bar" style="--fill:#16A9E8;--edge:#0879B0" id="lobby-stat-mp"></span></div>
             </div>
-            <div class="lobby-level">Lv.<span id="lobby-player-level">1</span></div>
             <div class="lobby-player-record">
-              <span>性别</span><b>男</b><span>等级</span><b id="lobby-player-level-copy">1</b>
+              <span>在线玩家 <b id="lobby-count"></b></span><span>等级</span>
             </div>
+            <div class="hall-roster" aria-label="在线玩家及等级">正在读取在线名单…</div>
           </div>
 
           <div class="lobby-chat">
             <div id="lobby-chat-list" class="lobby-chat-list">
               <div class="lobby-chat-item">[系统] 欢迎来到游戏大厅，请选择房间或快速加入。</div>
-              <div class="lobby-chat-item">[公会] 森林守卫：组队挑战正在招募成员。</div>
+
             </div>
             <div class="lobby-chat-input-row">
               <input id="lobby-chat-input" type="text" maxlength="200" placeholder="输入消息…" />
@@ -210,13 +225,13 @@ export class RoomView {
             </div>
           </div>
 
-          <button class="lobby-btn lobby-btn-quick" id="lobby-quick">快速加入</button>
-          <button class="lobby-btn lobby-btn-find" id="lobby-find">查找</button>
-          <button class="lobby-btn lobby-btn-create" id="lobby-create">创建</button>
+          <button class="lobby-btn lobby-btn-quick" id="lobby-quick">快速<br>加入</button>
+          <button class="lobby-btn lobby-btn-find" id="lobby-find"><svg aria-hidden="true" viewBox="0 0 80 80"><path stroke="#674124" stroke-width="14" stroke-linecap="round" d="M47 47L69 70"/><path stroke="#ffc252" stroke-width="8" stroke-linecap="round" d="M47 47L69 70"/><circle cx="32" cy="32" r="26" fill="#2babc8" stroke="#fff0af" stroke-width="6"/><path d="M15 30Q16 14 32 15" fill="none" stroke="#bdfaff" stroke-linecap="round" stroke-width="5"/></svg>查找</button>
+          <button class="lobby-btn lobby-btn-create" id="lobby-create"><svg aria-hidden="true" viewBox="0 0 80 80"><path d="M11 34L40 10L69 34V70H11Z" fill="#ffdf6e" stroke="#84400d" stroke-width="3"/><path d="M5 38L40 8L75 38" stroke="#b5430b" stroke-linejoin="round" stroke-width="10" fill="none"/><path d="M30 70V43H50V70" fill="#984213"/><circle cx="40" cy="29" r="6" fill="#8fdafb" stroke="#83421a" stroke-width="3"/></svg>创建</button>
           <button class="lobby-btn lobby-btn-recharge" id="lobby-recharge">钻石充值</button>
 
           <div class="lobby-menu">
-            <button class="lobby-menu-btn has-icon-image" data-fn="gold"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.gold}" alt="" aria-hidden="true" draggable="false" />金币</button>
+            <button class="lobby-menu-btn has-icon-image" data-fn="gold"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.gold}" alt="" aria-hidden="true" draggable="false" />商城</button>
             <button class="lobby-menu-btn has-icon-image" data-fn="activity"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.activity}" alt="" aria-hidden="true" draggable="false" />活动</button>
             <button class="lobby-menu-btn has-icon-image" data-fn="mail"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.mail}" alt="" aria-hidden="true" draggable="false" />邮件</button>
             <button class="lobby-menu-btn has-icon-image" data-fn="backpack" id="lobby-fn-backpack"><img class="lobby-menu-icon" src="${LOBBY_MENU_ICONS.backpack}" alt="" aria-hidden="true" draggable="false" />背包</button>
@@ -232,6 +247,10 @@ export class RoomView {
         </div>
       </div>`;
     this.bindShellEvents();
+    installPlayerMenu(this.root.querySelector('.hall-roster'));
+    clearInterval(this.rosterTimer);
+    void this.refreshLobbyRoster();
+    this.rosterTimer = setInterval(()=>this.refreshLobbyRoster(), 15000);
     this.renderRoomList();
     this.fitScale();
   }
@@ -263,6 +282,7 @@ export class RoomView {
 
     this.root.querySelectorAll('.lobby-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
+        this.roomPage = 0;
         this.filter = btn.dataset.filter;
         this.root.querySelectorAll('.lobby-tab').forEach((b) => b.classList.toggle('active', b === btn));
         this.renderRoomList();
@@ -276,13 +296,15 @@ export class RoomView {
         .catch((e) => this.notice(e.message));
     });
     this.root.querySelector('#lobby-quick').addEventListener('click', () => {
-      const room = (this.rooms ?? []).find((r) => r.status === 'waiting');
+      const room = this.availableRooms?.[0];
       if (!room) return this.notice('暂无可用房间');
       this.socket.joinRoom(room.id).then((r) => this.enterRoom(r)).catch((e) => this.notice(e.message));
     });
+    this.root.querySelector('#lobby-room-query').oninput=()=>{this.roomPage=0;this.renderRoomList();};
     this.root.querySelector('#lobby-find').addEventListener('click', () => {
       void this.refreshRooms();
-      this.notice('已刷新房间列表');
+      const query=this.root.querySelector('#lobby-room-query');
+      query.focus(); query.select();
     });
     this.root.querySelector('#lobby-chat-send').addEventListener('click', () => this.sendChat());
     this.root.querySelector('#lobby-chat-input').addEventListener('keydown', (e) => {
@@ -296,8 +318,7 @@ export class RoomView {
     this.root.querySelector('.lobby-menu-btn[data-fn="quest"]').addEventListener('click', () => this.onNavigate?.('quest'));
     // 与主城底部导航的「设置」同一入口：走主城设置页，游戏内也能开显示帧率。
     this.root.querySelector('.lobby-menu-btn[data-fn="settings"]').addEventListener('click', () => this.onNavigate?.('settings'));
-    // 邮件入口先占位，后续接邮件系统。
-    this.root.querySelector('.lobby-menu-btn[data-fn="mail"]')?.addEventListener('click', () => this.notice('邮件功能开发中'));
+    this.root.querySelector('.lobby-menu-btn[data-fn="mail"]')?.addEventListener('click', () => this.openLobbyTool('mail'));
   }
 
   openLobbyTool(kind) {
@@ -313,7 +334,9 @@ export class RoomView {
     overlay.querySelector('#lobby-tool-close')?.addEventListener('click', () => overlay.remove());
     const content = overlay.querySelector('#lobby-tool-content');
 
-    if (kind === 'bag' && this.itemDb && this.inventory) {
+    if (kind === 'mail') {
+      new MailView(this.player, this.onPlayerUpdate, this).render(content);
+    } else if (kind === 'bag' && this.itemDb && this.inventory) {
       new BagView(
         this.itemDb,
         this.inventory,
@@ -335,7 +358,7 @@ export class RoomView {
   }
 
   tabLabel(t) {
-    return { all: '全部', pvp: 'PVP', boss: 'BOSS', pve: '副本', practice: '练习' }[t] ?? t;
+    return { all: '全部', waiting:'等待', pvp: '竞技', boss: 'BOSS', pve: '副本', practice: '练习' }[t] ?? t;
   }
 
   sendChat() {
@@ -353,7 +376,10 @@ export class RoomView {
         if (!this.room && !this.roomBattleView) this.renderRoomList();
       }),
       this.socket.on('room:snapshot', (room) => {
-        if (room && this.room) { this.refreshRoom(room); return; }
+        if (room && this.room) {
+          if (String(room.id) === String(this.room.id)) this.refreshRoom(room);
+          return;
+        }
         // 观战房间：更新房间状态，战斗开始后自动进入只读战场
         if (room && this.watchingRoomId && Number(room.id) === Number(this.watchingRoomId)) {
           this.watchingRoom = room;
@@ -380,6 +406,13 @@ export class RoomView {
           }
           return;
         }
+        const me = payload.room?.members?.find(m => String(m.userId) === String(this.currentUserId()));
+        if (payload.room && (!this.room || !me)) return;
+        if (me) {
+          this.room = payload.room;
+          this.myTeam = me.team;
+        }
+        this.root?.querySelector('.room-match-layer')?.remove();
         this.enterBattle();
       }),
       this.socket.on('room:chat', (msg) => this.appendChat(msg)),
@@ -436,6 +469,7 @@ export class RoomView {
   }
 
   destroy() {
+    clearInterval(this.rosterTimer);
     this.exitSpectatorBattleSilent();
     for (const off of this.unsubs) off();
     this.unsubs = [];
@@ -459,28 +493,35 @@ export class RoomView {
     const grid = this.root.querySelector('#lobby-room-grid');
     if (!grid) return;
     let list = (this.rooms ?? []).filter((r) => ['waiting', 'starting', 'battling'].includes(r.status));
-    if (this.filter !== 'all' && this.filter !== 'practice') {
-      list = list.filter((r) => r.mode === this.filter);
-    }
+    if (this.filter === 'waiting') list = list.filter(r=>r.status==='waiting');
+    else if (this.filter === 'practice') list = list.filter(r=>r.mode==='practice'||r.members?.some(m=>m.isBot));
+    else if (this.filter !== 'all') list = list.filter(r=>r.mode === this.filter);
+    const query=this.root.querySelector('#lobby-room-query').value.trim().toLowerCase();
+    if(query) list=list.filter(r=>String(r.id).padStart(3,'0').includes(query)||String(r.name).toLowerCase().includes(query));
+    this.availableRooms = list.filter(r=>r.status==='waiting' && !r.endless && (r.members?.length ?? 0)<roomCapacity(r));
+    const pages = Math.max(1,Math.ceil(list.length / 6));
+    const page = this.roomPage = Math.max(0, Math.min(this.roomPage || 0,pages-1));
+    this.root.querySelector('.lobby-pg-info').textContent = `${page+1} / ${pages}`;
+    this.root.querySelectorAll('.lobby-pg-btn').forEach((button,i)=>{
+      const target = [0,page-1,page+1,pages-1][i];
+      button.disabled = target===page || target<0 || target>=pages;
+      button.onclick = ()=>{ this.roomPage=target; this.renderRoomList(); };
+    });
     const cells = [];
     for (let i = 0; i < 6; i++) {
-      const room = list[i];
-      cells.push(
-        room
-          ? `<div class="lobby-room-cell" data-room-id="${room.id}">
-              <div class="lobby-room-cell-top">
-                <span class="lobby-room-cell-no">房间 ${String(room.id).padStart(3, '0')}</span>
-                <span class="lobby-room-cell-type type-${room.mode}">${TYPE_LABEL[room.mode] ?? room.mode}</span>
-              </div>
-              <div class="lobby-room-cell-name">${this.escapeHtml(room.name || '对战房间')}</div>
-              <div class="lobby-room-cell-meta">${room.size || ''} · ${room.members?.length ?? 0}人 · ${this.roomStatusLabel(room.status)}</div>
-              <div class="lobby-room-cell-actions">
-                ${room.status === 'waiting' ? '<button type="button" class="btn-sm room-join-btn">加入</button>' : ''}
-                <button type="button" class="btn-sm btn-ghost room-watch-btn">${room.status === 'battling' ? '观战' : '观战'}</button>
-              </div>
-            </div>`
-          : '<div class="lobby-room-cell lobby-room-cell-empty">空位</div>',
-      );
+      const room = list[page*6+i];
+      if (!room) { cells.push('<div class="lobby-room-cell lobby-room-cell-empty" aria-hidden="true"><i></i></div>'); continue; }
+      const count = room.members?.length ?? room.playerCount ?? 0;
+      const capacity = roomCapacity(room);
+      const waiting = room.status==='waiting';
+      const join = waiting && (!capacity || count<capacity);
+      cells.push(`<div class="lobby-room-cell ${waiting?'is-open':''}" data-room-id="${Number(room.id)}">
+        <b class="lobby-room-cell-no">${String(Number(room.id)).padStart(3,'0')}</b>
+        <div class="lobby-room-cell-name">${this.escapeHtml(room.name || '对战房间')}</div>
+        <button type="button" class="room-watch-btn" title="${waiting?'开战后自动观战':'进入观战'}">观战</button>
+        <span class="lobby-room-cell-type ${room.mode==='pvp'?'arena':''}">${TYPE_LABEL[room.mode] ?? '对战房间'}</span>
+        <button type="button" title="${join?'点击加入房间':'房间状态'}" class="room-availability ${join?'room-join-btn':''}" ${join?'':'disabled'}>${join?'等待中':waiting?'已满':this.roomStatusLabel(room.status)}</button>
+        <strong>${count}${capacity?'/'+capacity:' 人'}</strong></div>`);
     }
     grid.innerHTML = cells.join('');
     grid.querySelectorAll('.lobby-room-cell[data-room-id]').forEach((el) => {
@@ -605,23 +646,51 @@ export class RoomView {
     this.watchingRoom = null;
   }
 
+  async refreshLobbyRoster() {
+    const list = this.root?.querySelector('.hall-roster');
+    if (!list?.isConnected || this.room || this.watchingRoomId || document.hidden || this.rosterRequest === list) return;
+    this.rosterRequest = list;
+    try {
+      const data = await authStore.api.get('/social/lobby-online');
+      if (!list.isConnected) return;
+      if (!Array.isArray(data.players)) throw new Error('名单不可用');
+      this.lobbyProfile = data.profile;
+      this.renderPlayerInfo();
+      this.root.querySelector('#lobby-count').textContent = '（'+data.players.length+'）';
+      list.innerHTML = data.players.map(m=>`
+        <div class="online-player ${Number(m.userId)===Number(this.currentUserId())?'is-self':''}">
+          <i aria-hidden="true"></i><span data-player-id="${Number(m.userId)}">${this.escapeHtml(m.nickname)}</span>
+          <b class="level-${Math.min(4,Math.floor((Number(m.level)||1)/10))}">${Number(m.level)||1}</b>
+        </div>`).join('') || '暂无在线玩家';
+    } catch {
+      if (!list.querySelector('.online-player')) list.textContent='暂时无法读取在线名单，稍后自动重试';
+    } finally {
+      if (this.rosterRequest === list) this.rosterRequest=null;
+    }
+  }
+
   renderPlayerInfo() {
-    const p = authStore.snapshot?.profile;
-    if (!p) return;
-    const nameEl = this.root.querySelector('#lobby-player-name');
-    if (nameEl) nameEl.textContent = p.nickname || '玩家';
-    const lv = this.root.querySelector('#lobby-player-level');
-    if (lv) lv.textContent = p.level ?? 1;
-    const lvCopy = this.root.querySelector('#lobby-player-level-copy');
-    if (lvCopy) lvCopy.textContent = p.level ?? 1;
-    const set = (id, val) => {
-      const el = this.root.querySelector(id);
-      if (el) el.textContent = val ?? '--';
+    const p = {...this.player,...authStore.snapshot?.profile,...this.lobbyProfile};
+    const level = Math.max(1,Number(p.level)||1);
+    const exp = Math.max(0,Number(p.exp)||0);
+    const need = getExpToNextLevel(level);
+    const progress = need > 0 ? Math.min(100,Math.floor(100*exp/need)) : 100;
+    const set = (id, value) => {
+      const el = this.root.querySelector('#lobby-'+id);
+      if (el) el.textContent = value;
+      return el;
     };
-    set('#lobby-stat-honor', p.honor ?? 0);
-    set('#lobby-stat-exp', p.exp ?? 0);
-    set('#lobby-stat-hp', p.hp ?? 1000);
-    set('#lobby-stat-mp', '--');
+    set('player-name', (p.nickname || '玩家') + (p.guildName ? '　〈'+p.guildName+'〉' : ''));
+    set('player-level',level);
+    set('honor',Number(p.honorRank)>0?p.honorRank:'未上榜');
+    set('stat-honor',p.honor ?? 0);
+    const meter=set('stat-exp',progress+'%');
+    if(meter) {
+      meter.style.setProperty('--progress',progress+'%');
+      meter.title=need>0?`${exp} / ${need}`:'已满级';
+    }
+    set('stat-hp',calcPlayerHeroHp(level));
+    set('stat-mp',this.heroSkills?.getMpMax?.() ?? p.mp ?? HERO_MP_MAX);
   }
 
   appendChat(msg) {
@@ -693,22 +762,14 @@ export class RoomView {
     }
     const members = this.room.members ?? [];
     const meId = this.currentUserId();
-    console.log('[room-debug] meId=', meId, 'myTeam=', this.myTeam, 'members=', members.map((m) => m.nickname + ':' + m.team + ':' + m.userId).join(' | '));
+
     const myMember = members.find((m) => String(m.userId) === String(meId));
     const isHost = myMember?.isHost;
     const isBoss = this.room.mode === 'boss';
     const boss = BOSS_LIST.find((b) => b.id === this.room.bossId);
     const stageId = isBoss ? 1 : Number(this.room.stageId || 1);
 
-    const startWithRandomFallback = () => {
-      const realCount = (this.room.members ?? []).filter((m) => !m.isBot).length;
-      if (this.room?.mode === 'pvp' && realCount < 2) {
-        return this.socket.setRandomMatch(true)
-          .then(() => this.socket.startGame())
-          .catch((e) => this.notice(e.message));
-      }
-      return this.socket.startGame().catch((e) => this.notice(e.message));
-    };
+    const startRoom = () => this.socket.startGame().catch(e => this.notice(e.message));
 
     // 房间内统一使用 DeckSelectView(原选卡组界面)；房间简介显示在标题
     if (!this.deckSelect) this.deckSelect = new DeckSelectView();
@@ -730,15 +791,18 @@ export class RoomView {
         myTeam: this.myTeam,
         allowUnbalanced: Boolean(this.room.allowUnbalanced),
         randomMatch: Boolean(this.room.randomMatch),
+        match: this.room.match,
+        onCancelMatch: () => this.socket.emitAck('room:cancel-match').catch(e => this.notice(e.message)),
         bossInfo: isBoss && boss ? { name: boss.name, difficulty: this.room.difficulty || boss.difficulty, hp: boss.hp } : null,
         onReady: () => this.socket.setReady(!myMember?.ready).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
-        onStart: () => startWithRandomFallback(),
+        onStart: startRoom,
+        onKick: id => this.socket.kick(id).then(r => this.refreshRoom(r)).catch(e => this.notice(e.message)),
         onSetRule: (v) => this.socket.setRule(v).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
         onRandomMatch: (v) => this.socket.setRandomMatch(v).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
         onChangeMap: (mapId) => this.socket.changeMap(mapId).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
         onSwitch: () => this.socket.switchTeam().then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
       },
-      onConfirm: () => startWithRandomFallback(),
+      onConfirm: startRoom,
       onBack: () => this.leaveRoom(),
     });
 
@@ -780,6 +844,7 @@ export class RoomView {
 
   exitRoom() {
     this.room = null;
+    void this.refreshLobbyRoster();
     const inside = this.root.querySelector('#lobby-room-inside');
     if (inside) { inside.classList.add('hidden'); inside.innerHTML = ''; }
     this.root.querySelectorAll('.lobby-stage > *').forEach((el) => {
@@ -794,9 +859,13 @@ export class RoomView {
     this.socket.leaveRoom().catch(() => {});
   }
 
-  leaveRoom() {
+  leaveRoom(destination = null) {
     this.socket.leaveRoom().then(() => {
       this.room = null;
+      if (destination && this.root?.isConnected) {
+        this.onNavigate?.('worldmap', { destination });
+        return;
+      }
       audio.playBgm('room', { fade: true });
       this.exitRoom();
     }).catch((e) => this.notice(e.message));
@@ -922,11 +991,14 @@ export class RoomView {
 
   exitBattle() {
     document.body.classList.remove('battle-immersive');
-    // 战斗已开始：退出直接离开房间回大厅
+    // 离房前记录关卡所属区域，PVP 保留大厅返回路径。
     this.renderer = null;
     this.snap = null;
     if (this.room) {
-      this.leaveRoom();
+      const { mode, bossId } = this.room;
+      const destination = mode === 'pve' ? 'continent'
+        : mode === 'boss' ? (TEMPLE_BOSS_IDS.includes(bossId) ? 'temple' : 'forest') : null;
+      this.leaveRoom(destination);
       return;
     }
     this.root.querySelector('#lobby-battle').classList.add('hidden');

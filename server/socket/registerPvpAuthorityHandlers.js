@@ -667,6 +667,13 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
         if (roomManager.getRoomByUser(socket.user.id) !== entry.room || entry.round !== entry.room.battleRound) {
           throw new Error('房间已变更');
         }
+        const carried = entry.battle.carriedCards;
+        const id = Number(socket.user.id);
+        if (carried && !carried.has(id) && Array.isArray(payload.carried)) {
+          const cards = payload.carried.filter(c => Number.isInteger(c?.slotIndex) && c.slotIndex >= 0
+            && Number.isInteger(c.cardId) && Number.isInteger(c.star) && Number.isInteger(c.craftQuality));
+          if (cards.length) carried.set(id, cards.slice(0, 10));
+        }
         if (Array.isArray(payload.loadout)) {
           entry.battle.setSkillLoadout(socket.user.id, payload.loadout, talentProfile.maxMp);
         }

@@ -1,3 +1,4 @@
+import { freeCardSlots } from '../domain/cardBagSpace.js';
 import { pickExactTierCard } from '../../src/core/CardEgg.js';
 import { Router } from 'express';
 import { createRequire } from 'node:module';
@@ -128,15 +129,8 @@ function pickWeightedCard(maxQuality) {
 }
 
 async function addCards(conn, userId, count, maxQuality, exactTier = null) {
-  const bag = await conn.get('SELECT slot_count AS slotCount FROM player_card_bags WHERE user_id=?', [userId]);
-  const slotCount = clampInt(bag?.slotCount, 1, 500);
-  const rows = await conn.all('SELECT slot_index AS slotIndex FROM player_cards WHERE user_id=?', [userId]);
-  const occupied = new Set(rows.map((row) => Number(row.slotIndex)));
-  const free = [];
-  for (let index = 0; index < slotCount && free.length < count; index += 1) {
-    if (!occupied.has(index)) free.push(index);
-  }
-  if (free.length < count) throw new Error(`卡牌背包空间不足，需要 ${count} 个空位`);
+  const free = await freeCardSlots(conn, userId, count);
+  if (free.length < count) throw new Error(`卡牌背包仅剩 ${free.length} 格，本次需要 ${count} 格，未消耗道具`);
 
   const cards = [];
   for (let index = 0; index < count; index += 1) {

@@ -1,3 +1,5 @@
+import { FriendView } from './FriendView.js';
+import { MailView } from './MailView.js';
 import { audio } from '../core/AudioManager.js';
 import { App } from './App.js';
 import { BagView } from './BagView.js';
@@ -235,9 +237,9 @@ function openRoomTool(app, action, options = {}) {
     );
     talent.render(content);
   } else if (normalizedAction === 'mail') {
-    renderPlaceholder(content, '邮件', '邮件列表将在服务器账号与消息系统接入后显示；当前面板会保留准备房状态。');
+    new MailView(app.player, onPlayerUpdate, app).render(content);
   } else if (normalizedAction === 'friend') {
-    renderPlaceholder(content, '好友', '好友、邀请和在线状态将在房间 Socket 接入后显示；当前面板不会离开准备房。');
+    new FriendView().render(content);
   } else {
     renderPlaceholder(content, ACTION_TITLES[normalizedAction] ?? '功能', '该功能正在接入。');
   }

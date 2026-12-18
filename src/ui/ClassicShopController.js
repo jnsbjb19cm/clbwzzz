@@ -70,18 +70,18 @@ function resolveProduct(view, key) {
   return view.getClassicProducts().find((product) => product.key === key) ?? null;
 }
 
-function setQuantity(view, root, product, quantity, message = true) {
+function setQuantity(view, root, product, quantity) {
   const next = Math.max(0, Math.floor(Number(quantity) || 0));
   if (next <= 0) view.cart.delete(product.key);
   else view.cart.set(product.key, { product, quantity: next });
 
+  view.setShopPane(root, 'cart');
   audio.playSfx('click');
   const catalog = root.querySelector('[data-shop-products]');
   const previousScrollTop = catalog?.scrollTop ?? 0;
   view.renderClassicCatalog(root);
   const nextCatalog = root.querySelector('[data-shop-products]');
   if (nextCatalog) nextCatalog.scrollTop = previousScrollTop;
-  if (message) view.toast?.(root, next > 0 ? `购物车：${product.name} ×${next}` : `已从购物车移除：${product.name}`);
 }
 
 function adjustQuantity(view, root, product, delta) {
@@ -139,15 +139,23 @@ function renderCartEntries(view, root) {
   const entries = [...view.cart.values()].filter((entry) => Number(entry.quantity) > 0);
   list.innerHTML = entries.length
     ? entries.map((entry) => `<li>
-        <span title="${entry.product.name}">${entry.product.name}</span>
+        <div class="market-cart-icon">${view.renderClassicProductIcon(entry.product)}</div>
+        <div class="market-cart-label"><b title="${entry.product.name}">${entry.product.name}</b><small>${view.formatClassicPrice(entry.product)} / 件</small></div>
         <span class="classic-shop-cart-quantity">
           <button type="button" data-classic-cart-list-minus="${entry.product.key}" aria-label="减少 ${entry.product.name}">−</button>
           <b>${entry.quantity}</b>
           <button type="button" data-classic-cart-list-plus="${entry.product.key}" aria-label="增加 ${entry.product.name}">＋</button>
         </span>
+        <button type="button" data-cart-remove="${entry.product.key}" aria-label="移除${entry.product.name}">×</button>
       </li>`).join('')
     : '<li><span>购物车为空</span></li>';
 
+  list.querySelectorAll('[data-cart-remove]').forEach(button => {
+    button.onclick = () => {
+      const product = resolveProduct(view, button.dataset.cartRemove);
+      if (product) setQuantity(view, root, product, 0);
+    };
+  });
   list.querySelectorAll('[data-classic-cart-list-plus]').forEach((button) => {
     button.addEventListener('click', () => {
       const product = resolveProduct(view, button.dataset.classicCartListPlus);

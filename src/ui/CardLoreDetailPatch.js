@@ -92,25 +92,7 @@ export function installCardLoreDetailPatch() {
     };
   }
 
-  const originalRenderCardGrid = BagView.prototype.renderCardGrid;
-  if (typeof originalRenderCardGrid === 'function') {
-    // BagView.renderCardGrid 的真实签名是 (root, grid)。
-    // 旧补丁只转发 root，导致 grid === undefined，切换“卡牌”页时直接在 grid.innerHTML 崩溃。
-    BagView.prototype.renderCardGrid = function patchedRenderCardGrid(root, grid) {
-      const result = originalRenderCardGrid.call(this, root, grid);
-      const slots = this.cardInventory?.getSlots?.() ?? [];
-      const scope = grid ?? root;
-      scope?.querySelectorAll?.('.card-bag-slot[data-index], .bag-card-slot[data-index]').forEach((cell) => {
-        const slot = slots[Number(cell.dataset.index)];
-        if (!isCardBound(slot) || cell.querySelector('.bag-card-bound-badge')) return;
-        const badge = document.createElement('span');
-        badge.className = 'bag-card-bound-badge';
-        badge.textContent = '绑定';
-        cell.append(badge);
-      });
-      return result;
-    };
-  }
+
 
   const originalRenderCardDetail = BagView.prototype.renderCardDetail;
   if (typeof originalRenderCardDetail !== 'function') return;

@@ -36,19 +36,24 @@ function talentNodeIcon(node) {
 }
 
 export class TalentView {
-  constructor(cardDb, heroSkills, player = null, { onPlayerUpdate, onNavigate } = {}) {
+  constructor(cardDb, heroSkills, player = null, { onPlayerUpdate, onNavigate, compact = false } = {}) {
     this.cardDb = cardDb;
     this.heroSkills = heroSkills;
     this.player = player ?? { level: 1 };
     this.onPlayerUpdate = onPlayerUpdate;
     this.onNavigate = onNavigate;
+    this.compact = compact;
     this.pickSlot = 0;
     this.slotChosen = false;
   }
 
-  render(root) {
+  destroy() {
     this.cameraAbort?.abort();
     this.cameraResizeObserver?.disconnect();
+  }
+
+  render(root) {
+    this.destroy();
     this.root = root;
     const loadout = this.heroSkills.getLoadout();
     const pool = this.heroSkills.getSkillCards().filter(
@@ -110,6 +115,19 @@ export class TalentView {
         <section class="talent-pool"><h2>已解锁主动技能</h2><div class="talent-pool-grid" id="talent-pool"></div></section>
 
       </div>`;
+    if (this.compact) {
+      const tree = root.querySelector('.talent-tree-panel');
+      const reset = root.querySelector('#talent-reset');
+      reset.textContent = '重置天赋与技能栏';
+      tree.append(reset);
+      const expand = document.createElement('button');
+      expand.className = 'talent-open-skills';
+      expand.type = 'button';
+      expand.textContent = '技能配置 ↗';
+      expand.onclick = () => this.onNavigate?.('talent');
+      tree.append(expand);
+      root.querySelector('#talent-tip').textContent = '点击节点加点，滚轮缩放，拖动查看分支';
+    }
     this.renderSlots(root, loadout);
     this.renderPool(root, pool, loadout);
     this.bindEvents(root);
@@ -209,17 +227,18 @@ export class TalentView {
       viewport.dataset.cameraPanY = panY.toFixed(2);
       this.cameraState = { zoom, panX, panY };
     };
+    const fitZoom = () => Math.min(viewport.clientWidth, viewport.clientHeight) / BOARD * (this.compact ? 1.075 : 0.94);
     const fitView = () => {
       const vw = viewport.clientWidth || 600;
       const vh = viewport.clientHeight || 600;
-      zoom = Math.max(0.3, Math.min(1.6, Math.min(vw / BOARD, vh / BOARD) * 0.94));
+      zoom = Math.max(this.compact ? 0.12 : 0.3, Math.min(1.6, fitZoom()));
       panX = (vw - BOARD * zoom) / 2;
       panY = (vh - BOARD * zoom) / 2;
       updateCamera();
     };
     const zoomAt = (nextZoom, clientX, clientY) => {
       const oldZoom = zoom;
-      zoom = Math.max(0.3, Math.min(1.8, nextZoom));
+      zoom = Math.max(this.compact ? fitZoom() * 0.8 : 0.3, Math.min(1.8, nextZoom));
       const rect = viewport.getBoundingClientRect();
       const mx = clientX - rect.left;
       const my = clientY - rect.top;
@@ -234,7 +253,14 @@ export class TalentView {
       if (this.cameraState) updateCamera();
       else fitView();
     });
-    this.cameraResizeObserver = new ResizeObserver(() => updateCamera());
+    let lastSize = viewport.clientWidth + ':' + viewport.clientHeight;
+    this.cameraResizeObserver = new ResizeObserver(() => {
+      if (!viewport.isConnected || !viewport.clientWidth) return;
+      const size = viewport.clientWidth + ':' + viewport.clientHeight;
+      if (this.compact && size !== lastSize) fitView();
+      else updateCamera();
+      lastSize = size;
+    });
     this.cameraResizeObserver.observe(viewport);
 
     viewport.addEventListener('wheel', (e) => {

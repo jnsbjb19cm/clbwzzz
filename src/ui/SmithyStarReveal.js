@@ -2,7 +2,6 @@ import { getGameSetting } from '../core/GameSettingsStore20260910.js';
 import { authStore } from '../core/AuthStore.js';
 import './SmithyStarReveal.css';
 
-const lines = ['感觉实力变得更强了！','下次上场，看我的吧！','这一仗，我更有把握了！','谢谢你陪我一路成长！'];
 
 const REVEAL_MS = 1050;
 
@@ -111,7 +110,7 @@ function makeMaskTexture(w, h) {
 }
 
 export function showSmithyStar(root, view, card, before, after) {
-  const slot = root.querySelector('.star-main-drop');
+  const slot = root.querySelector('.anvil-portrait');
   if (!slot || !card) return;
   const player = authStore.user?.nickname || view.player?.nickname || authStore.user?.username || '队长';
   const stars = Number(after) || before + 1;
@@ -119,15 +118,20 @@ export function showSmithyStar(root, view, card, before, after) {
   const speech = document.createElement('p');
   speech.className = 'smithy-star-speech';
   speech.setAttribute('role', 'status');
-  const index = view.starSpeechIndex ?? Math.floor(Math.random() * lines.length);
-  view.starSpeechIndex = (index + 1) % lines.length;
+  const lines = ['我又升了{n}星啦！', '又多了{n}颗星！', '我升了{n}星，下场看我的！'];
   const gained = Math.max(1, stars - before);
   const gainedText = gained === 1 ? '一' : String(gained);
-  speech.textContent = `${player}，我又升了${gainedText}星，${lines[index]}`;
+  const line = view.starSpeechIndex ?? 0;
+  view.starSpeechIndex = (line + 1) % lines.length;
+  speech.textContent = player + '，' + lines[line].replace('{n}', gainedText);
   slot.querySelectorAll('.smithy-star-scratch,.smithy-star-emote,.smithy-new-star').forEach((node) => node.remove());
   // 台词框回到卡牌左上角；动画期间隐藏，刮完后显示。
   slot.append(speech);
-  if (!getGameSetting('smithyStarReveal')) return;
+  if (!getGameSetting('smithyStarReveal')) {
+    speech.remove();
+    view.toast(root, `【${card.name}】已强化至 ${stars} 星`);
+    return;
+  }
   speech.hidden = true;
   const artwork = slot.querySelector('img');
   const star = document.createElement('b');
@@ -152,10 +156,16 @@ export function showSmithyStar(root, view, card, before, after) {
   canvas.style.width = `${w}px`;
   canvas.style.height = `${h}px`;
   slot.append(canvas);
+  const wiper = document.createElement('img');
+  wiper.className = 'glass-wiper';
+  wiper.src = new URL('./forge-wiper.svg', import.meta.url).href;
+  wiper.alt = '';
+  slot.append(wiper);
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     canvas.remove();
+    wiper.remove();
     speech.hidden = false;
     return;
   }
@@ -166,21 +176,27 @@ export function showSmithyStar(root, view, card, before, after) {
   let finished = false;
   let rafId = 0;
   const finishReveal = () => {
-    if (finished) return;
+    if (finished || !slot.isConnected) return;
     finished = true;
     if (rafId) cancelAnimationFrame(rafId);
     canvas.remove();
+    wiper.remove();
     if (speech.isConnected) speech.hidden = false;
-    const emote = document.createElement('span');
+    const emote = document.createElement('img');
+    emote.src = new URL('./forge-smile.svg', import.meta.url).href;
+    emote.alt = '强化成功';
     emote.className = 'smithy-star-emote';
     emote.setAttribute('aria-label', '强化成功');
     emote.style.left = `${artRect.left - slotRect.left + artRect.width / 2}px`;
-    emote.style.top = `${artRect.top - slotRect.top + artRect.height * 0.55}px`;
+    emote.style.top = `${artRect.top - slotRect.top + artRect.height * 0.65}px`;
     slot.append(emote);
-    setTimeout(() => emote.remove(), 1600);
+    view.toast(root, `恭喜您成功将【${card.name}】强化至 ${stars} 星！`);
+    setTimeout(() => { emote.remove(); speech.remove(); }, 2600);
   };
 
   const draw = (progress) => {
+    wiper.style.top = (8 + progress * 78) + '%';
+    wiper.style.left = (48 + Math.sin(progress * 19) * 21 + 9 * progress) + '%';
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.strokeStyle = '#000';
@@ -214,6 +230,7 @@ export function showSmithyStar(root, view, card, before, after) {
   draw(0);
   const startedAt = performance.now();
   const tick = (now) => {
+    if (!canvas.isConnected) { finished = true; return; }
     const progress = Math.min(1, (now - startedAt) / REVEAL_MS);
     draw(progress);
     if (progress < 1) rafId = requestAnimationFrame(tick);

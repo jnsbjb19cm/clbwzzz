@@ -1,0 +1,93 @@
+/* 背包与资料使用同一块底板，按可用高度保持八列六行。 */
+@media (min-width:760px) {
+body .jungle-bag-workbench.classic-bag-screen {
+  position:fixed!important;inset:0!important;margin:auto!important;width:min(86vw,142dvh)!important;height:min(53.3vw,88dvh)!important;max-width:none!important;max-height:none!important;min-height:0!important;
+  container-type:size;box-sizing:border-box;display:grid!important;grid-template-columns:49.6% 49.6%!important;grid-template-rows:6.6% 7.5% 7.2% 64.8% 13.9%!important;column-gap:.8%!important;row-gap:0!important;
+  padding:0 .85% .45%!important;border:2px solid #455718!important;border-radius:10px!important;box-shadow:0 8px 25px #101703aa,inset 0 0 0 2px #abbe5e,inset 0 0 24px #486704!important;
+  background:linear-gradient(90deg,#698408,#b5c362 12%,#d4dc8d 50%,#b8c462 86%,#6c860c)!important;color:#273300!important;
+}
+body .jungle-bag-workbench.classic-bag-screen .bag-header {display:contents!important}
+body .jungle-bag-workbench.classic-bag-screen::before {content:"";position:absolute;inset:0 0 auto;height:6.5%;background:linear-gradient(#d6ff9e,#96ca51 28%,#799f1d 75%,#557400);border-radius:8px 8px 4px 4px;box-shadow:inset 0 2px #f5ffd3,0 3px 5px #374100ad;pointer-events:none}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-close {position:absolute!important;inset:.25% .3% auto auto!important;width:5.7cqh!important;height:5.7cqh!important;display:grid;place-content:center;padding:0!important;font:bold 5.7cqh/1 sans-serif!important;color:#fff446!important;background:linear-gradient(#ffb483,#e94822 70%,#c4331c)!important;border:2px solid #783312!important;text-shadow:0 2px #611700,1px 0 2px #642409;z-index:90}
+body .jungle-bag-workbench.classic-bag-screen .bag-capacity {position:absolute;inset:1.3% auto auto 42%;font-size:1.15cqw;color:#f3ffd2!important;text-shadow:0 1px 2px #385203}
+body .jungle-bag-workbench.classic-bag-screen #bag-debug-btn {position:absolute;left:1%;top:1%;z-index:3}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-section-tabs,body .jungle-bag-workbench.classic-bag-screen .classic-bag-tabs {position:static!important;grid-area:2/1/3/2;display:flex!important;align-items:end!important;justify-content:start;width:auto!important;height:auto!important;padding:0!important;margin:0!important;gap:0!important;background:none!important;border:0!important;z-index:5}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-tabs {grid-area:2/2/3/3!important;justify-content:flex-end!important;transform:none!important;align-self:stretch!important}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-section-tabs button,body .jungle-bag-workbench.classic-bag-screen .classic-bag-tabs .bag-mode-tab {min-width:0!important;width:auto!important;height:90%!important;margin:0 0 -2px!important;padding:0 1.35cqw!important;font:bold 2.38cqw/1 'Microsoft YaHei',sans-serif!important;letter-spacing:.04em;color:#c5d775!important;text-shadow:0 1px 2px #435209,0 0 3px #435209!important;background:none!important;box-shadow:none!important;border:3px solid transparent!important;border-bottom:0!important}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-section-tabs button.active,body .jungle-bag-workbench.classic-bag-screen .classic-bag-tabs .bag-mode-tab.active {background:linear-gradient(#a9b653,#d5db85)!important;border-color:#556400!important;border-radius:9px 9px 0 0!important;color:#ffdf12!important;text-shadow:0 2px #ad4700,0 0 4px #7d3800!important;box-shadow:inset 0 2px #e9f69e!important}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-profile {grid-area:3/1/5/2!important;position:relative!important;display:grid!important;grid-template-columns:73% 25%!important;grid-template-rows:6.7% 6.7% 86.6%!important;gap:0 2%!important;padding:1.1cqh 1cqw!important;margin:0!important;overflow:hidden!important;border:3px solid #576803!important;border-radius:7px!important;box-shadow:inset 0 0 0 2px #d7e693!important;background:radial-gradient(ellipse at center,#e6e7ab,#dadd92 58%,#b5c060 92%)!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-title,body .jungle-bag-workbench.classic-bag-screen .bag-profile-lines {display:flex!important;align-items:center!important;justify-content:space-between;grid-column:1!important;padding:0 6% 0 3%!important;margin:0!important;font:bold 1.46cqw/1.1 'Microsoft YaHei',sans-serif!important;background:linear-gradient(90deg,#dcd554,#fff01e 46%,#e6ea8b00)!important;color:#303217!important;border:0!important;text-shadow:0 1px #fff!important;white-space:nowrap;overflow:hidden}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-title>span,body .jungle-bag-workbench.classic-bag-screen .bag-profile-lines>span {overflow:hidden;text-overflow:ellipsis}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-title #bag-profile-level {background:none!important;color:#313316!important;font-size:1.4cqw!important;padding:0!important;box-shadow:none!important;border:0!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-lines {background:linear-gradient(90deg,#efa32b,#ffce47 45%,#ffffa600)!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-role-frame {grid-column:1;grid-row:3;position:relative;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;overflow:visible}
+body .jungle-bag-workbench.classic-bag-screen .reference-character {top:51%!important;left:50%!important;transform:translate(-50%,-50%) scale(clamp(.65,calc(100cqh / 735px),1.46))!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-role-frame .bag-equip-slot {width:18%!important;height:16.1%!important;font-size:1.86cqw!important;padding:0!important;min-height:0!important;min-width:0!important;border:2px solid #738417!important;box-shadow:inset 0 2px 5px #314600aa,0 1px #f6ffb4!important;background:radial-gradient(#c1ce61,#849b22)!important;color:#ddee89!important;text-shadow:0 1px 2px #596111,0 0 3px #334502!important}
+body .jungle-bag-workbench.classic-bag-screen :is(.bag-equip-hat,.bag-equip-hair) {top:12%!important}
+body .jungle-bag-workbench.classic-bag-screen :is(.bag-equip-glass,.bag-equip-eye) {top:35.5%!important}
+body .jungle-bag-workbench.classic-bag-screen :is(.bag-equip-cloth,.bag-equip-face) {top:59%!important}
+body .jungle-bag-workbench.classic-bag-screen :is(.bag-equip-hat,.bag-equip-glass,.bag-equip-cloth,.bag-equip-suit) {left:1%!important}
+body .jungle-bag-workbench.classic-bag-screen :is(.bag-equip-hair,.bag-equip-eye,.bag-equip-face,.bag-equip-badge) {right:1%!important}
+body .jungle-bag-workbench.classic-bag-screen :is(.bag-equip-suit,.bag-equip-ring,.bag-equip-neck,.bag-equip-badge) {bottom:1%!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-equip-ring {left:28%!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-equip-neck {right:28%!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats {grid-area:1/2/4/3!important;display:flex!important;justify-content:space-between!important;gap:0!important;padding:0!important;margin:0!important;min-width:0!important;background:#99ac4280!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats dt {font-size:1.65cqw!important;color:#283018!important;text-shadow:0 1px white,1px 0 white,0 -1px white,-1px 0 white!important;font-weight:900!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats dd {font-weight:bold!important;font-size:1.24cqw!important;padding:0!important;line-height:1.45!important;margin:1px 0 0!important;color:#262c14!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats .pack-rank {background:linear-gradient(#ffcb67,#ff4623 34%,#ffbd5d)!important;border:2px solid #e68c23!important;text-align:center;border-radius:14px;box-shadow:inset 0 2px #ffefac;padding:.45cqh!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats .pack-rank dt {color:#ffea26!important;text-shadow:0 2px 2px #9a3600!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats .pack-rank dd {background:none!important;border:0!important;color:#a8ff1e!important;text-shadow:1px 2px 2px #5b6c00;font-size:1.88cqw!important;white-space:nowrap}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats #bag-profile-exp,body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats #bag-profile-hp {background:linear-gradient(#ffffff99,transparent 55%,#0002),linear-gradient(90deg,#ffb624 var(--progress),#eef2dd var(--progress))!important;border-radius:20px!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats #bag-profile-hp {background:linear-gradient(#ffbf70,#ff5023,#dc390e)!important;color:white!important;text-shadow:0 1px 2px #752405}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats>div:nth-child(n+5) {display:flex!important;align-items:center;justify-content:space-between;gap:.1em;background:#ebea9f99!important;padding:0 .28cqw!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats>div:nth-child(n+5) dd {background:none!important;border:0;font-size:1.13cqw!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-profile-stats>div:nth-child(n+5) dt {font-size:1.33cqw!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-toolbar {grid-area:3/2/4/3!important;position:relative!important;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:.6cqw!important;min-height:0!important;width:auto!important;height:auto!important;margin:0!important;padding:.5cqh .95cqw!important;background:#d5db85!important;border:3px solid #576803!important;border-bottom:0!important;border-radius:7px 7px 0 0!important;overflow:visible!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-tabs {flex:auto!important;gap:1.1cqw!important;align-items:center}
+body .jungle-bag-workbench.classic-bag-screen .bag-tab,body .jungle-bag-workbench.classic-bag-screen .reference-bag-tools summary {font:bold 1.45cqw/1.4 'Microsoft YaHei',sans-serif!important;min-height:0!important;padding:.1cqh .76cqw!important;border:2px solid #778327!important;background:#acb756!important;color:#d9e789!important;text-shadow:0 1px 2px #374602,0 0 2px #5f6810!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-tab.active {border-color:#f2ffc0!important;color:white!important;background:#959f39!important}
+body .jungle-bag-workbench.classic-bag-screen .reference-bag-tools summary {font-size:1.02cqw!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-grid:not(.bag-grid-hidden) {grid-area:4/2/5/3!important;gap:1.36cqh .27cqw!important;padding:.5cqh 1cqw 1.6cqh!important;border:3px solid #576803!important;border-top:0!important;border-radius:0 0 7px 7px!important;background:#d5db85!important;box-shadow:none!important;min-height:0!important;overflow:hidden!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-grid .bag-slot:not(.card-bag-slot) {background:#708810!important;border:1px solid #eef1a8!important;box-shadow:inset 2px 2px 3px #3e500b,inset -1px -1px #a3b536!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-grid .bag-slot>.bag-slot-icon {scale:calc(94cqmin / 64px)!important}
+body .jungle-bag-workbench.classic-bag-screen .reference-bag-pager {grid-area:5/1/6/2!important;align-self:center;justify-content:end!important;gap:1.1cqw!important;color:#384606!important;font:bold 1.24cqw/1.4 sans-serif!important}
+body .jungle-bag-workbench.classic-bag-screen .reference-bag-pager button,body .jungle-bag-workbench.classic-bag-screen .classic-bag-footer button {border:2px solid #566d06!important;background:linear-gradient(#efffa6,#aec648 42%,#789214)!important;box-shadow:inset 0 1px #fffda9,0 2px 2px #45530377!important;border-radius:6px!important;color:white!important;text-shadow:0 1px 2px #314209,0 0 3px #314209!important;padding:0 .7cqw!important;height:4.6cqh!important;font:bold 1.38cqw/1.1 'Microsoft YaHei',sans-serif!important}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-footer {grid-area:5/2/6/3!important;display:grid!important;grid-template-rows:37% 47%!important;gap:10% 2%!important;padding:.6cqh 1cqw!important;background:#83962888!important;border:2px solid #788716!important;border-radius:6px}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-footer .bag-currency {border:1px solid #9fae53!important;border-radius:3px;background:#e3e69d!important;color:#262f12!important;font:bold 1.36cqw Georgia,serif!important;padding:.02em .4em!important;justify-content:space-between!important}
+body .jungle-bag-workbench.classic-bag-screen .bag-currency small {font-size:1.1cqw!important;color:#445011!important}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-footer button {height:100%!important;font-size:1.55cqw!important;white-space:nowrap}
+body .jungle-bag-workbench.classic-bag-screen .classic-bag-footer button:before {display:inline-block;vertical-align:middle;margin-right:.34em;width:1em;height:1em;content:''}
+body .jungle-bag-workbench.classic-bag-screen #bag-footer-organize:before {background:conic-gradient(#eb7544 25%,#75cdf1 0 50%,#cc79c6 0 75%,#ffe57c 0);border:1px solid #504e12;border-radius:2px}
+body .jungle-bag-workbench.classic-bag-screen #bag-footer-sell:before {background:url('../../resources/img/activity-icon-gold.png') center/contain no-repeat}
+body .jungle-bag-workbench.classic-bag-screen #bag-footer-split:before {content:'✂';color:#384017;text-shadow:0 1px #c4d585}
+body .jungle-bag-workbench.classic-bag-screen #bag-toolbar:has(.reference-faction-tabs) {flex-wrap:wrap!important;gap:.2cqh .42cqw!important;align-content:center}
+body .jungle-bag-workbench.classic-bag-screen:has(.bag-grid-cards) {grid-template-rows:6.6% 7.5% 11.2% 60.8% 13.9%!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-toolbar:has(.reference-faction-tabs) .bag-tabs {order:-1;flex-basis:100%!important;gap:.45cqw!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-toolbar:has(.reference-faction-tabs) :is(button,label,summary,select,input) {font-size:1.02cqw!important;min-width:0!important;min-height:0!important;height:3.65cqh!important;line-height:1.25!important;padding:.15em .4em!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-toolbar:has(.reference-faction-tabs) input {width:7cqw!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-toolbar:has(.reference-faction-tabs) select {width:5.7cqw!important}
+body .jungle-bag-workbench.classic-bag-screen #bag-grid.bag-grid-cards {gap:.6cqh .3cqw!important}
+body .jungle-bag-workbench.classic-bag-screen:has(.bag-body-storage) :is(.reference-bag-pager,.classic-bag-profile,#bag-grid,.classic-bag-footer,#bag-toolbar) {display:none!important}
+body .jungle-bag-workbench.classic-bag-screen:has(.bag-body-storage) #bag-storage-panel {grid-area:3/1/6/3!important}
+}
+
+@media (min-width:760px) {
+  .city-modal-overlay .city-modal-window:has(.classic-bag-screen) {position:static!important;inset:auto!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;background:transparent!important;border:0!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;overflow:visible!important}
+  .city-modal-window:has(.classic-bag-screen)>.city-modal-close {display:none!important}
+  .city-modal-window:has(.classic-bag-screen)>.city-modal-content {overflow:visible!important;background:none!important}
+  body .classic-bag-screen.jungle-bag-workbench .bag-currency b {color:#292716!important;text-shadow:0 1px 1px white}
+  body .classic-bag-screen.jungle-bag-workbench .bag-currency small:before {content:"";display:inline-block;height:1.65cqw;width:1.65cqw;margin-right:.2em;vertical-align:middle;background:center/contain no-repeat}
+  body .classic-bag-screen.jungle-bag-workbench .bag-currency-gem small:before {background-image:url('../../resources/img/activity-icon-diamond.png')}
+  body .classic-bag-screen.jungle-bag-workbench .bag-currency-gold small:before {background-image:url('../../resources/img/activity-icon-gold.png')}
+  body .classic-bag-screen.jungle-bag-workbench .bag-currency-coupon small:before {height:1.1cqw;width:1.4cqw;background:linear-gradient(110deg,#f7d3eb,#ba5198 35%,white 36% 65%,#bc569a 66%,#ffcded);border:1px solid #692765;transform:rotate(-25deg)}
+  body .classic-bag-screen.jungle-bag-workbench .bag-profile-title {background:linear-gradient(90deg,#dcd554,#fff01e 46%,#e6ea8b00)!important}
+  body .classic-bag-screen.jungle-bag-workbench #bag-grid .bag-slot:not(.card-bag-slot):empty {background:#6a8110!important;opacity:1!important}
+  body .classic-bag-screen.jungle-bag-workbench #bag-toolbar:has(.reference-faction-tabs) .reference-bag-tools {position:absolute;right:1%;top:5%}
+  body .classic-bag-screen.jungle-bag-workbench #bag-toolbar:has(.reference-faction-tabs) .reference-faction-tabs {flex-basis:auto!important;gap:.4cqw!important}
+}
+
+.classic-bag-screen .pack-shortcuts {position:absolute;z-index:1300;display:grid;width:clamp(95px,10cqw,148px);border-radius:9px;overflow:hidden;box-shadow:0 2px 5px #1e270e99;background:#fff8cf}
+.classic-bag-screen .pack-shortcuts button {display:block;box-sizing:border-box;min-height:30px;padding:.18em .25em;background:linear-gradient(#fff,#fff3bf);color:#97620b;font:bold clamp(15px,1.85cqw,26px)/1.3 'Microsoft YaHei',sans-serif;text-shadow:0 1px #fff;border:2px solid #dda72d;border-radius:7px 7px 0 0}
+.classic-bag-screen .pack-shortcuts button+button {background:linear-gradient(#fff,#ffdecb);border-color:#d56339;color:#c3512d;border-radius:0 0 7px 7px}
+.classic-bag-screen .pack-shortcuts button:hover {filter:brightness(1.06)}
+.classic-bag-screen .pack-source {outline:3px solid #ffd53f;outline-offset:-3px}

@@ -315,14 +315,7 @@ function patchBagBindingAndRefill() {
     }
   };
 
-  const originalRenderCardGrid = BagView.prototype.renderCardGrid;
-  BagView.prototype.renderCardGrid = function renderCardGridBound20260905(root, grid) {
-    originalRenderCardGrid.call(this, root, grid);
-    for (const button of grid.querySelectorAll('.bag-slot:not(.empty)')) {
-      const slot = this.cardInventory.getSlots()[Number(button.dataset.index)];
-      appendBindingBadge(button, Boolean(slot?.bound), 'bag-card-bound-badge');
-    }
-  };
+
 
   const originalRenderItemDetail = BagView.prototype.renderItemDetail;
   BagView.prototype.renderItemDetail = function renderItemDetailBound20260905(root) {

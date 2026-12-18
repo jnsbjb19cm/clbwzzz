@@ -17,7 +17,7 @@ import { itemIconMarkup } from './ItemIcon.js';
 import { openUpdateLogPanel } from './UpdateLogPanel20261006.js';
 import {
   DAILY_FREE_SPINS, RARE_TIER_TOTAL, WHEEL_PRIZES, WEIGHT_TOTAL, WHEEL_TASKS,
-  pickWheelPrize, resolveWheelPrize, wheelAngleFor, wheelSectors,
+  pickWheelPrize, WHEEL_SPIN_MS, wheelAngleFor, wheelSectors,
 } from '../data/LuckyWheelPrizes.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.luckyWheel20261006');
@@ -187,46 +187,31 @@ function app() {
   return globalThis.__clbwzAppInstance ?? null;
 }
 
-function randomCardOfQuality(quality, random = Math.random) {
-  const db = app()?.db ?? null;
-  const list = (db?.cards ?? db?.allCards ?? []).filter((card) => Number(card.quality ?? card.card_quality) === Number(quality));
-  if (!list.length) return null;
-  return list[Math.floor(random() * list.length)];
+// 在收到确切结果前保留同一个编号。刷新或网络中断后，重试也只扣一次。
+const pendingSpins = new Map();
+function pendingKey() {
+  return 'wheel:pending:' + authStore.user?.id;
 }
-
-/** 发奖：卡 → 卡牌背包；道具 → 道具背包；货币 → 玩家 */
-function grantPrize(prize, random = Math.random) {
-  const instance = app();
-  if (!instance) return '（当前拿不到角色数据，奖励未发放）';
-  if (prize.kind === 'card') {
-    const card = randomCardOfQuality(prize.cardQuality, random);
-    if (!card) return '卡池为空，未发放';
-    const result = instance.cardInventory?.addCard?.(card.id, 0, { craftQuality: 5, strengthLv: prize.star ?? 0 });
-    if (result && result.ok === false) return `卡牌背包已满，${prize.label} 未发放`;
-    instance.updatePlayerDisplay?.();
-    return `获得 ${card.name}（完美 ${prize.star} 星）`;
-  }
-  if (prize.kind === 'item') {
-    const ok = instance.inventory?.addItem?.(prize.itemId, prize.count);
-    if (ok === false) return '道具背包已满，奖励未发放';
-    instance.updatePlayerDisplay?.();
-    return `获得 ${prize.label}`;
-  }
-  const player = instance.player ?? {};
-  if (prize.currency === 'gold') player.gold = Number(player.gold || 0) + prize.amount;
-  else if (prize.currency === 'gem') player.gem = Number(player.gem || 0) + prize.amount;
-  else if (prize.currency === 'honor') player.honor = Number(player.honor || 0) + prize.amount;
-  instance.persistPlayer?.();
-  instance.updatePlayerDisplay?.();
-  return `获得 ${prize.label}`;
+function pendingSpin(key) {
+  let id = pendingSpins.get(key);
+  try { id ||= sessionStorage.getItem(key); } catch {}
+  return id && Date.now() - Number(id.split('-')[0]) < 86400000 ? id : null;
+}
+function savePending(key, id) {
+  if (id) pendingSpins.set(key, id);
+  else pendingSpins.delete(key);
+  try {
+    if (id) sessionStorage.setItem(key, id);
+    else sessionStorage.removeItem(key);
+  } catch {}
 }
 
 // ────────────────────────── 界面 ──────────────────────────
 
 function wheelGradient() {
   const stops = wheelSectors().map(({ prize, from, to }, index) => {
-    const color = prize.tier === 'rare' ? (index % 2 ? '#c9a227' : '#e0bf4a') : (index % 2 ? '#7d9a4a' : '#94b25b');
-    return `${color} ${from.toFixed(3)}% ${to.toFixed(3)}%`;
+    const color = prize.tier === 'rare' ? '#ffd466' : index % 2 ? '#207363' : '#114d4e';
+    return `#ecc977 ${from}% ${from+.18}%, ${color} ${from+.18}% ${to}%`;
   });
   return `conic-gradient(${stops.join(',')})`;
 }
@@ -234,12 +219,12 @@ function wheelGradient() {
 function prizeListMarkup() {
   const rare = WHEEL_PRIZES.filter((p) => p.tier === 'rare');
   const common = WHEEL_PRIZES.filter((p) => p.tier === 'common');
-  const line = (p) => `<li><b>${p.label}</b><span>${((Number(p.weight) / WEIGHT_TOTAL) * 100).toFixed(p.tier === 'rare' ? 3 : 1)}%</span><em>${p.desc}</em></li>`;
+  const line = p => `<li><b>${p.label.replace('（随机等级）','')}</b><span>${Number((p.weight/WEIGHT_TOTAL*100).toFixed(2))}%</span><em>${p.desc}</em></li>`;
   return `
     <div class="lucky-wheel-prizes">
-      <h4>顶奖 · 合计 ${RARE_TIER_TOTAL}%</h4>
+      <h4>奖励概率 <small>奖格大小不代表中奖概率</small></h4>
       <ul class="lucky-wheel-rare">${rare.map(line).join('')}</ul>
-      <h4>常规奖励 · 合计 ${(100 - RARE_TIER_TOTAL).toFixed(1)}%</h4>
+      <h4>常规奖励 <small>合计 ${(100 - RARE_TIER_TOTAL).toFixed(1)}%</small></h4>
       <ul>${common.map(line).join('')}</ul>
     </div>`;
 }
@@ -248,21 +233,25 @@ function tasksMarkup() {
   const st = state ?? (state = loadState());
   return `
     <div class="lucky-wheel-tasks">
-      <h4>转盘任务 · 每个 +1 次</h4>
+      <h4>今日任务 <small>每完成一项，多抽 1 次</small></h4>
       <ul>${WHEEL_TASKS.map((task) => {
         const claimed = (st.claimedTasks || []).includes(task.id);
         const complete = taskDone(task);
         const progress = task.kind === 'online'
           ? `${Math.min(onlineMinutes(st), task.minutes)}/${task.minutes} 分钟`
           : `${Math.min(Number(st.eventCounts?.[task.event] || 0), task.count)}/${task.count}`;
-        return `<li class="${claimed ? 'is-done' : ''}"><b>${task.label}</b><span>${claimed ? '已领取' : complete ? '待领取' : progress}</span></li>`;
+        const ratio = task.kind === 'online' ? onlineMinutes(st)/task.minutes : Number(st.eventCounts?.[task.event] || 0)/task.count;
+        return `<li class="${claimed ? 'is-done' : ''}" style="--progress:${claimed||complete?100:Math.min(100,ratio*100)}%"><b>${task.label}</b><span>${claimed ? '已领取' : complete ? '待领取' : progress}</span></li>`;
       }).join('')}</ul>
     </div>`;
 }
 
 function sectorIconMarkup(prize) {
-  if (prize.kind === 'item' && Number(prize.itemId) > 0) {
-    try { return itemIconMarkup(Number(prize.itemId), 24); } catch { /* 拿不到图就退回 emoji */ }
+  const id = prize.itemId || prize.tierRoll?.high?.[0];
+  if (id) return itemIconMarkup(id, 30);
+  if (prize.id === 'gold' || prize.id === 'gem') {
+    const src = prize.id === 'gold' ? new URL('../../resources/img/activity-icon-gold.png',import.meta.url) : new URL('../../resources/img/activity-icon-diamond.png',import.meta.url);
+    return `<img src="${src.href}" width="30" height="30" alt="">`;
   }
   return `<span class="lucky-wheel-sector-emoji">${prize.icon ?? '★'}</span>`;
 }
@@ -270,8 +259,8 @@ function sectorIconMarkup(prize) {
 function sectorLabelsMarkup() {
   return wheelSectors().map(({ prize, centerPct }) => {
     const deg = (centerPct / 100) * 360;
-    const short = String(prize.label).replace(/（.*?）/, '').replace(/ ×\d+$/, '').trim();
-    return `<span class="lucky-wheel-sector" style="transform:translate(-50%,-50%) rotate(${deg.toFixed(3)}deg) translateY(-88px) rotate(${(-deg).toFixed(3)}deg)">${sectorIconMarkup(prize)}<b>${short}</b></span>`;
+    const short = String(prize.label).replace(/^随机等级/, '').replace(/（.*?）/, '').replace(/ ×\d+$/, '').trim();
+    return `<span class="lucky-wheel-sector" data-sector="${prize.id}" style="transform:translate(-50%,-50%) rotate(${deg}deg) translateY(-100px)"><span class="wheel-reward" style="--upright:${-deg}deg">${sectorIconMarkup(prize)}<b>${short}</b></span></span>`;
   }).join('');
 }
 
@@ -293,11 +282,11 @@ function wheelMarkup() {
                 ${sectorLabelsMarkup()}
               </div>
               <i class="lucky-wheel-pointer" aria-hidden="true"></i>
-              <span class="lucky-wheel-hub" data-lucky-hub>转</span>
+              <button class="lucky-wheel-hub" type="button" data-lucky-hub aria-label="转动转盘">转</button>
             </div>
             <p class="lucky-wheel-count" data-lucky-count></p>
             <button type="button" class="lucky-wheel-spin" data-lucky-spin>开始抽奖</button>
-            <p class="lucky-wheel-result" data-lucky-result></p>
+            <p class="lucky-wheel-result" data-lucky-result role="status"></p>
           </div>
           <aside class="lucky-wheel-side">
             ${tasksMarkup()}
@@ -313,9 +302,10 @@ function refresh(panel) {
   lastPanel = panel;
   settleTasks();
   const count = panel.querySelector('[data-lucky-count]');
-  if (count) count.textContent = `今天还剩 ${spinsLeft()} 次（每日免费 ${DAILY_FREE_SPINS} 次 + 任务获得的次数）`;
-  const spin = panel.querySelector('[data-lucky-spin]');
-  if (spin) spin.disabled = spinsLeft() <= 0;
+  if (count) count.innerHTML = `今日剩余 <b>${spinsLeft()}</b> 次　每日免费 ${DAILY_FREE_SPINS} 次`;
+  const retry = pendingSpin(pendingKey());
+  panel.querySelector('[data-lucky-spin]').textContent = spinning ? '转动中…' : retry ? '重试抽奖' : '开始抽奖';
+  panel.querySelectorAll('[data-lucky-spin],[data-lucky-hub]').forEach(btn => { btn.disabled = spinning || (!retry && spinsLeft() <= 0); });
   const tasks = panel.querySelector('.lucky-wheel-tasks');
   if (tasks) tasks.outerHTML = tasksMarkup();
   lastOnlineMinuteShown = onlineMinutes(state ?? (state = loadState()));
@@ -324,70 +314,84 @@ function refresh(panel) {
 // 2026-10-09：抽奖进行中锁 —— 一次点击只允许发一次 /spin（服务端每次请求就 +1 次机会）
 let spinning = false;
 
-async function spin(panel, random = Math.random) {
-  if (!panel) return null;
-  if (spinning) return null;
-  if (spinsLeft() <= 0) { refresh(panel); return null; }
+async function rotateToPrize(disc, sector) {
+  const previous = Number(disc.dataset.angle || 0);
+  const target = wheelAngleFor(sector, 0);
+  const angle = previous + 5 * 360 + (target - previous % 360 + 360) % 360;
+  const timing = {duration: WHEEL_SPIN_MS, easing: 'cubic-bezier(.22,.06,.17,1)'};
+  // 盘面与图标同时反向旋转，让文字始终朝上。指针独立于盘面。
+  function rotate(element, from, to) {
+    const start = `rotate(${from}deg)`, end = `rotate(${to}deg)`;
+    element.style.transform = end;
+    return element.animate([{transform:start}, {transform:end}], timing);
+  }
+  const movement = rotate(disc, previous, angle);
+  for (const label of disc.querySelectorAll('.wheel-reward')) {
+    const offset = parseFloat(label.style.getPropertyValue('--upright'));
+    rotate(label, offset - previous, offset - angle);
+  }
+  // 最终样式已写入，即使面板被关闭，取消动画也不会撤销服务器已发的奖。
+  await movement.finished.catch(() => {});
+  disc.dataset.angle = String(angle);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function spin(panel) {
+  if (!panel || spinning) return;
+  const key = pendingKey();
+  const token = authStore.token;
+  const retry = pendingSpin(key);
+  if (!retry && spinsLeft() <= 0) return refresh(panel);
+  const requestId = retry || Date.now() + '-' + (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2));
+  savePending(key, requestId);
   spinning = true;
-  const spinButton = panel.querySelector('[data-lucky-spin]');
-  if (spinButton) spinButton.disabled = true;
-
-  let sector = null;
-  let label = '';
-  let tier = 'common';
-  let message = '';
-
-  // 优先问服务端要结果（奖池和随机都在服务端，客户端改不动概率）
-  try {
-    const data = await authStore.api.post('/player/lucky-wheel/spin', {});
-    sector = WHEEL_PRIZES.find((entry) => entry.id === data?.sectorId) ?? null;
-    label = String(data?.label ?? '');
-    tier = String(data?.tier ?? 'common');
-    message = describeGranted(data?.granted, data);
-    if (Number.isFinite(Number(data?.spinsLeft))) serverSpins = Number(data.spinsLeft);
-    // Server-side item/currency rewards are not echoed as a full inventory.
-    // Refresh the snapshot so bag/currency UI and item-gain quests stay in sync.
-    if (data?.granted) void authStore.api.get('/player/snapshot').catch(() => {});
-  } catch (error) {
-    // 2026-10-07：只有"真的连不上服务端"（ApiError.status === 0）才允许本地兜底。
-    // 服务端明确拒绝（今天没次数 / 卡牌背包满 / 卡池为空）必须如实报错，
-    // 绝不能谎报"离线模式"再在客户端自己发一次奖 —— 那等于白送
-    // （报的"转盘不太像正常的、还显示离线模式"）。
-    if (Number(error?.status || 0) !== 0) {
-      const failed = panel.querySelector('[data-lucky-result]');
-      if (failed) failed.textContent = `抽奖失败：${error?.message || '服务端拒绝了这次抽奖'}`;
-      refresh(panel);
-      spinning = false;
-      return null;
-    }
-    // 断网：退回本地抽，并如实说明，不假装成功
-    sector = pickWheelPrize(random);
-    const prize = resolveWheelPrize(sector, random);
-    label = prize.label;
-    tier = prize.tier;
-    message = `${grantPrize(prize, random)}（离线模式）`;
-    const st = state ?? (state = loadState());
-    st.usedToday = Number(st.usedToday || 0) + 1;
-    saveState(st);
-    serverSpins = null;
-  }
-
-  // 2026-10-09：主线14「进行一次大转盘抽奖」—— 成功抽到（含断网兜底）才计数。
-  QuestView.dispatch('lucky_wheel', { count: 1 });
-
-  const disc = panel.querySelector('[data-lucky-disc]');
-  const angle = wheelAngleFor(sector ?? WHEEL_PRIZES[0], 5);   // 按权重扇区中心停，指针才指得准
-  if (disc) {
-    // 2026-10-06：转盘转、指针不动；动画时间拉长到 6 秒，看着更像抽奖
-    disc.style.transition = 'transform 6s cubic-bezier(.08,.72,.12,1)';
-    disc.style.transform = `rotate(${angle}deg)`;
-  }
+  panel.setAttribute('aria-busy', 'true');
   const result = panel.querySelector('[data-lucky-result]');
-  if (result) result.textContent = `${tier === 'rare' ? '★ 顶奖 ★ ' : ''}${label} —— ${message}`;
-  // 动画（6s）结束后才解锁并刷新 —— 期间按钮保持禁用，避免连点重复扣次数
-  if (typeof setTimeout === 'function') setTimeout(() => { spinning = false; refresh(panel); }, 6200);
-  else spinning = false;
-  return sector;
+  result.textContent = '正在抽奖…';
+  const disc = panel.querySelector('[data-lucky-disc]');
+  disc.querySelector('.is-winner')?.classList.remove('is-winner');
+  refresh(panel);
+  const generation = ++claimsGeneration;
+  try {
+    let data;
+    try {
+      data = await authStore.api.post('/player/lucky-wheel/spin', {requestId});
+    } catch (error) {
+      if (token !== authStore.token) return;
+      if (error?.status === 400) {
+        savePending(key, null);
+        result.textContent = error.message || '抽奖未成功';
+        await syncServerState();
+      } else {
+        result.textContent = '暂未确认结果，请重试本次抽奖，不会重复扣次数。';
+      }
+      return;
+    }
+    const sector = WHEEL_PRIZES.find(entry => entry.id === data?.sectorId);
+    if (!sector || !data.granted) {
+      result.textContent = '暂未确认奖励，请重试本次抽奖。';
+      return;
+    }
+    await rotateToPrize(disc, sector);
+    if (token !== authStore.token) return;
+    savePending(key, null);
+    disc.querySelector(`[data-sector="${sector.id}"]`)?.classList.add('is-winner');
+    result.textContent = (sector.tier === 'rare' ? '★ 顶奖　' : '') + describeGranted(data.granted, data)
+      + (data.granted.delivery === 'mail' ? '，已寄至邮箱' : '');
+    if (generation === claimsGeneration) serverSpins = Number(data.spinsLeft);
+    else void syncServerState().then(() => refresh(panel));
+    void authStore.api.get('/player/snapshot').catch(() => {
+      if (token === authStore.token && generation === claimsGeneration && !spinning && !pendingSpin(key)) result.textContent += '（已发放，背包待同步）';
+    });
+    QuestView.dispatch('lucky_wheel', { count: 1 });
+    return sector;
+  } finally {
+    if (token !== authStore.token) result.textContent = '';
+    spinning = false;
+    panel.removeAttribute('aria-busy');
+    panel.dispatchEvent(new Event('wheel-settled'));
+    refresh(panel);
+  }
 }
 
 function openUpdateLog() {
@@ -484,7 +488,7 @@ function injectLuckyWheel(view, root) {
     panel.querySelector('[data-lucky-close]')?.addEventListener('click', () => { panel.hidden = true; });
     panel.querySelector('[data-lucky-mask]')?.addEventListener('click', () => { panel.hidden = true; });
     panel.addEventListener('click', (event) => { if (event.target === panel) panel.hidden = true; });
-    panel.querySelector('[data-lucky-spin]')?.addEventListener('click', () => spin(panel));
+    panel.querySelectorAll('[data-lucky-spin],[data-lucky-hub]').forEach(button => button.addEventListener('click', () => spin(panel)));
     panel.querySelector('[data-lucky-log]')?.addEventListener('click', () => { openUpdateLog(); });
   }
   refresh(panel);

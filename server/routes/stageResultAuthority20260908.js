@@ -1,3 +1,4 @@
+import { bindBattleCards } from '../domain/bindBattleCards.js';
 import { Router } from 'express';
 import { createAdventureStages } from '../../src/data/AdventureCampaign.js';
 import { createRequire } from 'node:module';
@@ -86,6 +87,7 @@ stageResultAuthorityRouter20260908.post('/stage-result', async (req, res) => {
     );
     if (!profile) throw new Error('玩家数据不存在');
 
+    if (stage) await bindBattleCards(conn,userId,req.body?.carried);
     let clearCount = 0;
     let bestTimeMs = 0;
     let honorGain = 0;

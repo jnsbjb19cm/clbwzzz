@@ -9,6 +9,7 @@ import {
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { drawFullScreenSkillFx } from '../battle/SkillAnimPlayer.js';
 import { getSkillVisualDuration } from '../battle/SkillAnimationConfig.js';
+import { authorityVisualDuration } from './PvpAuthorityResourceFinal.js';
 import { audio } from '../core/AudioManager.js';
 import { getSkillEffect } from '../core/SkillRegistry.js';
 import { BattleView } from './BattleView.js';
@@ -256,7 +257,7 @@ function playVisualSkillEvent(view, event, { live = false } = {}) {
   // Live socket events must not be gated by a client/server clock offset; only
   // snapshot replay needs the age check to avoid replaying expired effects.
   const age = live ? 0 : Math.max(0, finite(view.engine.time) - finite(event.startedAt, view.engine.time));
-  const eventDuration = Math.max(0, finite(event.duration));
+  const eventDuration = authorityVisualDuration(event, effect);
   if (!live && eventDuration > 0 && age >= eventDuration) return;
   if (!rememberVisualEvent(view, event)) return;
   const target = event.target
@@ -270,6 +271,11 @@ function playVisualSkillEvent(view, event, { live = false } = {}) {
   if (live) audio.playSkill(skillId);
   for (const latest of batch) {
     latest.t = Math.max(finite(latest.t), age);
+    if (latest.kind === 'fire_wall') {
+      latest.duration = eventDuration;
+      latest.fieldStartedAt = finite(event.startedAt, view.engine.time);
+      continue;
+    }
     // 重复播放类技能（陨石雨=2 遍）把遍数带到特效上，渲染端据此在同一段时间里切段播放。
     latest.repeatCount = Math.max(
       1,

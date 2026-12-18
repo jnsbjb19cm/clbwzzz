@@ -55,17 +55,15 @@ try {
   assert.equal(await page.locator('#room-ready-btn').innerText(), '开始');
   if (!baseline) {
     const skin = await page.evaluate(() => {
-      const q = document.querySelector('.enemy-slot.question-mark');
-      const glyph = getComputedStyle(q, '::after');
-      const filled = document.querySelector('.enemy-slot:not(.question-mark)');
-      return { glyph: glyph.content, color: glyph.color, filled: getComputedStyle(filled, '::after').content,
+      const q = document.querySelector('.enemy-slot.pvp-vacant');
+      const filled = document.querySelector('.enemy-slot:not(.pvp-vacant)');
+      return { glyph: q.querySelector('.pvp-waiting').textContent, occupied: !!filled.querySelector('.pvp-waiting'),
         input: getComputedStyle(document.querySelector('.exact-room-chat-form input')).backgroundColor,
         references: [...document.querySelectorAll('.game-room, .game-room *')].some(el =>
           [null, '::before', '::after'].some(p => /gameroom|jmck|rwbj/.test(getComputedStyle(el,p).backgroundImage))) };
     });
-    assert.equal(skin.glyph, '"?"');
-    assert.equal(skin.color, 'rgb(245, 138, 118)');
-    assert.notEqual(skin.filled, '"?"');
+    assert.equal(skin.glyph, '等待中');
+    assert.equal(skin.occupied, false);
     assert.equal(skin.input, 'rgb(16, 21, 10)');
     assert.equal(skin.references, false, 'No reference screenshots in room backgrounds');
   }
@@ -114,6 +112,18 @@ try {
   });
   await page.locator('#room-ready-btn').click();
   await page.waitForFunction(() => document.querySelector('#room-ready-btn')?.textContent.trim() === '取消准备');
+  await page.evaluate(() => {
+    const view=window.__pvpFixtureView;
+    const me=view.room.members.find(m=>String(m.userId)==='2');
+    view.refreshRoom({...view.room, members:[{...me,isHost:true,team:'red',ready:false}]});
+  });
+  await page.waitForFunction(()=>document.querySelector('#room-ready-btn .ready-text')?.textContent==='开始');
+  assert.equal(await page.locator('.game-room .member-name').count(),1);
+  assert.equal(await page.locator('#owner-slot .member-avatar').count(),0);
+  assert.equal(await page.locator('#room-right-side .owner-tag').count(),1);
+  await page.locator('.room-rule-btn').first().click();
+  assert.match(await page.locator('.room-rule-modal-box').textContent(),/真人匹配.*20 秒/);
+  await page.screenshot({path:'node_modules/forest-host.png'});
   console.log('room detail checks passed');
 } finally {
   await browser?.close();

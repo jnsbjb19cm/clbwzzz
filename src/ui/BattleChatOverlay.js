@@ -1,3 +1,4 @@
+import { chatBlocked } from './PlayerSocial.js';
 import { BattleView } from './BattleView.js';
 import { authStore } from '../core/AuthStore.js';
 import { containsBlockedWord, maskBlockedWords } from '../core/ContentFilter.js';
@@ -374,6 +375,15 @@ export function mountBattleChatOverlay(view) {
   view.__battleChatShell = shell;
   shell.dataset.unread = '0';
 
+  shell.addEventListener('player-private', ({detail}) => {
+    state.privateTarget = detail.id;
+    state.privateTargetName = detail.name;
+    shell.querySelector('.battle-private-picker')?.remove();
+    setMinimized(shell, false);
+    selectChannel(shell, state, 'private');
+    syncBattlePrivateTarget(shell,state);
+    shell.querySelector('.battle-chat-form input')?.focus();
+  });
   shell.querySelector('.battle-chat-min')?.addEventListener('click', () => setMinimized(shell, true));
   shell.querySelector('.battle-chat-toggle')?.addEventListener('click', () => {
     setMinimized(shell, false);
@@ -420,6 +430,7 @@ export function mountBattleChatOverlay(view) {
   });
 
   const onCurrentChat = (message = {}, { bubble = true } = {}) => {
+    if (chatBlocked(message)) return;
     if (message.id && state.seenIds.has(String(message.id))) return;
     appendMessage(shell, state, 'current', {
       id: message.id,
@@ -435,6 +446,7 @@ export function mountBattleChatOverlay(view) {
   const onSkillAnnounced = event => onCurrentChat(event.detail, { bubble: false });
   view.viewRoot?.addEventListener('clbwz:skill-announced', onSkillAnnounced);
   const onLobbyChat = (message = {}) => {
+    if (chatBlocked(message)) return;
     const channel = ['world', 'guild', 'private'].includes(message.channel) ? message.channel : null;
     if (!channel) return;
     appendMessage(shell, state, channel, {

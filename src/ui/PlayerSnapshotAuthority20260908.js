@@ -55,7 +55,7 @@ function isPlayerSnapshotPath(path) {
 
 function isInventoryTransfer(path, method) {
   const route = String(path).split('?')[0];
-  return (method === 'post' && (route === '/auction' || route === '/auction/buy'
+  return (method === 'post' && (route === '/mail/send' || route === '/mail/claim' || route === '/auction' || route === '/auction/buy'
     || /^\/guild\/\d+\/warehouse\/(?:deposit|withdraw)$/.test(route)))
     || (method === 'delete' && /^\/auction\/\d+$/.test(route));
 }

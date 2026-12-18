@@ -1,3 +1,6 @@
+import { battleDeckIdentity } from '../core/BattleDeckIdentity.js';
+import { MailView } from './MailView.js';
+import { LevelUpCelebration } from './LevelUpCelebration.js';
 import { CardDatabase } from '../core/CardDatabase.js';
 import { nightmareGoldExpMult, scaleRewardsForNightmare } from '../data/NightmareReward20261011.js';
 import { installClassicCardTooltip } from './ClassicCardTooltip.js';
@@ -111,6 +114,8 @@ export class App {
    * 登录成功后、登出后各调一次。
    */
   resetPlayerState() {
+    this.levelUpCelebration?.clear();
+    this.levelUpCelebration = null;
     this.inventory = new InventoryStore(this.itemDb);
     this.cardInventory = new CardInventoryStore(this.db);
     // 2026-10-10（要求）：新号只给「花生射手 + 核桃卫兵」两张卡。
@@ -173,6 +178,9 @@ export class App {
   }
 
   bootstrap() {
+    // The login snapshot has been applied. Only subsequent gains should animate.
+    this.levelUpCelebration?.clear();
+    this.levelUpCelebration = new LevelUpCelebration(this.player.level, authStore.user?.id);
     this.root.innerHTML = '';
     this.root.append(this.renderShell());
     this.bindInteractionGuards();
@@ -297,6 +305,7 @@ export class App {
     // 2026-10-23：等级变化 → 任务系统（主线「升至10级」/支线等级补给/等级成就）。
     // 放在 updatePlayerDisplay 里，单机结算、服务端快照、任务领奖加经验等所有来源都能覆盖。
     const level = Math.max(1, Math.floor(Number(this.player.level) || 1));
+    this.levelUpCelebration?.sync(level, authStore.user?.id);
     if (level > Number(this._questLevelReported || 0)) {
       this._questLevelReported = level;
       try { QuestView.dispatch('level', { level }); } catch (error) { console.warn('[quest] 等级同步失败', error); }
@@ -369,14 +378,16 @@ export class App {
       const rewardToken = authStore.token;
       // Only the server snapshot grants online rewards. Optimistic local grants
       // used to disappear when the response replaced the inventory.
+      const carried = battleDeckIdentity(this.views.battle?.engine);
       return authStore.api.post('/player/stage-result', {
+        carried,
         stageId: stage?.stage_id ?? stage?.id ?? null, won, durationMs,
         bestStars: stage?.stars ?? 1,
         drops: drops.map(drop => ({ itemId: Number(drop?.itemId), count: Number(drop?.count) || 1 })),
       }).then(async result => {
         if (authStore.token !== rewardToken) return { ok: false, accountChanged: true };
         if (!result?.ok) throw new Error('结算未完成');
-        if (result.firstClear || result.pityItemId) {
+        if (result.firstClear || carried.length || result.pityItemId) {
           // First-clear rewards may include cards, absent from stage-result's
           // item snapshot. A refresh failure must not retry an already paid reward.
           try { await authStore.api.get('/player/snapshot'); }
@@ -504,6 +515,10 @@ export class App {
 
   navigate(route, opts = {}) {
     const prevRoute = this.route;
+    this.views.bag?.talents?.destroy();
+    this.views.bag = null;
+    this.views.talent?.destroy();
+    this.views.talent = null;
     this.views.endless?.destroy();
     this.views.endless = null;
     this.views.guild?.destroy();
@@ -539,7 +554,7 @@ export class App {
     let renderRoot = viewRoot;
     if (CITY_OVERLAY_ROUTES.has(route) && !independentAdventure) {
       if (this._guildPanelActive) {
-        const guild = new GuildView({onNavigate:(next) => this.navigate(next)});
+        const guild = new GuildView({player:this.player, onNavigate:(next) => this.navigate(next)});
         this.views.guild = guild;
         guild.render(viewRoot);
       } else if (this.adventureDestination) this.renderAdventureScene(viewRoot);
@@ -573,10 +588,12 @@ export class App {
         this.cardInventory,
         this.player,
         {
+          heroSkills: this.heroSkills,
           onPlayerUpdate: () => this.updatePlayerDisplay(),
           onNavigate: (r, o) => this.navigateFromPanel(r, o),
         },
       );
+      this.views.bag = bag;
       bag.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'training') {
@@ -647,13 +664,15 @@ export class App {
           onNavigate: (nextRoute) => this.navigateFromPanel(nextRoute),
         },
       );
-      shop.render(renderRoot);
+      shop.render(renderRoot, BOTTOM_NAV.filter(n =>
+        ['bag', 'quest', 'smithy', 'mail', 'social', 'settings', 'main'].includes(n.id)));
       this.updateResourceDisplay('--', '--');
     } else if (route === 'talent') {
       const talent = new TalentView(this.db, this.heroSkills, this.player, {
         onPlayerUpdate: () => this.updatePlayerDisplay(),
         onNavigate: (nextRoute) => this.navigate(nextRoute),
       });
+      this.views.talent = talent;
       talent.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'battle') {
@@ -709,7 +728,7 @@ export class App {
       hall.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'guild') {
-      const guild = new GuildView({ onNavigate: (next) => this.navigate(next) });
+      const guild = new GuildView({ player:this.player, onNavigate: (next) => this.navigate(next) });
       this.views.guild = guild;
       guild.render(renderRoot);
       this.updateResourceDisplay('--', '--');
@@ -718,12 +737,11 @@ export class App {
       auction.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'settings') {
-      const settings = new SettingsView();
+      const settings = new SettingsView(this.levelUpCelebration);
       settings.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'mail') {
-      // 邮件系统尚未实现：先用占位界面，占住主城导航里的入口。
-      new PlaceholderView('mail').render(renderRoot);
+      new MailView(this.player, () => this.updatePlayerDisplay(), this).render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (PLACEHOLDER_MODULES.has(route)) {
       new PlaceholderView(route).render(renderRoot);

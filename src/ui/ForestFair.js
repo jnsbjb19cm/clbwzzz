@@ -81,7 +81,7 @@ export class ForestFair {
     return `<div data-fair class="fair-play">
       <div class="fair-board ${id}">${pairs ? this.cards(done) : this.lamps(done)}</div>
       <div class="fair-summary"><h2>${header}</h2>
-        <p>${done?'今天的印章已收好':ready?'挑战成功！领取奖励，收下今天的印章。':pairs?'翻开两张牌，图案相同就能留下。已尝试 '+p.attempts+' 次。':'亮灯也能按。再按一次同一盏灯，就能撤销上一步。已走 '+p.steps+' 步。'}</p>
+        <p>${done?'今天的印章已收好':ready?'挑战成功！领取奖励，收下今天的印章。':pairs?'翻开两张牌，图案相同就能留下。已尝试 '+p.attempts+' 次。':'按下一个格子的灯后，相邻的格子会变成相反的状态。已走 '+p.steps+' 步。'}</p>
         <div class="fair-tools">${done||ready?'':`<button data-reset>重新开始</button>${pairs?'':'<button data-hint>提示一步</button>'}`}</div>
         <div class="fair-prize"><b>今日奖励</b><div class="activity-reward-chips">${this.chips(dailyPrizes[id])}</div>印章 × 1</div>
         <button class="activity-claim primary" data-fair-claim ${done||!ready||this.busy?'disabled':''}>${done?'今日已领取':ready?'领取奖励':'待完成'}</button>

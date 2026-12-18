@@ -53,7 +53,7 @@ function insertAnnouncement(view) {
   bar.setAttribute('role', 'status');
   bar.setAttribute('aria-label', '大厅公告');
   bar.innerHTML = `
-    <span class="lobby-announcement-label">公告</span>
+    <span class="lobby-announcement-label"><svg aria-hidden="true" viewBox="0 0 56 48"><g transform="rotate(-22 26 24)" stroke-linejoin="round"><path d="M10 22L22 22L24 43H16Z" fill="#f3ab27" stroke="#764319" stroke-width="2"/><path d="M4 16H18L44 5V39L18 28H4Z" fill="#fff5bd" stroke="#67431b" stroke-width="2"/><path d="M5 17H18V28H5Z" fill="#ffbe18"/><ellipse cx="44" cy="22" rx="8" ry="18" fill="#ffbb14" stroke="#774519" stroke-width="2"/><ellipse cx="41" cy="22" rx="4" ry="6" fill="#fff"/></g></svg>系统广播</span>
     <span class="lobby-announcement-window">
       <span class="lobby-announcement-track">房间最长保留 2 小时，无真人玩家的房间会自动回收　｜　请文明交流，谨防非官方交易诈骗　｜　绑定材料参与制作后，产物会继承绑定状态</span>
     </span>`;

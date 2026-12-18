@@ -1,5 +1,7 @@
 import { db, withTransaction } from '../database.js';
 
+import { containsBlockedWord } from '../../src/core/ContentFilter.js';
+
 const STREAK_BROADCAST_MIN = 2;
 let announcementIO = null;
 let tablesReady = null;
@@ -13,7 +15,10 @@ function ensureTables() {
         streak INT NOT NULL DEFAULT 0,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
-    `).catch((error) => { tablesReady = null; throw error; });
+    `).then(() => db.run(`
+      CREATE TABLE IF NOT EXISTS pvp_streak_declarations (
+        user_id BIGINT PRIMARY KEY, streak INT NOT NULL
+      )`)).catch((error) => { tablesReady = null; throw error; });
   }
   return tablesReady;
 }
@@ -25,6 +30,13 @@ function emitAnnouncement(io, payload) {
     at: Date.now(),
     channel: 'system',
     ...payload,
+  });
+}
+
+export function announceWheelJackpot(userId, nickname, reward) {
+  emitAnnouncement(announcementIO, {
+    kind: 'lucky-wheel', title: '转盘喜报', userId: Number(userId),
+    text: `恭喜 ${nickname} 在幸运大转盘中抽中顶奖「${reward}」！`,
   });
 }
 
@@ -86,6 +98,10 @@ export function recordAuthorityPvpResult(io, room, entry) {
         } else {
           await conn.run('INSERT INTO pvp_win_streaks(user_id,streak) VALUES(?,?)', [userId, next]);
         }
+        if (!won || next % 5 === 0) {
+          await conn.run('DELETE FROM pvp_streak_declarations WHERE user_id=?', [userId]);
+          if (won) await conn.run('INSERT INTO pvp_streak_declarations(user_id,streak) VALUES(?,?)', [userId,next]);
+        }
         const nickname = String(member.nickname || member.username || '勇士').slice(0, 24);
         if (won && next >= STREAK_BROADCAST_MIN) {
           messages.push({
@@ -119,6 +135,35 @@ export function installSystemAnnouncementService(io) {
   announcementIO = io;
   void ensureTables().catch((error) => console.error('[announcement] init failed', error));
   io.on('connection', (socket) => {
+    socket.on('pvp:declare', async (data, ack) => {
+      if (typeof ack !== 'function') return;
+      const userId = Number(socket.user?.id);
+      if (!userId) return ack({ok:false,message:'请重新登录'});
+      try {
+        await ensureTables();
+        if (data?.check === true) {
+          const pending = await db.get('SELECT streak FROM pvp_streak_declarations WHERE user_id=?', [userId]);
+          return ack({ok:true,streak:pending?.streak || 0});
+        }
+        const streak = Number(data?.streak);
+        const text = typeof data?.text === 'string' ? data.text.replace(/[\x00-\x1f\x7f<>]/g,' ').trim() : '';
+        const cancel = data?.cancel === true;
+        if (!Number.isSafeInteger(streak) || streak <= 0 || streak % 5) return ack({ok:false,message:'连胜场次无效'});
+        if (!cancel && (!text || text.length > 40 || containsBlockedWord(text))) {
+          return ack({ok:false,message:'请修改宣言内容，限 1 至 40 字'});
+        }
+        // Atomic claim across tabs, before publishing.
+        const result = await db.run('DELETE FROM pvp_streak_declarations WHERE user_id=? AND streak=?', [userId,streak]);
+        if (!(result.changes ?? result.affectedRows)) return ack({ok:true,expired:true});
+        const name = String(socket.user.nickname || socket.user.username || '勇士').slice(0,24);
+        if (!cancel) emitAnnouncement(io, {kind:'streak-declaration',title:'连胜宣言',userId,streak,
+          text:`【${name} · ${streak} 连胜】${text}`});
+        ack({ok:true});
+      } catch (error) {
+        console.error('[announcement] declaration failed', error);
+        ack({ok:false,message:'暂时无法发表，请稍后重试'});
+      }
+    });
     // Old clients may still report these events. Acknowledge without trusting or
     // counting them: the committed craft / server battle result is the authority.
     for (const event of ['system:announce:strengthen', 'system:announce:craft-ascend', 'pvp:result-report']) {

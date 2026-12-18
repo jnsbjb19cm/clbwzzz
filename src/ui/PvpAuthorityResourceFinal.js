@@ -1,6 +1,7 @@
 import { BattleView } from './BattleView.js';
 import { applyPersonalBattleState } from './PvpAuthoritySyncFinal.js';
 import { getSkillEffect, getSkillMpCost } from '../core/SkillRegistry.js';
+import { getCastVisualDuration } from '../battle/SkillAnimationConfig.js';
 import { audio } from '../core/AudioManager.js';
 import { recordCardUseForQuest, recordSkillCastForQuest } from '../battle/QuestBattleSettlement20261023.js';
 
@@ -41,6 +42,12 @@ function applyActionResponse(view, response) {
   if (view.viewRoot && view.engine) view.syncHud(view.viewRoot);
 }
 
+// 旧服只发一轮素材的长度时，按技能配置补齐地形时间。
+export function authorityVisualDuration(event, effect) {
+  if (effect.kind !== 'fire_wall') return Math.max(0, finite(event.duration));
+  return Math.max(finite(event.duration), getCastVisualDuration(event.skillId, effect));
+}
+
 function showAuthoritySkill(view, payload = {}) {
   if (!view.engine?.skills) return;
   const skillId = Number(payload.skillId);
@@ -51,6 +58,10 @@ function showAuthoritySkill(view, payload = {}) {
   view.engine.skills.showEffect(skillId, effect, target);
   for (const fx of view.engine.skillFx ?? view.engine.skillEffects ?? []) {
     if (previousFx.has(fx)) continue;
+    if (fx.kind === 'fire_wall') {
+      fx.duration = authorityVisualDuration(payload, effect);
+      fx.fieldStartedAt = finite(payload.startedAt, view.engine.time);
+    }
     fx.__pvpDirectionTagged = true;
     fx.pvpDirection = String(payload.team || 'blue') === String(view.pvp?.team || 'blue') ? 1 : -1;
     fx.pvpCasterTeam = payload.team;

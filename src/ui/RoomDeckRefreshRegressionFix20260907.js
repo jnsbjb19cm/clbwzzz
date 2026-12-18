@@ -210,12 +210,22 @@ function installStableRoomCallbacks(owner, view) {
   const originalStart = state.__stableOriginalStart20260907 ?? state.onStart;
   state.__stableOriginalStart20260907 = originalStart;
 
-  state.onReady = () => reportRoomAction(owner, (async () => {
-    await awaitRoomDeckSelection(view);
-    await saveCurrentDeck(view);
+  state.onReady = () => {
     const me = memberFor(owner.room, owner.currentUserId?.());
-    return owner.socket.setReady(!me?.ready);
-  })());
+    if (!me || me.isHost || view.readyPending) return;
+    const ready = !me.ready;
+    view.readyPending = true;
+    const roomId = owner.room.id;
+    return reportRoomAction(owner, (async () => {
+      if (ready) {
+        await awaitRoomDeckSelection(view);
+        await saveCurrentDeck(view);
+      }
+      const current = memberFor(owner.room, owner.currentUserId?.());
+      if (owner.room?.id !== roomId || !current || current.isHost || current.ready === ready) return;
+      return owner.socket.setReady(ready);
+    })()).finally(() => { view.readyPending = false; });
+  };
   state.onSetDeck = (deckNo) => reportRoomAction(owner, owner.socket.setDeck(deckNo));
   state.onSetRule = (value) => reportRoomAction(owner, owner.socket.setRule(value).then((room) => {
     // setRule 的 ack 已经带了最新房间；不要只等 snapshot，否则房间内联刷新会停留在旧规则。
@@ -236,16 +246,6 @@ function installStableRoomCallbacks(owner, view) {
   installDeckTabServerBridge(owner, view);
 }
 
-function roomMemberUi(member, fallbackId) {
-  return {
-    id: member?.userId ?? fallbackId,
-    name: member?.nickname || '玩家',
-    lv: member?.level ?? 1,
-    owner: Boolean(member?.isHost),
-    ready: Boolean(member?.ready),
-    avatar: '/sprites/cards/1.png',
-  };
-}
 
 function syncRoomStatusBar(view, root) {
   const roomEl = root?.querySelector?.('.game-room');
@@ -255,7 +255,7 @@ function syncRoomStatusBar(view, root) {
   const allReady = nonHost.length > 0 && readyCount === nonHost.length;
   let bar = roomEl.querySelector('.room-status-bar');
 
-  if (view._isOwner && !allReady) {
+  if (view._isOwner && nonHost.length && !allReady) {
     if (!bar) {
       bar = document.createElement('div');
       bar.className = 'room-status-bar';
@@ -301,8 +301,7 @@ function syncRoomInsideInPlace(owner, room) {
   owner.myTeam = me?.team ?? owner.myTeam;
 
   const members = room.members ?? [];
-  const blueMembers = members.filter((member) => member.team === 'blue');
-  const redMembers = members.filter((member) => member.team === 'red');
+
 
   view._roomId = room.id ?? view._roomId;
   view._myId = userId;
@@ -310,18 +309,7 @@ function syncRoomInsideInPlace(owner, room) {
   view._stageName = room.name || view._stageName;
   view._allowUnbalanced = Boolean(room.allowUnbalanced);
   view._randomMatch = Boolean(room.randomMatch);
-  view._members = blueMembers.map((member, index) => roomMemberUi(member, index + 1));
-  // Keep only real red-team members here. DeckSelectView._renderEnemy always
-  // renders three physical enemy slots and turns missing entries into the pink
-  // waiting/question cards. A fake "等待加入" member would instead create a
-  // broken NaN.png avatar and destroy the intended waiting-card presentation.
-  view._enemyPlayers = room.mode === 'pvp'
-    ? redMembers.map((member, index) => roomMemberUi(member, 200 + index))
-    : [];
-
-  if (!view._members.length && room.mode !== 'pvp') {
-    view._members = [roomMemberUi(me, 1)];
-  }
+  view._setRoomMembers(members);
 
   view._roomState = {
     ...(view._roomState ?? {}),
@@ -333,6 +321,7 @@ function syncRoomInsideInPlace(owner, room) {
     selectedDeckNo: me?.selectedDeckNo ?? 0,
     allowUnbalanced: Boolean(room.allowUnbalanced),
     randomMatch: Boolean(room.randomMatch),
+    match: room.match,
   };
   installStableRoomCallbacks(owner, view);
 
@@ -344,7 +333,10 @@ function syncRoomInsideInPlace(owner, room) {
   view._renderMembers?.(root);
   view._renderEnemy?.(root);
   view._updateReadyBtn?.(root);
+  view._renderMatch?.(root);
   syncRoomStatusBar(view, root);
+  const switchButton = root.querySelector('[data-team-switch]');
+  if (switchButton) switchButton.textContent = '切换阵营（当前' + (owner.myTeam === 'red' ? '红' : '蓝') + '）';
 
   const allowRule = root.querySelector('#allow-unbalanced');
   if (allowRule) allowRule.checked = Boolean(room.allowUnbalanced);

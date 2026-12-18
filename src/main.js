@@ -148,7 +148,7 @@ import { installBattleRuntimePerformance20260905 } from './battle/BattleRuntimeP
 // 2026-10-21：固定步长引擎的运动插值（移动单位/子弹按屏幕帧率平滑渲染）。
 import { installBattlePresentationInterpolation20261021 } from './battle/BattlePresentationInterpolation20261021.js';
 import { installGuildWarehouseGridPatch } from './ui/GuildWarehouseGridPatch.js';
-import { installAuctionGridPatch } from './ui/AuctionGridPatch.js';
+import './ui/EconomyGridUi.css';
 import { installSystemAnnouncementClient } from './ui/SystemAnnouncementClient.js';
 import { installCardLoreDetailPatch } from './ui/CardLoreDetailPatch.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
@@ -244,7 +244,7 @@ installBattleChatOverlay();
 // 2026-09-05 economy / announcement / loot completion patches.
 installBattleCraftMaterialDrops20260905();
 installGuildWarehouseGridPatch();
-installAuctionGridPatch();
+
 installSystemAnnouncementClient();
 installCardLoreDetailPatch();
 // 最终性能收口必须在全部战斗表现补丁之后：只限制纯视觉队列，不改变伤害/目标/技能语义。
@@ -263,6 +263,7 @@ import './ui/BattleRoomDetails20261029.css';
 import './ui/QuestReferenceDetails20261030.css';
 import './ui/CityReferenceDetails20261030.css';
 import './ui/TownUtilityPanels.css';
+import './ui/ForestScreens.css';
 // 2026-10-11 ：战斗内手牌卡槽要竖长方形（宽窄、高长）—— 见该模块头注释（为什么只能用内联样式）
 import { installBattleHandSlotShape20261011 } from './ui/BattleHandSlotShape20261011.js';
 // 2026-10-12：（临时）BOSS 战卡顿排查探针 —— 定位完成后删掉这一行与对应文件即可

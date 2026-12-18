@@ -1,3 +1,4 @@
+import { bindBattleCards } from '../domain/bindBattleCards.js';
 import craftRules from '../../src/data/craftRules.json' with { type: 'json' };
 import craftMaterials from '../../src/data/craftMaterials.json' with { type: 'json' };
 import { rollCardDna } from '../../src/core/CardDna.js';
@@ -26,6 +27,8 @@ export function attachBattleReport(battle, room) {
     isBot: Boolean(member.isBot), kills: 0, losses: 0, score: 0,
     honor: 0, exp: 0, items: [],
   }));
+  battle.carriedCards = new Map();
+  battle.startDeckNumbers = new Map([...room.members.values()].map(m => [Number(m.userId), Number(m.selectedDeckNo) || 0]));
   const byId = new Map(rows.map(row => [row.userId, row]));
   const report = battle.battleReport = {
     status: 'playing', mode: room.mode, winner: null, rows,
@@ -119,6 +122,11 @@ export function attachBattleReport(battle, room) {
 
 export async function settleBattleReport(conn, battle) {
   const report = battle.battleReport;
+  for (const row of report.rows) {
+    if (!row.isBot && row.userId > 0) {
+      await bindBattleCards(conn,row.userId,battle.carriedCards?.get(row.userId),battle.startDeckNumbers?.get(row.userId));
+    }
+  }
   const rows = report.rows.map(row => ({ ...row, items: row.items.map(item => ({ ...item })) }));
 
   // 2026-09-11：PVE 联机走冒险结算（金币/经验/首通/功勋/掉落，每人一份），

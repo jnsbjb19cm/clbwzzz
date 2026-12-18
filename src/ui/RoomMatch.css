@@ -1,0 +1,35 @@
+.game-room[data-mode="pvp"] .pvp-vacant::before,
+.game-room[data-mode="pvp"] .pvp-vacant::after { content:none!important }
+.game-room .pvp-vacant .pvp-waiting {
+  position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
+  font:900 clamp(16px,3.2vw,58px)/1 "Microsoft YaHei",sans-serif;
+  color:#bceaff;text-shadow:0 2px 0 #14557b,0 0 4px #064667;
+  background:radial-gradient(ellipse,#d0f7ff66,transparent 70%);
+}
+.game-room .pvp-vacant:is([id*="enemy"],.enemy-slot,.red-slot) .pvp-waiting {
+  color:#ffe1d5;text-shadow:0 2px 0 #a03624,0 0 4px #8f2110;
+}
+.game-room .member-info .ready-mark.seat-ready {
+  position:absolute!important;inset:auto -11% 8% auto!important;width:54%!important;
+  z-index:6;padding:.18em 0!important;transform:rotate(-38deg)!important;
+  background:linear-gradient(#fff482,#ffb51b 52%,#f68112)!important;
+  border-block:1px solid #a1580c!important;border-radius:0!important;
+  color:#893506!important;font:bold clamp(11px,1.1vw,21px)/1.2 SimSun,serif!important;
+  text-shadow:0 1px #fff498;text-align:center;box-shadow:0 2px 4px #45290070;
+}
+.game-room .room-match-layer {
+  position:absolute;inset:0;z-index:2000;display:grid;place-items:center;
+  background:#071e23a6;text-align:center;color:#ffdf87;font:bold clamp(14px,1.3vw,22px)/1.4 SimSun,serif;
+}
+.game-room .room-match-layer section {
+  width:min(360px,70vw);padding:1.1em;border-radius:12px;border:2px solid #d6af51;
+  background:linear-gradient(#284739,#0d251e);box-shadow:inset 0 0 0 3px #425c35,0 6px 22px #0007;
+}
+.game-room .room-match-layer[data-phase="waiting"] {pointer-events:none;background:none;place-items:center;top:10%}
+.game-room .room-match-layer[data-phase="waiting"] section {width:auto;background:#14100bbd;border:none;box-shadow:none}
+.room-match-layer p {color:#fff8da;font-size:.84em;margin:.65em 0}
+.room-match-layer button {padding:.35em 1.35em;background:linear-gradient(#fff4b1,#eda336);border:1px solid #935017;border-radius:20px;color:#5a2806;font:inherit;cursor:pointer}
+.match-track {height:12px;border-radius:9px;background:#081c17;border:1px solid #94ae67;overflow:hidden;margin:0 0 1em}
+.match-track i {display:block;width:32%;height:100%;background:linear-gradient(#fffbbb,#ffd32d,#f68719);border-radius:inherit;box-shadow:0 0 9px #ffd441;animation:match-sweep 1.1s ease-in-out infinite alternate}
+@keyframes match-sweep {to {transform:translateX(212.5%)}}
+@media(prefers-reduced-motion:reduce){.match-track i{animation:none;width:100%}}

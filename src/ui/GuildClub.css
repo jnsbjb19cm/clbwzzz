@@ -1,0 +1,99 @@
+/* Keep the item grids aligned to the same eight-column pitch at all game sizes. */
+body #app dialog.guild-vault {
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(94vw,144dvh);max-width:none;max-height:96dvh;
+  border:3px solid #43550d;border-radius:9px;background:radial-gradient(ellipse,#eff0a5,#acbf50 68%,#6e8817);color:#263506;
+  box-shadow:0 10px 28px #111a03aa,inset 0 0 0 2px #dedf8e;container-type:inline-size;overflow:visible;
+  &::backdrop {background:#091001a8}
+  & header {display:flex;align-items:center;gap:1em;height:4.35cqw;padding-left:2cqw;border-radius:6px 6px 0 0;background:linear-gradient(#efffc7,#aad678 16%,#779b1c 80%,#587209);box-shadow:0 2px 5px #354904aa;color:#fff23b;font:bold 2.55cqw/1 'Microsoft YaHei',sans-serif;-webkit-text-stroke:.29cqw #5d4207;paint-order:stroke fill;text-shadow:1px 2px 2px #42530a}
+  & header small {font-size:1.85cqw;color:#ffeb89}
+  & header button {margin-left:auto;width:4.2cqw;height:4.2cqw;display:grid;place-content:center;border:2px solid #9b400a;border-radius:.65cqw;background:linear-gradient(#ffcd93,#ef5332);color:#ffe623;font:bold 4cqw/.9 Arial;box-shadow:inset 0 0 4px #fff6aa;-webkit-text-stroke:.36cqw #733000;paint-order:stroke fill}
+  & main {display:grid;grid-template-columns:1fr 1fr;gap:.85cqw;padding:1.6cqw 1.1cqw 1.1cqw}
+  & .vault-side {box-sizing:border-box;height:54.3cqw;min-width:0;display:grid;padding:1cqw;border:2px solid #627513;border-radius:.7cqw;background:linear-gradient(110deg,#b5c560,#e2e69e 48%,#a5ba48);box-shadow:inset 0 0 1.2cqw #697b17,0 1px #f6f4b4}
+  & .personal {grid-template-rows:4.1cqw minmax(0,1fr) 8.6cqw}
+  & nav {display:flex;gap:.9cqw;align-items:start}
+  & nav small {margin-left:auto;font:bold 1.3cqw/2.2 'Microsoft YaHei';color:#52621a}
+  & :is(nav,.vault-controls,main>section:not(.vault-side)) button {font:bold 1.55cqw/1.7 'Microsoft YaHei',sans-serif;color:#eff8b3;text-shadow:1px 1px 2px #273407;background:linear-gradient(#bad16b,#748e20);border:2px solid #738321;border-radius:.5cqw;padding:0 1.05cqw;box-shadow:inset 0 1px #f3fcbc}
+  & nav button[aria-pressed=true] {color:white;border-color:#fff9b2;background:linear-gradient(#8cb747,#476e10);box-shadow:0 0 4px #fff7b5}
+  & .vault-grid {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:5.5cqw;align-content:space-between;row-gap:.54cqw;column-gap:.29cqw;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#73921e #ced97f}
+  & .vault-grid .bag-slot {box-sizing:border-box;position:relative;display:grid;place-items:center;align-self:center;min-width:0;min-height:0;width:100%;height:auto;aspect-ratio:1;margin:0;padding:0;border:1px solid #dce19a;border-radius:0;box-shadow:inset 2px 3px 5px #2d3e03,inset -1px -1px 2px #abc046;background:#718810;overflow:hidden;container-type:inline-size}
+  & .bag-slot:is(:hover,:focus-visible,.selected):not(.empty){outline:2px solid #ffe441;outline-offset:-2px;z-index:1;filter:brightness(1.14)}
+  & .bag-slot[data-bound=true]::after {content:'绑';position:absolute;left:0;top:0;padding:0 .18em;background:#912716ed;color:white;font:bold 21cqw/1.3 'Microsoft YaHei'}
+  & [data-item-icon]{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%) scale(calc(100cqw / 48px));pointer-events:none}
+  & .count {position:absolute;bottom:0;right:4%;font:bold 26cqw/1.2 Georgia,serif;color:white;-webkit-text-stroke:4cqw #151605;paint-order:stroke fill;text-shadow:1px 1px 2px #000}
+  & .name {display:none}
+  & .vault-grid .bag-slot.empty {opacity:1!important;filter:none!important;background:#748a11!important}
+  & .vault-grid .bag-slot.empty::after{content:none}
+  & #guild-storage-grid .bag-slot.empty {background:#555!important;box-shadow:inset 2px 3px 5px #252525}
+  & .vault-controls {align-self:end;position:relative;font-size:1.28cqw;min-width:0}
+  & .vault-wallet {display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw;margin-bottom:.55cqw}
+  & .vault-wallet .wallet-gem {grid-column:1}
+  & .vault-wallet .wallet-gold {grid-column:3}
+  & .vault-wallet span {background:#ecedb0;box-shadow:inset 1px 2px 4px #718423;padding:.35cqw .55cqw;border-radius:.25cqw;text-align:center;color:#655322}
+  & .vault-wallet b{margin-left:.5em;color:#212300}
+  & .vault-guide {text-align:center;font-weight:bold;line-height:2.7;background:#668617;color:#fcffd8;border-radius:.38cqw;box-shadow:inset 0 2px 5px #465806}
+  & .vault-guide button{font-size:1.15cqw;margin-left:.5em}
+  & .vault-wallet span::before{content:'';display:inline-block;width:1.4em;height:1.25em;vertical-align:middle;margin-right:.3em;background:center/contain no-repeat}
+  & .vault-wallet .wallet-gem::before{background-image:url('../../resources/img/activity-icon-diamond.png')}
+  & .vault-wallet .wallet-gold::before{background-image:url('../../resources/img/activity-icon-gold.png')}
+  & .vault-wallet .wallet-coupon::before{width:1em;height:.75em;transform:rotate(-23deg);border:1px solid #803874;background:linear-gradient(90deg,#e787ae,#fff7ef,#d863a1)}
+  & :is(header,button,.vault-side,.vault-grid .count,nav small){font-family:SimSun,'宋体','Songti SC',serif!important}
+  & main>section:not(.vault-side){grid-column:1/-1;padding:3cqw;text-align:center}
+  & button:enabled:hover {filter:brightness(1.09)}
+}
+
+body #app .reference-guild-screen:has(.club-board) {
+  isolation:isolate;
+  box-sizing:border-box;height:100dvh;min-height:0;padding:.55vw;gap:.4vw;grid-template-rows:6.2% minmax(0,1fr) 30.5%;background:linear-gradient(100deg,#536814,#d6dc89 45%,#778d1d)!important;
+  & .reference-guild-title {margin:0;padding:0 1vw;box-shadow:inset 0 1px 3px #f5fccc;border-radius:7px;background:linear-gradient(#667c30,#354909)!important}
+  & .reference-guild-title h2 {font-size:clamp(19px,3.9dvh,36px)}
+  & .reference-guild-title>button{height:88%;width:auto;aspect-ratio:1;line-height:.8;font-size:3.9dvh;right:3px}
+  & #guild-main {background:none!important;border:0!important;padding:0!important;overflow:hidden;gap:.3vw}
+  & .club-board {color:#fff186;text-shadow:0 1px 2px #442b00;font-size:clamp(13px,1.45vw,28px);font-weight:900}
+  & .club-board>:is(header,section) {display:flex;align-items:center;gap:1.25vw;background:linear-gradient(#e7fabc,#9cbd44 50%,#70891c);padding:.35vw 1vw;border:1px solid #546c0d;box-shadow:inset 0 1px #f7ffda;border-radius:5px;justify-content:space-between}
+  & .club-board>header {background:linear-gradient(#8ba933,#607d12);font-size:1.17em}
+  & .club-board :is(strong,span) {display:flex;align-items:center;gap:.65vw;min-width:0;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.18em #63420b}
+  & .club-board strong b {display:grid;place-content:center;background:linear-gradient(#ffec82,#f79107);width:1.55em;aspect-ratio:1;clip-path:polygon(50% 0,65% 24%,100% 31%,81% 60%,84% 99%,50% 83%,13% 99%,18% 60%,0 31%,33% 26%);color:#fff3ac}
+  & .club-board em {background:#e4edbe;box-shadow:inset 1px 2px 4px #566525aa,0 1px #f2fc96;overflow:hidden;text-overflow:ellipsis;border-radius:4px;color:#384711;padding:.16em .8em;min-width:2em;text-align:center;font:600 .93em/1.3 'Microsoft YaHei',sans-serif;-webkit-text-stroke:0;text-shadow:none}
+  & :is(.club-board,.reference-guild-notice) button {border:1px solid #3e5a17;border-radius:6px;padding:.19em .8em;color:#fffdd4;font:bold clamp(13px,1.28vw,23px)/1.45 'Microsoft YaHei',sans-serif;background:linear-gradient(#a6cd49,#638011);box-shadow:inset 0 1px 2px #fffbce,0 1px 2px #31400477;text-shadow:0 1px 2px #273905}
+  & #guild-leave-btn {background:linear-gradient(#ffa671,#c84822)}
+  & #guild-upgrade-btn{background:linear-gradient(#ffe77d,#eb9221);color:#532d00;text-shadow:0 1px #fff6b6}
+  & .reference-guild-layout {grid-template-columns:minmax(0,69fr) minmax(0,31fr);gap:.42vw}
+  & .reference-guild-members {background:linear-gradient(90deg,#a2b94c,#d1db83 48%,#afc052);padding:0;border:3px solid #62761b;box-shadow:inset 0 0 1vw #6d810c}
+  & .town-filterbar {background:#82992b;display:flex;align-items:center;gap:1vw;padding:.25vw .8vw;margin:0;white-space:nowrap;color:#fffcd3;font-size:clamp(13px,1.26vw,23px)}
+  & .town-filterbar input[type=search] {flex:1;min-width:0;height:clamp(26px,2.35vw,44px);background:#f0f6cf!important;color:#394517!important;border-color:#5c7317}
+  & .reference-guild-table-scroll {overflow:auto;scrollbar-width:thin;scrollbar-color:#708a1e #c5da70}
+  & .reference-guild-members table {font-size:clamp(13px,1.36vw,24px)}
+  & .reference-guild-members th {background:linear-gradient(#dbf7b1,#85ad28 55%,#597810);padding:.31em .4em;color:white;text-shadow:0 1px 1px #324503;z-index:1;paint-order:stroke fill;-webkit-text-stroke:.2em #374906;border-right:1px solid #70862d}
+  & .reference-guild-members td {border:0;border-right:1px solid #71832377;padding:.26em .4em;color:#293407}
+  & .reference-guild-members td:nth-child(3) {font:bold 1.12em Georgia;color:#ffdc5d;paint-order:stroke fill;-webkit-text-stroke:.2em #4a3008;text-shadow:0 2px 1px #241c0c}
+  & .reference-guild-members tbody tr:nth-child(even){background:#859c2a2b}
+  & .reference-guild-members tbody tr:hover{background:#f2f6a4}
+  & .reference-guild-notice {display:flex;flex-direction:column;gap:.3vw;min-height:0;background:#526413!important;border:3px solid #526413!important;padding:0!important;border-radius:7px}
+  & .guild-notice-bar {display:flex;gap:3px;padding:0;background:transparent;margin:0;justify-content:start}
+  & .guild-notice-bar button {font-size:clamp(15px,1.7vw,30px);border-radius:7px 7px 0 0;color:#c8dc86}
+  & .guild-notice-bar button[aria-pressed=true] {background:linear-gradient(#e8f5b8,#8cb32d);color:#ffe56c;-webkit-text-stroke:.17em #774306;paint-order:stroke fill}
+  & .club-paper:not([hidden]){box-sizing:border-box;flex:1;min-height:0;overflow:auto;background:radial-gradient(ellipse,#fff7d9,#ffe8b9 72%,#e7b373);box-shadow:inset 0 0 1vw #b56932;border:2px solid #aa762f;border-radius:5px 24px 5px 20px;padding:1vw;display:flex;flex-direction:column;font-size:clamp(14px,1.42vw,26px)}
+  & .club-paper p {margin:0 0 .6em;font-size:inherit;line-height:1.64;color:#4b310f!important}
+  & .club-paper [data-notice-body] {background:none;border:0;padding:0;box-shadow:none}
+  & .club-paper [data-edit-notice]{order:1;align-self:center;margin-top:auto}
+  & .reference-guild-footer {gap:.7vw;grid-template-columns:48% minmax(0,1fr);grid-template-rows:minmax(0,1fr) 26%;row-gap:.5vw}
+  & .reference-guild-footer .classic-chat {height:100%!important;grid-row:1/3;min-height:0;background:linear-gradient(#c4d681,#dde7aa)!important;border:3px solid #6c8227!important}
+  & .reference-guild-navigation {grid-template-columns:repeat(6,minmax(0,1fr));align-content:stretch;gap:.26vw}
+  & .reference-guild-navigation button{padding:0;border:1px solid #617525;height:100%;font-size:clamp(12px,1.32vw,22px)}
+  & .club-facilities {display:grid;grid-template-columns:repeat(4,1fr);gap:.9vw;min-height:0}
+  & .club-facilities button {display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;overflow:hidden;gap:.35dvh;padding:0;color:#ffe985;border-radius:1vw;border:2px solid #5b591b;box-shadow:inset 0 3px 5px #ffffce,inset 0 -5px 8px #49140054,0 2px 3px #2d350b70;background:linear-gradient(#fff3a9,#ee9d20 38%,#df650d);font:bold min(2vw,4dvh)/1.35 'Microsoft YaHei';paint-order:stroke fill;-webkit-text-stroke:.2em #6e3403;text-shadow:0 3px 2px #572603}
+  & .club-facilities button:nth-child(2){background:linear-gradient(#ffdeed,#c95088 40%,#9c3670)}
+  & .club-facilities button:nth-child(3){background:linear-gradient(#e3fbd0,#41af5a 40%,#118448)}
+  & .club-facilities button:nth-child(4){background:linear-gradient(#bbf2ff,#159bde 40%,#0167ae)}
+  & .club-facilities :is(svg,img){width:76%;height:59%;object-fit:contain;filter:drop-shadow(1px 3px 2px #41230266);pointer-events:none}
+  & button:enabled:hover{filter:brightness(1.1)}
+  & .reference-guild-members:not(:has([data-guild-role-change])) :is(td,th):last-child{display:none}
+}
+@media(max-width:900px){body #app .reference-guild-screen:has(.club-board){
+  & .club-board>:is(header,section){gap:.4vw;flex-wrap:wrap}
+  & .club-board em{padding:.14em .35em;max-width:20vw}
+  & .guild-notice-bar button{font-size:13px;padding:.24em .48em}
+  & .reference-guild-members td{padding:.2em}
+  & #guild-main{overflow:auto}
+  & .reference-guild-layout{min-height:210px}
+}}

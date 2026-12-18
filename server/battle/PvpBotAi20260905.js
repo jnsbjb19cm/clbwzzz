@@ -1,7 +1,9 @@
 import { TALENT_NODES, calculateTalentBonus, getTalentPointBudget } from '../../src/core/TalentRegistry.js';
+import { getMoveColPerSec, getUnitMoveBucket } from '../../src/battle/BattleConfig.js';
+import { getSkillResolutionDelay } from '../../src/battle/SkillAnimationConfig.js';
 import { PvpBattle } from './PvpBattle.js';
 import { getCardTraits } from '../../src/core/CardTraitRegistry.js';
-import { DEFAULT_SKILL_LOADOUT, getSkillEffect, getSkillMpCost } from '../../src/core/SkillRegistry.js';
+import { DEFAULT_SKILL_LOADOUT, HERO_MP_REGEN, getSkillEffect, getSkillMpCost } from '../../src/core/SkillRegistry.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpBotAi20260905');
 const BOT_DECK_IDS = Object.freeze([1, 2, 3, 4, 5, 6, 8, 9, 11, 15, 17, 19, 20, 21, 22, 25, 26, 30, 31, 32, 33, 35, 36, 37, 38]);
@@ -20,7 +22,7 @@ const BOT_ARCHETYPES = Object.freeze([
   {
     key: 'rush',
     label: '速攻压制',
-    deckIds: [3, 5, 6, 8, 4, 22, 30, 31],
+    deckIds: [3, 5, 6, 8, 9, 22, 30, 31],
     roleTargets: { guard: 0, ranged: 1, support: 1, moving: 5 },
     skillIds: [526, 537, 541],
     talentNodeIds: ['thunder_arrow', 'firebird', 'war_cry', 'passive_will', 'passive_slay'],
@@ -30,8 +32,8 @@ const BOT_ARCHETYPES = Object.freeze([
     label: '重装攻城',
     deckIds: [2, 21, 9, 20, 25, 27, 35, 22],
     roleTargets: { guard: 2, ranged: 3, support: 1, moving: 2 },
-    skillIds: [506, 517, 518],
-    talentNodeIds: ['lightning_hammer', 'meteor_rain', 'guardian_shield', 'passive_strong', 'passive_gamble'],
+    skillIds: [506, 537, 517, 518],
+    talentNodeIds: ['lightning_hammer', 'firebird', 'meteor_rain', 'guardian_shield', 'passive_strong', 'passive_gamble'],
   },
   {
     key: 'control',
@@ -44,7 +46,7 @@ const BOT_ARCHETYPES = Object.freeze([
   {
     key: 'balanced',
     label: '均衡推进',
-    deckIds: [2, 8, 4, 17, 21, 22, 30, 36],
+    deckIds: [2, 8, 4, 20, 21, 22, 30, 36],
     roleTargets: { guard: 2, ranged: 2, support: 2, moving: 2 },
     skillIds: [506, 559, 537],
     talentNodeIds: ['lightning_hammer', 'sacred_revival', 'firebird', 'passive_will', 'passive_strong'],
@@ -121,7 +123,7 @@ function stateFor(battle, userId) {
       archetype: botArchetypeFor(battle, userId),
       deckIds: [...botArchetypeFor(battle, userId).deckIds],
       roleTargets: {...botArchetypeFor(battle, userId).roleTargets},
-      formationLaneCursor: 0,
+      formationLaneCursor: Math.floor(Math.random() * 5),
       formationRole: null,
     });
   }
@@ -145,28 +147,30 @@ function ownEngineSide(team) {
 function laneStats(battle, team, lane) {
   const ownSide = ownEngineSide(team);
   const enemySide = ownSide === 'player' ? 'enemy' : 'player';
-  const own = (battle.engine.units ?? []).filter((u) => u.alive && u.lane === lane && u.team === ownSide);
-  const enemy = (battle.engine.units ?? []).filter((u) => u.alive && u.lane === lane && u.team === enemySide);
+  const own = (battle.engine.units ?? []).filter((u) => u.alive && !u.pvpNeutral && u.lane === lane && u.team === ownSide);
+  const enemy = (battle.engine.units ?? []).filter((u) => u.alive && !u.pvpNeutral && u.lane === lane && u.team === enemySide);
   const ownMovable = own.filter((u) => u.isMovable?.()).length;
-  const ownFixed = own.length - ownMovable;
-  const enemyMovable = enemy.filter((u) => u.isMovable?.()).length;
-  const enemyNearBase = enemy.filter((u) => {
-    const col = Number(u.col) || 0;
-    return team === 'blue' ? col <= 4.5 : col >= 6.5;
-  }).length;
+  const invaders = enemy.filter(u => isInvader(u, team));
+  const enemyNearBase = invaders.length;
+  // 能在敌军和基地之间接战、且不至于一击倒下，才算这一路有人守。
+  const covered = u => own.some(ally => distanceToBase(ally, team) <= distanceToBase(u, team)
+    && ally.hp > u.atk && (battle.engine.blocksMovement(ally, u)
+      || (ally.atk > 0 && !ally.isLowTarget() && battle.engine.canUnitHitTargetLayer(ally, u))));
+  const exposed = invaders.filter(u => !covered(u));
+  const approaching = enemy.filter(u => u.isMovable() && !isInvader(u, team)
+    && distanceToBase(u, team) <= 6.5 && !covered(u));
   return {
     own,
     enemy,
     ownMovable,
-    ownFixed,
-    enemyMovable,
     enemyNearBase,
+    exposed, approaching,
   };
 }
 
 function hasBaseThreat(battle, team) {
-  return Array.from({ length: 5 }, (_, lane) => laneStats(battle, team, lane))
-    .some(stats => stats.enemyNearBase > 0);
+  const opponent = team === 'blue' ? 'enemy' : 'player';
+  return battle.engine.units.some(u => u.alive && !u.pvpNeutral && u.team === opponent && isInvader(u, team));
 }
 
 function deploymentReadyAt(battle, userId, state) {
@@ -241,8 +245,7 @@ function chooseDeployment(battle, userId, state) {
     const card = battle.db.getById(Number(unit.cardId));
     roleCounts[botRoleOf(card)] += 1;
   }
-  // 按角色成批放置：先补完一类角色，再换下一类；每类从同一路开始，
-  // 这样同类卡会落在同一列，形成整齐的纵向阵型。
+  // 角色配额只用于平稳铺场，反制窗口优先按敌方攻击方式选卡。
   const roleOrder = ['guard', 'ranged', 'moving', 'support'];
   const roleAtTarget = (role) => Number(roleCounts[role] || 0) >= Number(state.roleTargets?.[role] ?? 1);
   const preferredRole = roleOrder.find((role) => !roleAtTarget(role))
@@ -253,9 +256,17 @@ function chooseDeployment(battle, userId, state) {
     const stats = laneStats(battle, team, lane);
     const flying = stats.enemy.filter(u => u.isFlying?.()).length;
     const wounded = stats.own.filter(u => u.hp < u.maxHp * 0.65).length;
-    const defenders = stats.own.filter(u => u.atkStyle === 1).length;
+    const defenders = stats.own.filter(u => u.isProtector() || getCardTraits(u.cardId)?.blockProjectiles).length;
+    const straightShots = stats.enemy.filter(u => u.atk > 0 && u.atkStyle === 2 && !u.isParabola()).length;
+    const needsBlock = !defenders && straightShots > 0 && !stats.own.some(u => getCardTraits(u.cardId)?.projectileReflectChance);
+    const groundRush = stats.approaching.some(u => !u.isFlying());
     const supports = stats.own.filter(u => !u.isMovable?.() && u.atkStyle !== 1).length;
-    const threats = stats.enemy.reduce((n, u) => n + Math.max(0, Number(u.atk) || 0), 0);
+    const airCovered = stats.own.some(u => u.atk > 0 && (u.isFlying() || getCardTraits(u.cardId)?.antiAir));
+    const nearest = Math.min(...stats.enemy.map(u => distanceToBase(u, team)));
+    const frontOpen = !stats.enemy.some(u => u.atk > 0 || u.isProtector?.());
+    // 队友刚补过的空路不再跟牌，敌人逼近时解除这个限制。
+    const lastCover = battle.__botLaneCover?.get(team + ':' + lane);
+    const justCovered = !stats.enemy.length && lastCover && lastCover.by !== userId && now - lastCover.at < 4;
     const laneRoles = stats.own.map((unit) => botRoleOf(battle.db.getById(Number(unit.cardId))));
     for (const card of legal) {
       const traits = getCardTraits(card.id) || {};
@@ -271,20 +282,22 @@ function chooseDeployment(battle, userId, state) {
       if (sameCardCount >= 2) continue;
       const pumpkinIsSituational = Number(card.id) === 9;
       if (pumpkinIsSituational && flying === 0 && sameCardCount >= 1) continue;
-      if (guard && !urgent && roleCounts.guard >= (state.roleTargets?.guard ?? 1)) continue;
+      if (guard && !urgent && !groundRush && !needsBlock && roleCounts.guard >= (state.roleTargets?.guard ?? 1)) continue;
       if (healer && supports >= 1 && !urgent) continue;
-      if (healer && wounded < 1 && !urgent) continue;
-      if (!urgent && personalUnits.length >= 2 && ((cost.sun > 0 && resource.sun - cost.sun < 2) || (cost.food > 0 && resource.food - cost.food < 2))) continue;
+      if (healer && wounded < 1) continue;
+      const needCounter = urgent || groundRush || needsBlock || (flying && !airCovered);
+      if (!needCounter && personalUnits.length >= 2 && ((cost.sun > 0 && resource.sun - cost.sun < 2) || (cost.food > 0 && resource.food - cost.food < 2))) continue;
       let score = stats.enemyNearBase * 8 + stats.enemy.length * 2 - stats.own.length * 1.2;
       // 保证人机也会按正常比例放怪物卡：当前怪物卡占比低于约 1/3 时提高选择权重。
-      if (isMonsterCard(card) && state.monsterDeployCount < Math.max(1, Math.floor((state.deployCount + 1) / 3))) {
+      if (!needCounter && isMonsterCard(card) && state.monsterDeployCount < Math.max(1, Math.floor((state.deployCount + 1) / 3))) {
         score += 28;
       }
       const roleTarget = Number(state.roleTargets?.[role] ?? 1);
       const roleCount = Number(roleCounts[role] || 0);
-      if (role === preferredRole) score += 34;
-      if (roleCount < roleTarget) score += (roleTarget - roleCount) * 15;
-      else score -= (roleCount - roleTarget + 1) * 12;
+      // 阵型仅作常规铺场偏好，优先解决当前的缺口。
+      if (!needCounter && role === preferredRole) score += stats.enemy.length ? 14 : 28;
+      if (justCovered) score -= 25;
+      if (!needCounter) score += roleCount < roleTarget ? (roleTarget - roleCount) * 15 : -(roleCount - roleTarget + 1) * 12;
       if (sameCardCount) score -= 9;
       // 新卡优先铺到还没人守的路；同一路过多单位不再加钱。
       score -= Math.max(0, Number(state.laneDeployCount[lane] || 0)) * 2.2;
@@ -295,9 +308,11 @@ function chooseDeployment(battle, userId, state) {
       if (role === 'ranged' && laneRoles.includes('guard')) score += 7;
       if (role === 'ranged' && stats.own.length && !laneRoles.includes('guard')) score -= 5;
       if (role === 'support' && laneRoles.includes('ranged')) score += 4;
-      // 固定路线优先：先补当前列，再依次换到下一行，形成可观赏的整列阵型。
+      // 阵型轮换只作平局参考，进攻优先尝试防守薄弱的路线。
       const laneCursor = Number(state.formationLaneCursor || 0);
-      if (lane === laneCursor) score += 24;
+      if (movable && frontOpen && stats.ownMovable === 0) score += 15;
+      if (movable && !frontOpen && stats.enemy.length > stats.own.length + 1 && !urgent) score -= 12;
+      if (lane === laneCursor) score += 4;
       else score -= Math.min(4, (lane - laneCursor + 5) % 5) * 2;
       // 南瓜投手只在敌方有飞行单位时才是优先对空选择，平时不要一直刷。
       if (pumpkinIsSituational) score += flying > 0 ? 18 : -28;
@@ -307,27 +322,45 @@ function chooseDeployment(battle, userId, state) {
       if (guard && !defenders) score += supports ? 18 : 8;
       if (!movable && !guard && !supports) score += defenders ? 22 : 6;
       if (movable) score += personalMoving < 2 ? 14 : 7;
-      else if (personalFixed >= 3 && !urgent) score -= 35;
+      else if (personalFixed >= 3 && !needCounter) score -= 35;
       if (!movable && !guard && supports >= 2) score -= 25;
-      if (flying) score += antiAir ? 12 + flying * 3 : -8;
+      // 未到家门口就按路线布防。已有盾时接后排，避免队友在同一路反复补盾。
+      if (flying && !airCovered) score += antiAir ? 130 + flying * 4 : -12;
+      if (needsBlock && !urgent) {
+        if (traits.projectileReflectChance || traits.blockProjectiles) score += 102 + 5 * straightShots;
+        else if (guard) score += 42;
+      }
+      if (groundRush) {
+        if (guard || traits.freezeMeleeSec) score += 125;
+        else if (traits.slowSec || (movable && card.atk > 0)) score += 95;
+        else if (card.atk > 0 && !traits.contactThorns) score += 70;
+      }
+      if (defenders && !supports && role === 'ranged' && stats.enemy.length) score += 55;
+      if (stats.enemy.length >= 2 && (card.id === 25 || card.id === 54)) score += 26;
       if (urgent) {
-        score += 100;
+        score += (stats.exposed.length ? 150 : 35) + Math.max(0, 5 - nearest) * 10;
+        if (stats.exposed.length && !flying && (guard || traits.freezeMeleeSec)) score += 60;
+        if (!stats.exposed.length && defenders && role === 'ranged') score += 32;
+        if (!stats.exposed.length && guard) score -= 80;
         // 家门口先解当前威胁，不能被移动卡配比挤掉对空或近身防守。
         if (flying) score += antiAir ? 30 : -35;
         else if (guard && !defenders) score += 18;
         else if (Number(card.atk) > 0) score += 12;
         if (healer) score -= 30;
       }
-      if (guard && flying && !threats) score -= 12;
+      if (guard && flying === stats.enemy.length && flying > 0) score -= 24;
       if (healer) score += wounded >= 2 ? wounded * 5 : -6;
       if (traits.doubleVsDefender && stats.enemy.some(u => u.atkStyle === 1)) score += 8;
-      if (card.id === 25 && stats.enemy.length >= 3) score += 7;
+      if (traits.slowSec && stats.exposed.length && !guard) score += 14;
       score += Math.min(4, Number(card.atk || 0) / 8) - (cost.sun + cost.food) * 0.06;
-      score += Math.random() * 1.5;
+      // 局势平缓时允许不同的近似选择，危急或需要对空时保留最佳解。
+      if (!urgent && !flying) score += Math.random() * 7;
       for (const [index, col] of candidateCols(team, movable, guard, stats, role).entries()) {
-        // 所有类型都优先选空格，避免把远程/静态卡塞到已有单位格上造成无效放卡。
-        if ((battle.engine.getUnitsAt?.(lane, col) || []).some(u => u.alive && !u.pvpNeutral)) continue;
-        choices.push({ card, lane, col, score: score - index });
+        // 被突破时允许同格拦截，固定卡仍受实际占格限制。
+        const occupants = battle.engine.getUnitsAt(lane, col).filter(u => u.alive && !u.pvpNeutral);
+        if (!movable && occupants.some(u => !u.isMovable())) continue;
+        const crowding = occupants.length && !urgent ? 8 : 0;
+        choices.push({ card, lane, col, score: score - index - crowding });
       }
     }
   }
@@ -339,127 +372,326 @@ function strategicThreat(unit) {
   return (Number(unit.quality) >= 5 ? 16 : 0) + Math.min(20, Math.max(0, Number(unit.atk) - 20));
 }
 
-function trySmartSkill(battle, member, state) {
-  if (member.botDifficulty !== 'advanced') return;
-  const now = battle.engine.time;
-  if (now < state.startedAt || now < (state.skillThinkAt || 0)) return;
-  state.skillThinkAt = now + 1.1;
-  const userId = Number(member.userId);
-  const team = teamOfMember(battle, userId);
-  const lanes = Array.from({ length: 5 }, (_, lane) => laneStats(battle, team, lane));
-  const enemies = lanes.flatMap(l => l.enemy);
-  const own = lanes.flatMap(l => l.own);
-  const danger = lanes.reduce((n, l) => n + l.enemyNearBase, 0);
-  const hp = team === 'blue' ? battle.engine.heroHp : battle.engine.enemyHeroHp;
-  const maxHp = team === 'blue' ? battle.engine.heroMaxHp : battle.engine.enemyHeroMaxHp;
-  const skills = battle.skillStateOf(userId);
-  if (skills.pending.length || now < (state.skillReadyAt || 0) || now < (battle.__botTeamSkillReadyAt?.get(team) || 0)) return;
-  // 只预留最高的一发保命技能，不能把 503/504 的 MP 相加后永远不敢放技能。
-  const reserve = Math.max(35, ...[503, 504]
-    .filter(id => skills.loadout.includes(id))
-    .map(id => getSkillMpCost(battle.db.getById(id), skills.mpDiscounts, skills)));
-  battle.__botEffectUntil ??= new Map();
-  const emergency = danger > 0 && hp < maxHp * 0.25;
-  if (state.deployCount === 0 && !emergency) return;
-  // 开局先出牌和建立阵型，前 20 秒没有基地急救时不空放技能。
-  if (now < (Number(state.startedAt) || 0) + 20 && !emergency) return;
-  battle.__botFocusUntil ??= new Map();
-  const alliedCasts = [...battle.skillStates.values()].flatMap(skill => skill.pending ?? []).filter(cast => cast.team === team);
-  const alreadyCovered = unit => alliedCasts.some(cast => {
-    const effect = cast.effect;
-    if (Number(effect?.damage) < unit.hp || !Number(effect?.damage)) return false;
-    if (['damage_all_enemies', 'firebird'].includes(effect.kind)) return true;
-    if (!effect.needsTarget || !cast.target) return false;
-    if (effect.kind === 'row_damage') return unit.lane === cast.target.lane;
-    return Math.abs(unit.lane - cast.target.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
-      && Math.abs(unit.col - cast.target.col) <= Math.max(0.55, effect.radiusCol ?? effect.radius ?? 0);
+// 只根据当前可见的阵线决策。红蓝队都用离己方基地的距离评估突破风险。
+function distanceToBase(unit, team) {
+  return team === 'blue' ? unit.col : 11 - unit.col;
+}
+
+function isInvader(unit, team) {
+  return unit.attackingBase || (unit.isMovable() && distanceToBase(unit, team) <= 4.5);
+}
+
+function impactColumn(engine, unit, delay) {
+  const col = engine.getUnitGridCol(unit);
+  if (!delay || !unit.isMovable() || unit.attackingBase) return col;
+  const dir = engine.getMoveDir(unit);
+  // 攻击结束后旧的锁定坐标仍可能保留，只有未播完的时间会影响移动。
+  const heldUntil = Math.max(engine.time, unit.stunnedUntil || 0, unit.frozenUntil || 0, unit._attackAnimUntil || 0);
+  const travelTime = engine.time + delay - heldUntil;
+  if (travelTime <= 0 || engine.hasBlockingEnemyInCell(unit, col)
+      || engine.hasBlockingEnemyInCell(unit, col + dir)) return col;
+  const slowed = Math.min(travelTime, Math.max(0, (unit.slowedUntil || 0) - heldUntil));
+  const speed = getMoveColPerSec(getUnitMoveBucket(unit)) * engine.getMoveSpeedMult(unit);
+  const travel = speed * (travelTime - slowed + slowed * (unit.slowMoveFactor ?? 0.45));
+  return engine.getUnitGridCol({ col: unit.col + dir * travel });
+}
+
+const BOARD_DAMAGE = new Set(['firebird', 'damage_all_enemies', 'fatal_curse', 'thunderstorm']);
+
+function coversUnit(effect, target, lane, col) {
+  if (BOARD_DAMAGE.has(effect.kind)) return true;
+  if (!target) return false;
+  if (effect.kind === 'row_damage') return lane === target.lane;
+  if (effect.kind === 'fire_wall') return col === target.col;
+  return Math.abs(lane - target.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
+    && Math.abs(col - target.col) <= (effect.radiusCol ?? effect.radius ?? 0);
+}
+
+// 以满血普通射手为一份战力。残血不按满编算，重装、治疗和高攻单位权重稍高。
+function fieldStrength(unit, hp) {
+  if (unit.atk <= 0 && unit.viewType !== 4) return 0;
+  const health = Math.min(1, hp / Math.max(1, unit.maxHp));
+  const weight = 1 + Math.min(0.6, Math.max(0, unit.atk - 7) / 20
+    + Math.max(0, unit.quality - 1) * 0.12);
+  return health * weight;
+}
+
+function readFront(battle, team, teamSize) {
+  const engine = battle.engine;
+  const now = engine.time;
+  const lanes = Array.from({length: 5}, (_, lane) => laneStats(battle, team, lane));
+  const own = lanes.flatMap(lane => lane.own);
+  const pending = [...battle.skillStates.values()].flatMap(s => s.pending)
+    .filter(cast => cast.team === team && cast.effect?.damage > 0);
+  const remainingHp = new Map();
+  const exposed = new Set(lanes.flatMap(lane => lane.exposed));
+  const enemies = lanes.flatMap(lane => lane.enemy).filter(unit => {
+    if (unit.invulnUntil > now || unit.isTunnelProtected?.()) return false;
+    // 队友的在途技能已足以击杀时，省下这次出手。
+    let remaining = unit.hp;
+    for (const cast of pending) {
+      const col = impactColumn(engine, unit, Math.max(0, cast.applyAt - now));
+      if (coversUnit(cast.effect, cast.target, unit.lane, col)) remaining -= cast.effect.damage;
+    }
+    if (remaining <= 0) return false;
+    remainingHp.set(unit, remaining);
+    return true;
   });
-  const focusAvailable = unit => !(unit.invulnUntil > now) && !alreadyCovered(unit)
-    && now >= (battle.__botFocusUntil.get(team + ':' + unit.uid) || 0);
-  const candidates = [];
-  for (const skillId of skills.loadout.filter(Boolean)) {
-    const effect = getSkillEffect(skillId), card = battle.db.getById(skillId);
-    if (!effect || !card || (skills.cooldowns[skillId] || 0) > 0) continue;
-    const mpCost = getSkillMpCost(card, skills.mpDiscounts, skills);
-    if (skills.mp < mpCost) continue;
-    if ((!emergency && skills.mp - mpCost < reserve) || now < (battle.__botEffectUntil.get(team + ':' + effect.kind) || 0)) continue;
-    let score = 0, target = null, focusUid = null;
-    if (effect.kind === 'heal_hero' && ((hp < maxHp * 0.72 && maxHp - hp >= effect.amount * 0.55) || emergency)) score = 20 + danger;
-    if (effect.kind === 'freeze_all_enemies' && (danger >= 2 || (enemies.length >= 5 && own.length >= 2) || (own.length >= 1 && enemies.some(u => strategicThreat(u) >= 50 && focusAvailable(u)))) && enemies.some(u => !(u.frozenUntil > now))) score = 12 + danger;
-    if (['buff_max_hp', 'buff_atk_allies', 'buff_as_ms'].includes(effect.kind)
-      && own.filter(u => u.atk > 0 && enemies.some(e => e.lane === u.lane && Math.abs(e.col - u.col) < 3)).length >= 2) score = 8;
-    if (effect.kind === 'base_invulnerable' && emergency) score = 28;
-    if (effect.kind === 'invuln_all_allies' && own.filter(u => u.hp < u.maxHp * 0.5).length >= 2 && danger) score = 16;
-    if (effect.kind === 'enemy_hero_damage' && (team === 'blue' ? battle.engine.enemyHeroHp : battle.engine.heroHp) <= effect.damage) score = 30;
-    if (['damage_all_enemies', 'firebird', 'fatal_curse', 'thunderstorm'].includes(effect.kind) && enemies.length >= 2) {
-      const damage = Number(effect.damage || 0) + Number(effect.burnDps || effect.dps || 0) * Math.min(5, Number(effect.burnSec || effect.duration || 0));
-      const value = enemies.reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
-      // 两个以上敌人即可考虑清场；有基地压力时不继续捏着全屏攻击。
-      const lowHpTargets = enemies.filter(u => u.hp <= damage).length;
-      if (value >= mpCost * 2 || lowHpTargets > 0 || danger >= 1 || (effect.kind === 'thunderstorm' && danger >= 1)) {
-        score = 15 + enemies.length + lowHpTargets * 4 + Math.min(10, value / 100) + danger * 2;
-      }
+  const invaders = enemies.filter(unit => isInvader(unit, team));
+  const breached = invaders.filter(unit => unit.attackingBase || (exposed.has(unit) && distanceToBase(unit, team) <= 1.5));
+  const pressing = new Set(invaders.filter(unit => exposed.has(unit) && distanceToBase(unit, team) <= 3.25
+    && !(unit.frozenUntil > now) && !(unit.stunnedUntil > now)));
+  const hp = team === 'blue' ? engine.heroHp : engine.enemyHeroHp;
+  const maxHp = team === 'blue' ? engine.heroMaxHp : engine.enemyHeroMaxHp;
+  const fighting = own.filter(unit => unit.atk > 0 && (unit.attackingBase ||
+    lanes[unit.lane].enemy.some(enemy => Math.abs(enemy.col - unit.col) <= 3)));
+  const wounded = own.filter(unit => unit.hp < unit.maxHp * 0.7);
+  return {
+    team, teamSize, enemies, own, invaders, breached, hp, maxHp, fighting, wounded,
+    ownStrength: own.reduce((sum, unit) => sum + (unit.isProtector()
+      ? 0.7 * unit.hp / unit.maxHp : fieldStrength(unit, unit.hp)), 0),
+    remainingHp, exposed, pressing,
+    critical: hp <= maxHp * 0.25 && invaders.length > 0,
+    enemyHp: team === 'blue' ? engine.enemyHeroHp : engine.heroHp,
+  };
+}
+
+function boardDamageScore(front, effect, now) {
+  const { enemies, remainingHp, pressing, breached, ownStrength } = front;
+  let strength = 0, kills = 0, pressure = 0, value = 0;
+  const lanes = new Set();
+  const openLanes = new Set();
+  for (const unit of enemies) {
+    if (unit.atk <= 0 && unit.viewType !== 4) continue;
+    const direct = effect.damage || 0;
+    // 灼烧和诅咒只能计入部分预期伤害，不能当成立即击杀。
+    const ticks = unit.debuffImmuneUntil > now ? 0 : Math.min(3, effect.burnSec || effect.duration || 0);
+    const damage = direct + ticks * (effect.burnDps || effect.dps || 0);
+    if (damage <= 0) continue;
+    const hp = remainingHp.get(unit);
+    const danger = breached.includes(unit) || pressing.has(unit);
+    if (danger) {
+      pressure++;
+      openLanes.add(unit.lane);
     }
-    if (['damage_all_enemies', 'firebird'].includes(effect.kind)) {
-      const threat = enemies.find(u => strategicThreat(u) > 0 && focusAvailable(u) && u.hp <= Number(effect.damage) && own.length >= 2);
-      if (threat) { score = 35 + strategicThreat(threat); focusUid = threat.uid; }
-    }
-    if (effect.kind === 'phase_out_enemies' && danger >= 2 && own.length >= 1) score = 16 + danger;
-    if (['heal_all_allies', 'sacred_revival'].includes(effect.kind)) {
-      const woundedAllies = own.filter(u => u.hp < u.maxHp * 0.7).length;
-      // 没有危险时不要为了治两个擦伤就交掉全屏治疗，给后续解场技能留 MP。
-      if (woundedAllies >= 3 || (danger >= 1 && woundedAllies >= 2)) score = 10 + woundedAllies;
-    }
-    if (effect.needsTarget && enemies.length) {
-      const ranked = enemies.filter(focusAvailable).map(u => ({ u, threat: strategicThreat(u), hits: enemies.filter(v => effect.kind === 'row_damage'
-        ? v.lane === u.lane : effect.kind === 'fire_wall' ? Math.abs(v.col - u.col) < 0.55 : Math.abs(v.lane - u.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
-          && Math.abs(v.col - u.col) <= (effect.radiusCol ?? effect.radius ?? 0)).length }))
-        .sort((a, b) => (b.threat + b.hits * 4) - (a.threat + a.hits * 4) || b.u.atk - a.u.atk);
-      const best = ranked[0];
-      if (!best) continue;
-      const damage = Number(effect.damage) || Number(effect.dps || 0) * Math.min(3, Number(effect.duration) || 3);
-      const returnValue = enemies.filter(u => effect.kind === 'row_damage' ? u.lane === best.u.lane
-        : effect.kind === 'fire_wall' ? Math.abs(u.col - best.u.col) < 0.55
-          : Math.abs(u.lane - best.u.lane) <= (effect.radiusLane ?? effect.radius ?? 0)
-            && Math.abs(u.col - best.u.col) <= (effect.radiusCol ?? effect.radius ?? 0))
-        .reduce((sum, u) => sum + Math.min(u.hp, damage), 0);
-      const canClear = damage >= best.u.hp;
-      const laneDanger = Number(lanes[best.u.lane]?.enemyNearBase || 0);
-      const enemyPressure = best.threat > 0 || laneDanger > 0 || Number(best.u.atk) > 15
-        || enemies.length >= 2 || own.length < enemies.length;
-      // 只有在局势有压力/能形成有效交换时才把单点击杀当高优先级；
-      // 一个无害落单目标不会让电脑无脑交攻击技能。
-      const priorityKill = canClear && enemyPressure && own.length >= 1;
-      const priorityStrike = priorityKill || (best.threat >= 50 && own.length >= 2 && damage >= best.u.hp * 0.35)
-        || (laneDanger > 0 && damage >= best.u.hp * 0.5);
-      // 即使不能一击秒杀，只要敌人已经接战/对线有压力，也要考虑用单点或范围攻击解场。
-      const engageValue = best.hits >= 1 && (laneDanger > 0 || danger > 0 || enemies.length >= 2);
-      if (priorityStrike || (best.hits >= 2 && returnValue >= Math.max(60, mpCost * 3))
-        || (engageValue && damage >= best.u.hp * 0.35)
-        || (emergency && best.u.hp <= damage)) {
-        score = priorityStrike
-          ? 24 + best.threat + (laneDanger ? 8 : 0) + (enemies.length >= 2 ? 4 : 0) + (canClear ? 3 : 0)
-          : 8 + best.hits + (laneDanger ? 5 : 0);
-        if (damage >= best.u.hp) focusUid = best.u.uid;
-        target = { lane: Math.max(0, Math.min(4, Math.floor(best.u.lane))), col: Math.max(0, Math.min(11, Math.floor(best.u.col))) };
-      }
-    }
-    if (score > 0) candidates.push({ skillId, target, focusUid, score: score - (state.lastSkillId === skillId ? 4 : 0) });
+    // 远处只剩一丝血的目标不值得贡献一个完整击杀分。
+    const power = fieldStrength(unit, hp);
+    strength += power;
+    if (power >= 0.4 || danger) lanes.add(unit.lane);
+    value += Math.min(hp, damage);
+    if (hp <= direct && (power >= 0.4 || danger)) kills++;
   }
-  candidates.sort((a, b) => b.score - a.score);
-  if (!candidates.length) return;
+
+  // 多路无人拦截时优先救场。打不死也打不疼的厚血目标留给控制类技能。
+  const emergency = openLanes.size >= 2 || (pressure >= 2 && breached.length > 0);
+  if (emergency) {
+    if (kills < 2 && value < 65) return 0;
+  } else {
+    // 没有突破时，必须同时有兵力劣势、跨路收益和足够的有效伤害。
+    // 有队友能继续补牌时，正常的多人铺场不能按单人崩盘来计算。全线已空则允许立即反打。
+    const clearThreshold = 4.5 + (front.own.length ? (front.teamSize - 1) * 1.5 : 0);
+    if (lanes.size < 2 || strength < clearThreshold || strength - ownStrength < Math.max(2, ownStrength * 0.6)) return 0;
+    if (value < 80 || (kills < 3 && value < 110)) return 0;
+  }
+  return strength * 6 + kills * 8 + pressure * 6 + lanes.size * 3 + Math.min(25, value / 10);
+}
+
+function targetedStrike(engine, front, skillId, effect) {
+  const delay = getSkillResolutionDelay(skillId);
+  const positions = front.enemies.map(unit => ({
+    unit, col: impactColumn(engine, unit, delay),
+  }));
+  const radius = effect.radius ?? 0;
+  const centers = new Set();
+  // 范围技的最佳中心可以是空格。棋盘最多只有 60 个候选中心。
+  for (const {unit, col} of positions) {
+    for (let row = Math.max(0, unit.lane - radius); row <= Math.min(4, unit.lane + radius); row++) {
+      for (let x = Math.max(0, col - radius); x <= Math.min(11, col + radius); x++) {
+        centers.add(row * 12 + x);
+      }
+    }
+  }
+  let best = null;
+  for (const cell of centers) {
+    const target = {lane: Math.floor(cell / 12), col: cell % 12};
+    let score = 0, hits = 0, kills = 0, urgent = false;
+    for (const {unit, col} of positions) {
+      if (!coversUnit(effect, target, unit.lane, col)) continue;
+      const threat = strategicThreat(unit);
+      const invasion = isInvader(unit, front.team);
+      const atBase = front.breached.includes(unit);
+      let damage = effect.damage || (effect.dps || 0) * 3;
+      if (unit.frozenUntil > engine.time + delay) damage *= 1 + (effect.bonusFrozenPct || 0) / 100;
+      if (unit.slowedUntil > engine.time + delay) damage *= 1 + (effect.bonusSlowedPct || 0) / 100;
+      const hp = front.remainingHp.get(unit);
+      const lethal = damage >= hp;
+      if (!damage || (!invasion && unit.atk <= 0 && unit.viewType !== 4)) continue;
+      if (!atBase && !front.exposed.has(unit) && threat < 15 && hp < unit.maxHp * 0.2) continue;
+      hits++;
+      if (lethal) kills++;
+      const urgentTarget = atBase || front.pressing.has(unit);
+      if (urgentTarget || threat >= 15 || (invasion && unit.atk >= 18)) urgent = true;
+      score += Math.min(damage, hp) / 6 + (lethal ? 12 : 0)
+        + Math.min(threat, 30) + (atBase ? 32 : urgentTarget ? 13 : 0);
+      if (atBase && !delay && lethal) score += 15;
+    }
+    // 远处普通目标先留给召唤物。阵线仍在时，局部集火至少应能直接解决两名交战敌人。
+    if (!urgent && (hits < 2 || (front.own.length && (kills < 2 || !front.fighting.length)))) continue;
+    if (score > (best?.score ?? 0)) best = {target, score};
+  }
+  return best;
+}
+
+function utilityScore(front, effect, now) {
+  const { enemies, own, invaders, breached, hp, maxHp, fighting, wounded, critical } = front;
+  switch (effect.kind) {
+    case 'heal_hero':
+      if (critical && breached.length) return 150;
+      return hp < maxHp * 0.65 && maxHp - hp >= effect.amount * 0.7 ? 24 : 0;
+    case 'freeze_all_enemies': {
+      const active = enemies.filter(u => u.atk > 0 && !(u.frozenUntil > now) && !(u.debuffImmuneUntil > now));
+      const threats = active.filter(u => front.pressing.has(u) || breached.includes(u));
+      // 高血量突破者无法一击解决时先控住，给补防争取时间。
+      if (threats.some(u => breached.includes(u) && u.hp > 100)) return 84;
+      if (threats.length >= 2 || (threats.length && breached.length && !own.length)) return 32 + threats.length * 4;
+      return threats.length && active.length >= 4 && fighting.length >= 2 ? 22 : 0;
+    }
+    case 'buff_max_hp':
+    case 'buff_atk_allies':
+    case 'buff_as_ms':
+      return fighting.length >= 3 && !breached.length ? 9 + fighting.length * 3 : 0;
+    case 'base_invulnerable': return critical ? 145 : 0;
+    case 'invuln_all_allies': return wounded.length >= 2 && invaders.length ? 26 : 0;
+    case 'enemy_hero_damage': return front.enemyHp <= effect.damage ? 200 : 0;
+    case 'phase_out_enemies': return invaders.length >= 3 && breached.length ? 28 : 0;
+    case 'heal_all_allies':
+    case 'sacred_revival': {
+      const restored = wounded.reduce((sum, u) => sum + Math.min(effect.amount, u.maxHp - u.hp), 0);
+      return wounded.length >= 2 && restored >= 65 ? 10 + Math.min(36, restored / 6) : 0;
+    }
+    default: return 0;
+  }
+}
+
+function chooseSkill(battle, userId, state, front) {
+  const now = battle.engine.time;
+  const skills = battle.skillStateOf(userId);
+  if (skills.pending.length || now < (state.skillReadyAt || 0)) return null;
+  // 常规技能穿插在召唤之间，禁止一名人机只等技能 CD 连续施法。基地告急时允许破例。
+  const rescue = front.critical || front.breached.length || front.pressing.size >= 2;
+  if (!rescue && state.lastSkillDeployCount != null && state.deployCount - state.lastSkillDeployCount < 2) return null;
+  const options = [];
+  let reserve = 0;
+  for (const id of skills.loadout) {
+    if (!id || skills.cooldowns[id] > 0) continue;
+    const effect = getSkillEffect(id);
+    const card = battle.db.getById(id);
+    if (!effect || !card || now < (battle.__botEffectUntil?.get(front.team + ':' + effect.kind) || 0)) continue;
+    const cost = getSkillMpCost(card, skills.mpDiscounts, skills);
+    // 只为已就绪、至多再回一次蓝就能放出的清场技存蓝，且不叠加多份预留。
+    if (BOARD_DAMAGE.has(effect.kind) && cost <= Math.min(skills.maxMp, skills.mp + HERO_MP_REGEN)) {
+      reserve = Math.max(reserve, cost);
+    }
+    if (skills.mp >= cost) options.push({id, cost, effect});
+  }
+  let best = null;
+  for (const {id, cost, effect} of options) {
+    const clear = BOARD_DAMAGE.has(effect.kind);
+    let action;
+    if (clear) action = {score: boardDamageScore(front, effect, now)};
+    else if (effect.needsTarget) action = targetedStrike(battle.engine, front, id, effect);
+    else action = {score: utilityScore(front, effect, now)};
+    if (!action?.score) continue;
+    if (!clear && skills.mp - cost < reserve && !front.breached.length && !front.critical
+        && action.score < 40 && effect.kind !== 'heal_hero') continue;
+    // 同等收益优先用低耗、先落地的技能；能以局部范围解决的威胁尽量省下全屏技能。
+    const score = action.score - cost * 0.16 - getSkillResolutionDelay(id) * 2;
+    if (score > (best?.score ?? 0)) best = {userId, skillId:id, target:action.target ?? null, score, effect};
+  }
+  return best;
+}
+
+// 有真实可用的同路反制卡时，给下一次出牌决策一个机会。不能为等卡误掉救命窗口。
+function canCounterSoon(battle, members, front) {
+  if (front.critical || front.breached.length) return false;
+  // 按到达基地的先后顺序分配，每名队友一次只能负责一个目标。
+  const threats = [...front.pressing].sort((a, b) => distanceToBase(a, front.team) - distanceToBase(b, front.team));
+  if (!threats.length || threats.length > members.length) return false;
+  const now = battle.engine.time;
+  const available = members.filter(m => isBotUserId(m.userId)).map(({userId}) => {
+    const state = stateFor(battle, userId);
+    const ready = Math.max(state.thinkAt, deploymentReadyAt(battle, userId, state));
+    if (ready > now + 2.5 || state.lastDeployError) return null;
+    return { ready, choices: chooseDeployment(battle, userId, state) };
+  }).filter(Boolean).sort((a, b) => a.ready - b.ready);
+  for (const unit of threats) {
+    const distance = distanceToBase(unit, front.team);
+    if (distance < 2 || strategicThreat(unit) >= 15) return false;
+    const speed = getMoveColPerSec(getUnitMoveBucket(unit)) * battle.engine.getMoveSpeedMult(unit);
+    // 给下一次战况检查和召唤预留反应时间。
+    const deadline = now + (distance - 1.5) / Math.max(0.1, speed);
+    const index = available.findIndex(({ ready, choices }) => ready < deadline && choices.some(({ card, lane }) => {
+      if (lane !== unit.lane) return false;
+      if (unit.isFlying()) return Boolean(getCardTraits(card.id)?.antiAir || card.viewType === 6);
+      return !getCardTraits(card.id)?.contactThorns && (card.atkStyle === 1 || card.atk > 0);
+    }));
+    if (index < 0) return false;
+    available.splice(index, 1);
+  }
+  return true;
+}
+
+function tryTeamSkill(battle, team, members) {
+  const now = battle.engine.time;
+  battle.__botTeamSkillReadyAt ??= new Map();
+  if (now < 20 || now < (battle.__botTeamSkillReadyAt.get(team) || 0)) return;
+  if (!members.some(m => isBotUserId(m.userId) && m.botDifficulty === 'advanced')) return;
+  battle.__botTeamSkillReadyAt.set(team, now + 0.85);
+  const front = readFront(battle, team, members.length);
+  let best = null;
+  for (const member of members) {
+    if (member.botDifficulty !== 'advanced' || !isBotUserId(member.userId)) continue;
+    const state = stateFor(battle, member.userId);
+    if (!state.skillsConfigured || !state.deployCount) continue;
+    if (now < state.startedAt + 20 && !front.critical) continue;
+    try {
+      const choice = chooseSkill(battle, member.userId, state, front);
+      if (choice && (!best || choice.score > best.score)) best = choice;
+    } catch (error) {
+      state.lastSkillError = String(error?.message || error);
+    }
+  }
+  // 只为持续存在的同一施法机会出手。局势变化后不能沿用上一次的观察结果。
+  battle.__botWatching ??= new Map();
+  if (!best || ((best.target || BOARD_DAMAGE.has(best.effect.kind) || best.effect.kind === 'freeze_all_enemies')
+      && canCounterSoon(battle, members, front))) {
+    battle.__botWatching.delete(team);
+    return;
+  }
+  const decision = best.userId + ':' + best.skillId;
+  const urgent = front.critical || front.breached.length || front.pressing.size;
+  if (!urgent && battle.__botWatching.get(team) !== decision) {
+    battle.__botWatching.set(team, decision);
+    battle.__botTeamSkillReadyAt.set(team, now + 0.45 + Math.random() * 0.3);
+    return;
+  }
+  battle.__botWatching.delete(team);
+  const state = stateFor(battle, best.userId);
   try {
-    const choice = candidates[0];
-    const cast = battle.castSkill(userId, choice);
-    if (choice.focusUid != null) battle.__botFocusUntil.set(team + ':' + choice.focusUid, Math.max(now + 2, Number(cast?.applyAt || now) + 0.5));
-    state.lastSkillId = choice.skillId;
-    // 正常由每个技能自己的冷却约束；这里只避免同一队多个人机同 tick 连刷。
-    state.skillReadyAt = now + 3.5;
-    battle.__botTeamSkillReadyAt ??= new Map();
-    battle.__botTeamSkillReadyAt.set(team, now + 5);
-    const effect = getSkillEffect(choice.skillId);
-    battle.__botEffectUntil.set(team + ':' + effect.kind, now + Math.max(5, effect.duration || effect.freezeSec || 0));
-  } catch { /* 正常技能接口负责装备、MP、冷却及落点校验。 */ }
+    battle.castSkill(best.userId, {skillId:best.skillId, target:best.target});
+    state.lastSkillError = null;
+    state.lastSkillId = best.skillId;
+    state.lastSkillDeployCount = state.deployCount;
+    state.skillReadyAt = now + 5;
+    battle.__botTeamSkillReadyAt.set(team, now + 3);
+    battle.__botEffectUntil ??= new Map();
+    const effect = best.effect;
+    const group = BOARD_DAMAGE.has(effect.kind) ? BOARD_DAMAGE : [effect.kind];
+    const hold = Math.max(5, effect.burnSec || effect.duration || effect.freezeSec || 0);
+    for (const kind of group) battle.__botEffectUntil.set(team + ':' + kind, now + hold);
+  } catch (error) {
+    state.lastSkillError = String(error?.message || error);
+  }
 }
 
 function candidateCols(team, movable, guard = false, stats = null, role = 'ranged') {
@@ -493,14 +725,9 @@ function recordLane(state, lane, role = null) {
   state.laneHistory.push(Number(lane));
   if (state.laneHistory.length > 8) state.laneHistory.splice(0, state.laneHistory.length - 8);
   state.laneDeployCount[lane] = Number(state.laneDeployCount[lane] || 0) + 1;
-  // 同一角色从第 0 路开始依次向下摆，换角色时列从头重新开始。
-  if (role && state.formationRole !== role) {
-    state.formationRole = role;
-    state.formationLaneCursor = 0;
-  }
-  if (Number(lane) === Number(state.formationLaneCursor || 0)) {
-    state.formationLaneCursor = (Number(state.formationLaneCursor || 0) + 1) % 5;
-  }
+  // 以实际落点为准，下一次铺场优先照顾其他路。
+  state.formationRole = role;
+  state.formationLaneCursor = (Number(lane) + 1) % 5;
 
   if (state.deployCount > 0 && state.deployCount % 16 === 0) {
     state.laneDeployCount = state.laneDeployCount.map((count) => Math.floor(Number(count) * 0.65));
@@ -526,6 +753,8 @@ function trySmartDeploy(battle, userId, state) {
     try {
       battle.deploy(userId, { cardId: Number(card.id), lane, col });
       state.lastDeployError = null;
+      battle.__botLaneCover ??= new Map();
+      battle.__botLaneCover.set(teamOfMember(battle, userId) + ':' + lane, { by: userId, at: now });
       recordLane(state, lane, botRoleOf(card));
       state.movingSinceFixed = isMovable(card) ? (state.movingSinceFixed || 0) + 1 : 0;
       if (isMonsterCard(card)) state.monsterDeployCount = (Number(state.monsterDeployCount) || 0) + 1;
@@ -570,7 +799,7 @@ export function installPvpBotAi20260905() {
 
     // 同一张卡严格使用完整原始 CD；资源仍由 previousDeploy 真正扣除。
     state.cardReadyAt.set(Number(card.id), now + cardCooldown(card));
-    // 每个人机常态间隔 12~18 秒，紧急防守最短 6 秒；资源和原始卡牌 CD 仍须满足。
+    // 常态间隔按出牌系数缩放，紧急防守最短 6 秒；资源和原始卡牌 CD 仍须满足。
     state.lastDeployAt = now;
     state.globalReadyAt = now + scaledDeployDelay(6.0 + Math.random() * 3.0);
     // 每个人机独立出牌；只扣自己的资源并使用自己的冷却。
@@ -592,8 +821,10 @@ export function installPvpBotAi20260905() {
       catch (error) { state.lastSkillError = String(error?.message || error); }
       try { trySmartDeploy(this, userId, state); }
       catch (error) { state.lastDeployError = String(error?.message || error); }
-      try { trySmartSkill(this, member, state); }
-      catch (error) { state.lastSkillError = String(error?.message || error); }
+    }
+    if (this.__smartBotState) {
+      tryTeamSkill(this, 'blue', this.teamBlue);
+      tryTeamSkill(this, 'red', this.teamRed);
     }
     return result;
   };
@@ -602,7 +833,7 @@ export function installPvpBotAi20260905() {
 export const PVP_BOT_AI_TIMING_20260906 = Object.freeze({
   deployTimeScale: BOT_DEPLOY_TIME_SCALE_20260906,
   openingDelaySec: [3.0, 6.0],
-  personalDeployDelaySec: [12.0, 18.0],
+  personalDeployDelaySec: [scaledDeployDelay(6), scaledDeployDelay(9)],
   emergencyDeployDelaySec: 6.0,
   teamDeployDelaySec: [0, 0],
 });

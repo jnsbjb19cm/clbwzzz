@@ -54,7 +54,7 @@ const {
   getSkillMpCost, applyManaEconomy,
   isActiveSkillCard,
 } = await import('../../src/core/SkillRegistry.js');
-const { getSkillResolutionDelay } = await import('../../src/battle/SkillAnimationConfig.js');
+const { getCastVisualDuration, getSkillResolutionDelay } = await import('../../src/battle/SkillAnimationConfig.js');
 
 const TEAM_TO_SIDE = { blue: 'player', red: 'enemy' };
 const BLUE_COLS = [0, 1, 2, 3, 4];
@@ -360,6 +360,7 @@ export class PvpBattle {
       team,
       skillId,
       effectKind: effect.kind,
+      duration: round2(getCastVisualDuration(skillId, economy.effect)),
       target,
       applyAt: round2(applyAt),
       skill: this.publicSkillState(userId),

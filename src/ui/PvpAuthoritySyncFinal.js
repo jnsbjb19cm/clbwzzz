@@ -1,3 +1,4 @@
+import { battleDeckIdentity } from '../core/BattleDeckIdentity.js';
 import { App } from './App.js';
 import { authStore } from '../core/AuthStore.js';
 import { BattleView } from './BattleView.js';
@@ -556,6 +557,7 @@ function authorityOutroRemaining(view) {
     if (unit.alive === false) remaining = Math.max(remaining, finite(unit._deathUntil) - engine.time);
   }
   for (const fx of engine.skillFx ?? engine.skillEffects ?? []) {
+    if (fx.kind === 'fire_wall') continue; // 战斗已结束，地形无需拖延结算。
     remaining = Math.max(remaining, finite(fx.duration) - finite(fx.t));
   }
   return Math.max(0, remaining);
@@ -648,7 +650,7 @@ async function joinAuthority(view) {
   }
   try {
     const event = view.pvp?.spectator ? 'pvp:authority:spectate' : 'pvp:authority:join';
-    const response = await view.pvpSocket.emitAck(event, { roomId: view.pvp?.roomId });
+    const response = await view.pvpSocket.emitAck(event, { roomId: view.pvp?.roomId, carried: battleDeckIdentity(view.engine) });
     if (!view.__pvpAuthorityActive) return;
     if (response?.team) view.pvp.team = response.team;
     if (response?.snapshot) applySnapshot(view, response.snapshot, { force: true });

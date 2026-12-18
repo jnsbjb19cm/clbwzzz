@@ -114,21 +114,19 @@ function bindServerActions(view, root) {
   });
 
   replaceAction(root, '#do-star-upgrade', async () => {
-    const route = view.__smithyUpgradeRoute20260907 === 'duplicate' ? 'duplicate' : 'powder';
-    const main = view.cardInventory.getSlots()[view._starMainIdx];
+    const mainIndex = view._starMainIdx;
+    const main = view.cardInventory.getSlots()[mainIndex];
     const card = view.db.getById(main?.cardId);
     const before = Number(main?.star ?? main?.strengthLv) || 0;
     const data = await callAuthority(view, '/star-upgrade', {
-      route,
+      route: 'powder',
       mainIndex: view._starMainIdx,
-      subIndices: route === 'duplicate' ? [...(view._starSubIdxs ?? [])] : [],
       charmId: view._starCharmId,
     });
     audio.playSmithResult(Boolean(data?.ok && data?.success));
     if (data?.ok && data?.success) view.onQuestEvent?.('card_strengthen', { count: 1 });
     // 2026-10-09：主线29「强化10次卡牌（成功失败均可）」—— 服务端受理了这次升星就算一次尝试。
     if (data?.ok) view.onQuestEvent?.('card_strengthen_attempt', { count: 1 });
-    view._starSubIdxs = [];
     const succeeded = Boolean(data?.ok && data.success);
     if (succeeded) {
       const toast = root.querySelector('#smithy-toast');
@@ -140,7 +138,7 @@ function bindServerActions(view, root) {
       view.toast(root, data?.message ?? data?.error ?? '升星失败');
     }
     view.renderBody(root);
-    if (succeeded) showSmithyStar(root,view,card,before,data.star);
+    if (succeeded && view.tab === 'strengthen' && view._starMainIdx === mainIndex) showSmithyStar(root,view,card,before,data.star);
   });
 
   replaceAction(root, '#do-decompose', async () => {
@@ -154,7 +152,6 @@ function bindServerActions(view, root) {
     const indices = [...(view.decomposeIndices instanceof Set ? view.decomposeIndices : [])]
       .map(Number)
       .filter((index) => Number.isInteger(index) && index >= 0 && slots[index]);
-    if (!indices.length && view.cardIndex >= 0 && slots[view.cardIndex]) indices.push(Number(view.cardIndex));
     if (!indices.length) {
       view.toast(root, '未选择卡牌');
       view.renderBody(root);
@@ -251,12 +248,6 @@ async function hydrate(view, root) {
 export function installSmithyServerAuthority20260907() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
-
-  const originalUpgradeRoute = SmithyView.prototype.renderUpgradeRoute;
-  SmithyView.prototype.renderUpgradeRoute = function renderUpgradeRouteWithAuthority(root, body, route) {
-    this.__smithyUpgradeRoute20260907 = route;
-    return originalUpgradeRoute.call(this, root, body, route);
-  };
 
   const originalRenderBody = SmithyView.prototype.renderBody;
   SmithyView.prototype.renderBody = function renderBodyWithAuthority(root) {

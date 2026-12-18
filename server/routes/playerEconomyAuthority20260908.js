@@ -1,3 +1,4 @@
+import { freeCardSlots } from '../domain/cardBagSpace.js';
 import { pickExactTierCard } from '../../src/core/CardEgg.js';
 import { Router } from 'express';
 import { createRequire } from 'node:module';
@@ -162,15 +163,8 @@ async function addItem(conn, userId, itemId, count = 1, bound = false) {
 
 async function addCard(conn, userId, cardId) {
   const id = Number(cardId);
-  const bag = await conn.get('SELECT slot_count AS slotCount FROM player_card_bags WHERE user_id=?', [userId]);
-  const slotCount = clampInt(bag?.slotCount, 1, 500);
-  const rows = await conn.all('SELECT slot_index AS slotIndex FROM player_cards WHERE user_id=?', [userId]);
-  const occupied = new Set(rows.map((row) => Number(row.slotIndex)));
-  let slotIndex = -1;
-  for (let index = 0; index < slotCount; index += 1) {
-    if (!occupied.has(index)) { slotIndex = index; break; }
-  }
-  if (slotIndex < 0) throw new Error('卡牌背包已满');
+  const [slotIndex] = await freeCardSlots(conn, userId, 1);
+  if (slotIndex == null) throw new Error('卡牌背包已满，请先腾出 1 个卡牌格');
   await conn.run(
     'INSERT INTO player_cards(user_id,slot_index,card_id,star,craft_quality) VALUES(?,?,?,?,?)',
     [userId, slotIndex, id, 0, 2],

@@ -59,6 +59,8 @@ desktop.ini
 # 测试/验证脚本（服务器部署不需要）
 tests/
 scripts/verify-*.mjs
+!scripts/verify-guild-hover-20261217.mjs
+!scripts/verify-guild-storage-server.mjs
 !scripts/verify-endless-20261020.mjs
 !scripts/verify-endless-rules-20261021.mjs
 !scripts/verify-endless-room-20261021.mjs
@@ -67,6 +69,7 @@ scripts/verify-*.mjs
 !scripts/verify-ui-compact-icons-20261024.mjs
 !scripts/verify-skill-target-timing-20261025.mjs
 !scripts/verify-skill-authority-timing-20261025.mjs
+!scripts/verify-pvp-bot-strategy.mjs
 !scripts/verify-instant-skills-20261025.mjs
 !scripts/verify-live-mixed-party.mjs
 !scripts/verify-mixed-party-skill-load.mjs
@@ -183,3 +186,12 @@ __pycache__/
 /scan-*.ps1
 /verify_*.mjs
 /welfare-center-*.html
+
+!scripts/verify-room-inventory-mail.mjs
+
+!scripts/verify-mail-delivery.mjs
+!scripts/verify-auction-market.mjs
+!scripts/verify-pvp-match.mjs
+!scripts/verify-forest-fair.mjs
+!scripts/verify-battle-field-visuals.mjs
+!scripts/verify-level-celebration.mjs

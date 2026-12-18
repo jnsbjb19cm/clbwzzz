@@ -302,6 +302,8 @@ export class CardGallery {
       ['攻击方式', card.atkStyleLabel ?? '-'],
     ];
     panel.innerHTML = `
+      <button class="book-close" type="button" aria-label="关闭图鉴详情">×</button>
+      <section class="book-page book-story">
       <div class="gallery-detail-head" style="--quality:${info.color}">
         <div class="gallery-detail-art"><img src="/sprites/cards/${card.spriteRes}.png" alt="" /></div>
         <div class="gallery-detail-title">
@@ -314,12 +316,27 @@ export class CardGallery {
           <p class="gallery-detail-owned">${ownedCount === null ? '—' : (ownedCount > 0 ? `已拥有 ×${ownedCount}` : '未获得')}</p>
         </div>
       </div>
+      <p class="gallery-detail-desc">${escapeHtml(card.desc || '暂无描述')}</p>
+      ${card.intro ? `<section class="gallery-detail-lore"><h3>卡牌故事</h3><p>${escapeHtml(card.intro)}</p></section>` : ''}
+      </section>
+      <section class="book-page book-stats">
       ${renderCardRadar(card, this.compareCardId === card.id ? null : this.db.getById(this.compareCardId), this.baseCards(), { moveMode: this.radarMoveMode })}
       <dl class="gallery-detail-stats">
         ${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}
       </dl>
-      <p class="gallery-detail-desc">${escapeHtml(card.desc || '暂无描述')}</p>
-      ${card.intro ? `<section class="gallery-detail-lore"><h3>卡牌故事</h3><p>${escapeHtml(card.intro)}</p></section>` : ''}`;
+      </section>
+      <nav class="book-turn"><button data-step="-1" aria-label="上一张">◀</button><button data-step="1" aria-label="下一张">▶</button></nav>`;
+    const deck=this.getFilteredCards();
+    const index=deck.findIndex(x=>x.id===card.id);
+    panel.querySelectorAll('[data-step]').forEach(button=>{
+      const next=deck[index+Number(button.dataset.step)];
+      button.disabled=!next;
+      button.onclick=()=>{ if(next) this.renderDetail(root,next); };
+    });
+    panel.querySelector('.book-close').onclick=()=>{
+      this.renderDetail(root,null);
+      root.querySelector('.card-item.active')?.focus();
+    };
     panel.querySelector('[data-radar-compare]').addEventListener('change', event => {
       const scrollTop = panel.scrollTop;
       this.compareCardId = Number(event.target.value) || null;
@@ -343,6 +360,7 @@ export class CardGallery {
 
   bindEvents(root) {
     root.querySelector('#search')?.addEventListener('input', (e) => {
+      this.renderDetail(root,null);
       this.filters.keyword = e.target.value;
       this.page = 0;
       this.renderCardGrid(root);
@@ -351,6 +369,7 @@ export class CardGallery {
       const chip = e.target.closest('[data-type]');
       if (!chip) return;
       audio.playButton('tab');
+      this.renderDetail(root,null);
       this.filters.type = chip.dataset.type;
       this.page = 0;
       this.renderChips(root);
@@ -360,6 +379,7 @@ export class CardGallery {
       const chip = e.target.closest('[data-quality]');
       if (!chip) return;
       audio.playButton('tab');
+      this.renderDetail(root,null);
       this.filters.quality = chip.dataset.quality;
       this.page = 0;
       this.renderChips(root);

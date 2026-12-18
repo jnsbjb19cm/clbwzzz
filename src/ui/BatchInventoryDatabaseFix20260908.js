@@ -116,20 +116,23 @@ function installBatchPanelAuthority(view, root) {
   const amountOf = () => Math.max(1, Math.floor(Number(amountInput?.value) || 1));
   const syncLabel = () => {
     const amount = amountOf();
-    useButton.textContent = amount > 1 ? `批量打开/使用 ×${amount}` : '打开/使用';
+    useButton.textContent = amount > 1 ? `一键使用 ×${amount}` : '使用 ×1';
   };
   syncLabel();
   amountInput?.addEventListener('input', syncLabel);
   amountInput?.addEventListener('change', syncLabel);
   amountRange?.addEventListener('input', syncLabel);
+  detail.querySelector('[data-trade-all]')?.addEventListener('click', syncLabel);
 
   const perform = async (requested) => {
+    if (view._usingItem) return;
     const total = countSameBinding(view, itemId, bound);
     if (total <= 0) {
       view.toast(root, '该道具已经用完');
       return;
     }
     const amount = Math.max(1, Math.min(total, Math.floor(Number(requested) || 1)));
+    view._usingItem = true;
     useButton.disabled = true;
     const originalText = useButton.textContent;
     useButton.textContent = `处理中 ${amount} 个…`;
@@ -154,6 +157,8 @@ function installBatchPanelAuthority(view, root) {
       useButton.textContent = originalText;
       syncLabel();
       view.toast(root, error?.message || '使用失败，物品未扣除');
+    } finally {
+      view._usingItem = false;
     }
   };
 

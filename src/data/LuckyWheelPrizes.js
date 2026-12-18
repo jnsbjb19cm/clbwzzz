@@ -10,6 +10,7 @@
  */
 export const RARE_TIER_TOTAL = 0.2;
 export const DAILY_FREE_SPINS = 1;
+export const WHEEL_SPIN_MS = 5200;
 export const WEIGHT_SCALE = 50000; // = 100%
 
 /** 顶级档内部权重（合计 100 → 占全盘 0.2%） */
@@ -37,7 +38,7 @@ export const WHEEL_PRIZES = Object.freeze([
   { id: 'gold', kind: 'currency', tier: 'common', weight: 6000, label: '金币 ×5000', desc: '直接进账', currency: 'gold', amount: 5000, icon: '💰' },
   { id: 'powder', kind: 'tierItem', tier: 'common', weight: 9000, label: '强化粉（随机等级）', desc: '低阶 5 包，高阶 3 包', tierRoll: TIER_ROLL_POWDER, icon: '✦' },
   { id: 'parchment', kind: 'tierItem', tier: 'common', weight: 8000, label: '羊皮纸（随机等级）', desc: '低阶 2 张，高阶 1 张', tierRoll: TIER_ROLL_PARCHMENT, icon: '📜' },
-  { id: 'gem2', kind: 'item', tier: 'common', weight: 7000, label: '宝石 ×3', desc: '一炉要吃三颗', itemId: 50012, count: 3, icon: '🔶' },
+  { id: 'gem2', kind: 'item', tier: 'common', weight: 7000, label: '随机等级宝石', desc: '必备材料', itemId: 50012, count: 3, icon: '🔶' },
   { id: 'charm1', kind: 'item', tier: 'common', weight: 6000, label: '保护符 ×2', desc: '强化失败不掉星', itemId: 50021, count: 2, icon: '🛡️' },
   { id: 'egg', kind: 'item', tier: 'common', weight: 7000, label: '卡蛋 ×1', desc: '随机开出 1~2 级卡', itemId: 93, count: 1, icon: '🥚' },
   { id: 'gem', kind: 'currency', tier: 'common', weight: 4200, label: '钻石 ×5', desc: '直接进账', currency: 'gem', amount: 5, icon: '🔷' },
@@ -104,15 +105,12 @@ export function resolveWheelPrize(prize, random = Math.random) {
   return { ...prize };
 }
 
-/** 每个扇区在转盘上占的区间（百分比，从 12 点方向顺时针） */
+/** 展示格等宽，抽奖仍由 pickWheelPrize 的权重决定。 */
 export function wheelSectors() {
-  let acc = 0;
-  return WHEEL_PRIZES.map((prize) => {
-    const from = (acc / WEIGHT_TOTAL) * 100;
-    acc += Number(prize.weight || 0);
-    const to = (acc / WEIGHT_TOTAL) * 100;
-    return { prize, from, to, centerPct: (from + to) / 2 };
-  });
+  const step = 100 / WHEEL_PRIZES.length;
+  return WHEEL_PRIZES.map((prize,index) => ({
+    prize, from: index * step, to: (index + 1) * step, centerPct: (index + 0.5) * step,
+  }));
 }
 
 /** 让某个扇区停在指针下需要旋转的角度（指针在 12 点） */

@@ -1,0 +1,8 @@
+#smithy-body :is(#do-craft,#do-combine) {
+  max-width:100%; white-space:normal; line-height:1.3; height:auto; min-height:40px; padding-block:7px;
+}
+
+#smithy-body .forge-price {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 6px;padding:9px 12px;margin:0 0 10px;border:1px solid #b18b45;border-radius:8px;background:linear-gradient(125deg,#3b3122,#503b18);color:#ffefc1;font-size:13px}
+#smithy-body .forge-price strong {color:#ffda68;text-align:right;font-size:16px}
+#smithy-body .forge-price small {grid-column:1/-1;color:#e6d9b5;font-size:12px}
+#smithy-body .forge-price.insufficient :is(small,strong) {color:#ff9d82}

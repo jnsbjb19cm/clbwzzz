@@ -158,14 +158,20 @@ function drawUnitSpriteV3(renderer, ctx, engine, unit, layout, { advanceClock = 
   ));
 }
 
+// 先按所在行排深度。同一行内地形和陷阱垫底，移动单位在前，交错行走时不按阵营抢层。
+function bodyLayer(unit) {
+  if (unit.neutral || unit.pvpNeutral || unit.team === 'neutral' || unit.isLowTarget?.()) return 0;
+  return unit.isMovable?.() ? 2 : 1;
+}
+
 function compareUnitDepth(a, b) {
   return a.lane - b.lane
-    || (a.team === 'player' ? 0 : 1) - (b.team === 'player' ? 0 : 1)
-    || (a.team === 'player' ? b.col - a.col : a.col - b.col)
+    || bodyLayer(a) - bodyLayer(b)
+    || (a.alive ? 1 : 0) - (b.alive ? 1 : 0)
     || a.uid - b.uid;
 }
 
-function drawUnitsV3(ctx, engine) {
+function drawUnitsV3(ctx, engine, deferLabels = false) {
   this._v3VisualAudit ??= [];
   this._v3VisualAudit.length = 0;
   const batch = this._unitDrawBatch ??= {alive: [], ground: [], aerial: [], layouts: new Map()};
@@ -187,22 +193,27 @@ function drawUnitsV3(ctx, engine) {
   ground.sort(compareUnitDepth);
   aerial.sort(compareUnitDepth);
 
-  // Pedestal first; adaptive shadows paint over the plate and below the sprite.
-  for (const unit of alive) {
-    const layout = layouts.get(unit);
-    if (layout) this.drawUnitHalo(ctx, unit, layout, engine);
-  }
-  // A nearer body can cover the foot labels of the row behind it.
+  // 按同样的深度画底座，避免快照中的单位顺序改变时底座互相闪压。
+  const drawBase = (unit) => this.drawUnitHalo(ctx, unit, layouts.get(unit), engine);
+  for (const unit of ground) drawBase(unit);
+  for (const unit of aerial) drawBase(unit);
   const drawUnit = (unit) => {
     const layout = layouts.get(unit);
     this.drawUnitSprite(ctx, engine, unit, layout);
     if (CARD_FACE_OVERLAY[resNum(unit)]) this.drawUnitCardFace(ctx, unit, layout, engine);
-    this.drawUnitUi(ctx, unit, layout, engine);
     unit._prevRenderX = unit.col;
   };
   for (const unit of ground) drawUnit(unit);
   this.drawProjectiles(ctx, engine);
   for (const unit of aerial) drawUnit(unit);
+
+  // 整帧绘制时在技能、命中特效之后统一绘制信息，浮字依然最后显示。
+  const drawLabels = () => {
+    for (const unit of ground) this.drawUnitUi(ctx, unit, layouts.get(unit), engine);
+    for (const unit of aerial) this.drawUnitUi(ctx, unit, layouts.get(unit), engine);
+  };
+  if (deferLabels) return drawLabels;
+  drawLabels();
 }
 
 function drawProjectilesV3(ctx, engine) {

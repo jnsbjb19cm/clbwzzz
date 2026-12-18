@@ -126,7 +126,7 @@ const FOREST_PLACEMENT = {
 };
 
 // 2026-11-16（用户要求）：野外冒险·海底神殿改用 resources/xinsucai 的场景图 + 5 张 BOSS 角色图，
-// 按参考图分布摆放（中央人鱼、左上鲨鱼、右上龟老师、左下龙虾、右下蓝贝贝）。此处只改冒险页，不改战斗内地图。
+// 中央人鱼、左上鲨鱼、右上龟老师、左下龙虾、右下蓝贝贝
 const TEMPLE_PLACEMENT = {
   // x/y are the bottom-center contact point on the 1672×941 background,
   // not the image's top-left. Resizing a portrait must not move its footing.

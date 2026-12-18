@@ -1,3 +1,4 @@
+import { chatBlocked } from './PlayerSocial.js';
 /**
  * 2026-09-10：战斗准备房间聊天合并。
  * 2026-09-11：改为「单一合并日志」并加清屏（按反馈）。
@@ -89,6 +90,7 @@ function entryKey(entry) {
 }
 
 function recordRoomMessage(view, message = {}) {
+  if (chatBlocked(message)) return;
   // 2026-09-11：显示兜底——收到的（或被绕过的）消息里的违规词一律打码。
   const text = maskBlockedWords(cleanText(message.text ?? message.message));
   if (!text) return null;
@@ -217,6 +219,9 @@ async function loadPrivateTargets(view) {
     select.append(option);
   }
   if (Number(view.__roomChatPrivateTarget20260910) > 0) {
+    if (view.__roomChatDirectName && !Array.from(select.options).some(o => Number(o.value) === view.__roomChatPrivateTarget20260910)) {
+      select.add(new Option(view.__roomChatDirectName,String(view.__roomChatPrivateTarget20260910)));
+    }
     select.value = String(view.__roomChatPrivateTarget20260910);
   }
 }
@@ -295,6 +300,15 @@ function installUi(view) {
 
   if (chat.dataset.mergeChat20260910 !== '1') {
     chat.dataset.mergeChat20260910 = '1';
+    chat.addEventListener('player-private', ({detail}) => {
+      view.__roomChatPrivateTarget20260910 = detail.id;
+      view.__roomChatDirectName = detail.name;
+      const select = chat.querySelector('.exact-room-chat-private-select');
+      if (select && !Array.from(select.options).some(o => Number(o.value) === detail.id)) select.add(new Option(detail.name,String(detail.id)));
+      if (select) select.value = String(detail.id);
+      selectChannel(view,'private');
+      chat.querySelector('.exact-room-chat-form input')?.focus();
+    });
     const tabs = chat.querySelector('.exact-room-chat-tabs');
     // 捕获阶段拦下频道点击：既更新本站，也避免上层补丁按旧频道重放日志（会清空历史）。
     tabs?.addEventListener('click', (event) => {
@@ -307,6 +321,7 @@ function installUi(view) {
     chat.querySelector('.exact-room-chat-private-select')?.addEventListener('change', (event) => {
       const id = Number(event.currentTarget.value);
       view.__roomChatPrivateTarget20260910 = Number.isFinite(id) && id > 0 ? id : null;
+      view.__roomChatDirectName = '';
     });
   }
 
