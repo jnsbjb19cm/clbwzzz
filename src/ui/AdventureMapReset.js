@@ -1,5 +1,6 @@
 import { ADVENTURE_DIFFICULTIES, NIGHTMARE_DIFFICULTY, NIGHTMARE_OPEN_FOR_ALL, FOREST_BOSS_IDS, TEMPLE_BOSS_IDS, isAdventureStageUnlocked, isForestUnlocked, isNightmareUnlocked, BOSS_REGION_PREREQUISITES_ENABLED } from '../data/AdventureCampaign.js';
 import { getBossById } from '../data/bossList.js';
+import { getBossIdleAnimation, bossIdleDurationSeconds } from '../data/BossIdleAnimations.js';
 import { isBossCleared, isBossUnlocked } from '../core/BossProgress.js';
 import './AdventureMapReset.css';
 
@@ -130,7 +131,7 @@ const TEMPLE_PLACEMENT = {
   // x/y are the bottom-center contact point on the 1672×941 background,
   // not the image's top-left. Resizing a portrait must not move its footing.
   boss_princess: [59, 49, 12, '577/1004'],
-  boss_shark: [22, 49, 13, '495/488'],
+  boss_shark: [22, 49, 14.4, '252/225'],
   boss_turtle: [86, 27, 10, '402/502'],
   boss_lobster: [30, 86, 14, '557/490'],
   boss_bluebaby: [76, 86, 13, '424/377'],
@@ -143,7 +144,12 @@ export function bossPortraitMarkup(boss, unlocked, region = 'forest') {
   const src = forest ? FOREST_ART[boss.id] : boss.referenceArt || `/sprites/cards/${boss.sprite}.png`;
   const position = forest ? FOREST_PLACEMENT[boss.id] : temple ? TEMPLE_PLACEMENT[boss.id] : null;
   const style = position ? `style="--boss-x:${position[0]}%;--boss-y:${position[1]}%;--boss-width:${position[2]}%;--boss-ratio:${position[3]}"` : '';
-  return `<button class="reset-boss-choice ${unlocked?'':'reset-boss-locked'}" ${style} data-boss="${escape(boss.id)}" ${unlocked?'':'disabled'} aria-haspopup="menu" aria-label="${escape(boss.name)}${unlocked?' 选择难度':' 未解锁'}"><span class="reset-boss-portrait"><img src="${escape(src)}" alt="">${forest && boss.id==='boss_forest'?'<span class="reset-lolita-butterfly" aria-hidden="true"></span>':''}</span><span class="reset-boss-name">${escape(boss.name)}${isBossCleared(boss.id)?' ✓':''}</span>${unlocked?'':'<small>未解锁</small>'}</button>`;
+  const idle = temple ? getBossIdleAnimation(boss.id) : null;
+  const idleSpan = idle
+    ? `<span class="reset-boss-portrait reset-boss-idle"><img class="reset-boss-idle-strip" src="${escape(idle.sheet)}" alt="" draggable="false" style="--boss-idle-duration:${bossIdleDurationSeconds(idle).toFixed(3)}s;--boss-idle-frames:${Number(idle.frames) || 24}"></span>`
+    : '';
+  const portrait = idleSpan || `<span class="reset-boss-portrait"><img src="${escape(src)}" alt=""></span>`;
+  return `<button class="reset-boss-choice ${unlocked?'':'reset-boss-locked'}" ${style} data-boss="${escape(boss.id)}" ${unlocked?'':'disabled'} aria-haspopup="menu" aria-label="${escape(boss.name)}${unlocked?' 选择难度':' 未解锁'}">${portrait}<span class="reset-boss-name">${escape(boss.name)}${isBossCleared(boss.id)?' ✓':''}</span>${unlocked?'':'<small>未解锁</small>'}</button>`;
 }
 
 export function renderAdventureBosses(view, root, region) {
