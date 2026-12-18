@@ -77,6 +77,7 @@ export const CARD_TRAITS = new Map([
   [116, { stunChance: 0.3, stunSec: 1.5 }],
   [118, { stunChance: 0.3, stunSec: 1.5 }],
   [125, { farthestInLane: true }],
+  [128, { woundedStrikeThreshold: 0.5, woundedStrikeBonus: 0.25, attackOnKillBonus: 2, attackOnKillMaxStacks: 5 }],
 ]);
 
 export function getCardTraits(cardOrId) {

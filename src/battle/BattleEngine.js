@@ -2597,6 +2597,10 @@ export class BattleEngine {
     // 邪恶狼骑：对防御类伤害 ×2；疯狂战士：对远程/法师伤害 ×2
     if (traits.doubleVsDefender && (vic.isProtector?.() || vic.isDefensive?.() || vic.atkStyle === 1)) dmg *= 2;
     if (traits.doubleVsRanged && vic.isRanged?.()) dmg *= 2;
+    // 嗜血鲨(128)：目标生命低于50%时，本次伤害提升25%。
+    if (traits.woundedStrikeThreshold && vic.maxHp > 0 && vic.hp / vic.maxHp < traits.woundedStrikeThreshold) {
+      dmg *= 1 + Math.max(0, Number(traits.woundedStrikeBonus) || 0);
+    }
     // 石巨人：重拳秒杀敌方地面单位。图鉴写"对橙、红卡无效"，而 4=紫、5=橙、6=红
     // （见 ResetEconomy.RESET_TIER_NAMES），所以门槛是 < 5 —— 之前写的 < 4 把紫卡也免疫了，和文案不符。
     if (traits.executeLowQuality && !vic.isFlying?.() && (vic.quality ?? 1) < 5) dmg = Math.max(dmg, vic.hp);
@@ -2604,6 +2608,17 @@ export class BattleEngine {
 
     const dealt = vic.takeDamage(dmg, t);
     this.spawnDamageFloat(vic, dealt);
+
+    // 嗜血鲨(128)：击杀目标后提升攻击力，本场最多叠加5次。
+    if (!vic.alive && attacker.alive && traits.attackOnKillBonus) {
+      const maxStacks = Math.max(1, Number(traits.attackOnKillMaxStacks) || 1);
+      const stacks = Math.min(maxStacks, Number(attacker._attackOnKillStacks) || 0);
+      if (stacks < maxStacks) {
+        attacker._attackOnKillStacks = stacks + 1;
+        attacker.atk = roundBattleAmount((Number(attacker.atk) || 0) + Number(traits.attackOnKillBonus));
+        this.pushLog?.(`[${attacker.name}]嗜血本能：攻击力提升至 ${attacker.atk}（${attacker._attackOnKillStacks}/${maxStacks}）`);
+      }
+    }
 
     let healedAttacker = false;
     if (traits.lifestealRatio) {

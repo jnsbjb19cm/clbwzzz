@@ -4701,5 +4701,31 @@
     "effectSelf": 33,
     "effectScope": 1,
     "show_card": 1
+  },
+  {
+    "card_id": 128,
+    "card_name": "嗜血鲨",
+    "res": 128,
+    "card_atk": 17,
+    "card_hp": 112,
+    "move_speed": 3,
+    "atk_speed": 4,
+    "cost_a": 13,
+    "atk_style": 7,
+    "card_quality": 5,
+    "desc": "撕咬生命低于50%的目标时，本次伤害提升25%；每次击杀目标，自身攻击力提升2点（本场最多叠加5次）。",
+    "card_type": 1,
+    "born_line": 0,
+    "self_grade": 2,
+    "special_atk_effect": 0,
+    "atk_priority": 4,
+    "atk_rate": 1,
+    "atk_grade": 2,
+    "card_cd": 22,
+    "card_view_type": 2,
+    "effectSelf": -1,
+    "effectScope": -1,
+    "show_card": 1,
+    "card_category": 1
   }
 ]
