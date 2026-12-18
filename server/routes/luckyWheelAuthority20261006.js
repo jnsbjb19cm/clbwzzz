@@ -95,12 +95,12 @@ async function ensureTable() {
   return readyPromise;
 }
 
-async function readState(userId) {
-  await ensureTable();
+async function readState(userId, client = db, { forUpdate = false } = {}) {
   const today = todayKey();
-  const row = await db.get('SELECT * FROM player_lucky_wheel_20261006 WHERE user_id=?', [userId]);
+  const lock = forUpdate && config.db.client === 'mysql' ? ' FOR UPDATE' : '';
+  const row = await client.get(`SELECT * FROM player_lucky_wheel_20261006 WHERE user_id=?${lock}`, [userId]);
   if (!row || row.date_key !== today) {
-    await db.run(
+    await client.run(
       luckyWheelResetSql(),
       config.db.client === 'mysql' ? [userId, today, '[]', today, '[]'] : [userId, today, '[]'],
     );
@@ -157,6 +157,7 @@ function pickCardOfQuality(quality) {
 
 luckyWheelAuthorityRouter20261006.get('/lucky-wheel/state', async (req, res) => {
   try {
+    await ensureTable();
     const state = await readState(req.user.id);
     return res.json({
       dateKey: state.dateKey,
@@ -177,8 +178,9 @@ luckyWheelAuthorityRouter20261006.post('/lucky-wheel/claim-task', async (req, re
   const task = TASK_BY_ID.get(taskId);
   if (!task) return res.status(400).json({ message: '没有这个转盘任务' });
   try {
+    await ensureTable();
     const result = await withTransaction(async (conn) => {
-      const state = await readState(req.user.id);
+      const state = await readState(req.user.id, conn, { forUpdate: true });
       if (state.claimedTasks.includes(taskId)) return { already: true, ...state };
       const claimed = [...state.claimedTasks, taskId];
       // 服务端硬上限：不管客户端怎么说，总次数不会超过 免费 + 任务总数
@@ -203,8 +205,9 @@ luckyWheelAuthorityRouter20261006.post('/lucky-wheel/claim-task', async (req, re
 
 luckyWheelAuthorityRouter20261006.post('/lucky-wheel/spin', async (req, res) => {
   try {
+    await ensureTable();
     const outcome = await withTransaction(async (conn) => {
-      const state = await readState(req.user.id);
+      const state = await readState(req.user.id, conn, { forUpdate: true });
       if (spinsLeftOf(state) <= 0) throw new Error('今天没有抽奖次数了，做转盘任务可以加次数');
 
       // 服务端抽奖：权重在服务端，客户端改不了
@@ -228,10 +231,10 @@ luckyWheelAuthorityRouter20261006.post('/lucky-wheel/spin', async (req, res) => 
       }
 
       await conn.run('UPDATE player_lucky_wheel_20261006 SET used_today=used_today+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [req.user.id]);
-      return { state, sector, prize, granted };
+      return { state: { ...state, usedToday: state.usedToday + 1 }, sector, prize, granted };
     });
 
-    const state = await readState(req.user.id);
+    const state = outcome.state;
     return res.json({
       sectorId: outcome.sector.id,
       label: outcome.prize.label,

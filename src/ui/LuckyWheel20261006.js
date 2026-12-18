@@ -53,42 +53,83 @@ function saveState(state) {
 }
 
 function onlineMinutes(state) {
-  const seconds = Math.max(0, Number(state.onlineSeconds) || 0) + (Date.now() - sessionStartAt) / 1000;
-  return Math.floor(seconds / 60);
+  return Math.floor(Math.max(0, Number(state.onlineSeconds) || 0) / 60);
 }
 
-let sessionStartAt = Date.now();
 let state = null;
 
 let serverSpins = null;   // 服务端返回的剩余次数，优先于本地推算
-let claimsGeneration = 0; // 每领一次任务就 +1；期间取回的旧状态必须丢弃
+let claimsGeneration = 0; // 每次领取请求开始/返回都 +1，旧 GET 结果不能覆盖已领取次数
+let claimsInFlight = 0;   // 还有任务领取请求未返回时，GET 状态一律不覆盖
 let lastPanel = null;     // 最近一次渲染的面板，用于服务端状态回来后再刷一次
+const failedTaskClaims = new Set(); // 领取失败的任务，本次打开期间不反复重试
+let lastOnlineMinuteShown = -1;
+let taskClaimQueue = Promise.resolve(); // 任务领取串行执行，避免多个请求的 spinsLeft 回包乱序
 
 /** 从服务端同步次数与任务状态（拿不到就继续用本地的） */
 async function syncServerState() {
   const generation = claimsGeneration;
+  const inFlightAtStart = claimsInFlight;
   try {
     const data = await authStore.api.get('/player/lucky-wheel/state');
-    // 请求期间领过任务：这次 GET 的结果已经比已知的旧，丢掉，
-    // 否则会把刚领到的次数又压回领取之前的值（报的"任务不计入次数"）。
-    if (generation === claimsGeneration && data && Number.isFinite(Number(data.spinsLeft))) {
-      serverSpins = Number(data.spinsLeft);
+    // 请求期间领过任务，或领取请求尚未返回：这次 GET 可能是旧值，直接丢掉，
+    // 否则会把刚领到的次数又压回领取之前的值。
+    if (data && generation === claimsGeneration && inFlightAtStart === 0 && claimsInFlight === 0) {
+      if (Number.isFinite(Number(data.spinsLeft))) serverSpins = Number(data.spinsLeft);
+      const st = state ?? (state = loadState());
+      if (Array.isArray(data.claimedTasks)) {
+        st.claimedTasks = [...new Set([...(st.claimedTasks || []).map(String), ...data.claimedTasks.map(String)])];
+        for (const id of data.claimedTasks) failedTaskClaims.delete(String(id));
+      }
+      if (Number.isFinite(Number(data.extraSpins))) {
+        st.extraSpins = Math.max(Number(st.extraSpins || 0), Number(data.extraSpins));
+      }
+      saveState(st);
     }
   } catch { /* 离线时忽略 */ }
   return serverSpins;
 }
 
 /** 把"完成任务"同步给服务端换真实次数；离线时忽略（本地照记） */
-async function pushTaskClaims(taskIds) {
+function pushTaskClaims(taskIds) {
   claimsGeneration += 1;
-  let changed = false;
-  for (const taskId of taskIds) {
-    try {
-      const data = await authStore.api.post('/player/lucky-wheel/claim-task', { taskId });
-      if (data && Number.isFinite(Number(data.spinsLeft))) { serverSpins = Number(data.spinsLeft); changed = true; }
-    } catch { /* 离线/服务端不认：本地已经记了次数，忽略 */ }
-  }
-  if (changed) refresh(lastPanel);
+  claimsInFlight += 1;
+  taskClaimQueue = taskClaimQueue.then(async () => {
+    let changed = false;
+    for (const taskId of taskIds) {
+      try {
+        const data = await authStore.api.post('/player/lucky-wheel/claim-task', { taskId });
+        claimsGeneration += 1; // 迟到/更早发出的 GET 状态不能覆盖这次结果
+        if (data && Number.isFinite(Number(data.spinsLeft))) { serverSpins = Number(data.spinsLeft); changed = true; }
+        failedTaskClaims.delete(taskId);
+        if (data) {
+          const st = state ?? (state = loadState());
+          if (Array.isArray(data.claimedTasks)) {
+            st.claimedTasks = [...new Set([...(st.claimedTasks || []).map(String), ...data.claimedTasks.map(String)])];
+          }
+          if (Number.isFinite(Number(data.extraSpins))) {
+            st.extraSpins = Math.max(Number(st.extraSpins || 0), Number(data.extraSpins));
+          }
+          saveState(st);
+        }
+      } catch {
+        // 领取失败（断网/服务异常）：撤回本地已领取标记，下次打开面板可以重试，避免白吞一次次数。
+        failedTaskClaims.add(taskId);
+        const st = state ?? (state = loadState());
+        if (Array.isArray(st.claimedTasks) && st.claimedTasks.includes(taskId)) {
+          st.claimedTasks = st.claimedTasks.filter((id) => id !== taskId);
+          const task = WHEEL_TASKS.find((entry) => entry.id === taskId);
+          st.extraSpins = Math.max(0, Number(st.extraSpins || 0) - Number(task?.spins || 1));
+          saveState(st);
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }).then((changed) => { if (changed) refresh(lastPanel); }).catch(() => {}).finally(() => {
+    claimsInFlight = Math.max(0, claimsInFlight - 1);
+  });
+  return taskClaimQueue;
 }
 
 function spinsLeft() {
@@ -127,6 +168,7 @@ function settleTasks() {
   const newly = [];
   for (const task of WHEEL_TASKS) {
     if ((st.claimedTasks || []).includes(task.id)) continue;
+    if (failedTaskClaims.has(task.id)) continue;
     if (!taskDone(task)) continue;
     st.claimedTasks = [...(st.claimedTasks || []), task.id];
     st.extraSpins = Number(st.extraSpins || 0) + Number(task.spins || 0);
@@ -208,11 +250,12 @@ function tasksMarkup() {
     <div class="lucky-wheel-tasks">
       <h4>转盘任务 · 每个 +1 次</h4>
       <ul>${WHEEL_TASKS.map((task) => {
-        const done = (st.claimedTasks || []).includes(task.id) || taskDone(task);
+        const claimed = (st.claimedTasks || []).includes(task.id);
+        const complete = taskDone(task);
         const progress = task.kind === 'online'
           ? `${Math.min(onlineMinutes(st), task.minutes)}/${task.minutes} 分钟`
           : `${Math.min(Number(st.eventCounts?.[task.event] || 0), task.count)}/${task.count}`;
-        return `<li class="${done ? 'is-done' : ''}"><b>${task.label}</b><span>${done ? '已领取' : progress}</span></li>`;
+        return `<li class="${claimed ? 'is-done' : ''}"><b>${task.label}</b><span>${claimed ? '已领取' : complete ? '待领取' : progress}</span></li>`;
       }).join('')}</ul>
     </div>`;
 }
@@ -275,6 +318,7 @@ function refresh(panel) {
   if (spin) spin.disabled = spinsLeft() <= 0;
   const tasks = panel.querySelector('.lucky-wheel-tasks');
   if (tasks) tasks.outerHTML = tasksMarkup();
+  lastOnlineMinuteShown = onlineMinutes(state ?? (state = loadState()));
 }
 
 // 2026-10-09：抽奖进行中锁 —— 一次点击只允许发一次 /spin（服务端每次请求就 +1 次机会）
@@ -424,6 +468,7 @@ function injectLuckyWheel(view, root) {
 
   const panel = host.querySelector('.lucky-wheel-mask');
   entry.addEventListener('click', () => {
+    failedTaskClaims.clear(); // 每次打开面板允许重试之前失败的任务领取
     state = loadState();
     settleTasks();
     syncServerState().then(() => refresh(panel));
@@ -450,7 +495,6 @@ export function installLuckyWheel20261006() {
   globalThis[PATCH_FLAG] = true;
 
   state = loadState();
-  sessionStartAt = Date.now();
 
   // 在线时长：每秒累加，切走页面不累计
   if (typeof document !== 'undefined') {
@@ -459,6 +503,13 @@ export function installLuckyWheel20261006() {
       state = state ?? loadState();
       state.onlineSeconds = Number(state.onlineSeconds || 0) + 1;
       saveState(state);
+      if (lastPanel && !lastPanel.hidden) {
+        const minute = onlineMinutes(state);
+        if (minute !== lastOnlineMinuteShown) {
+          lastOnlineMinuteShown = minute;
+          refresh(lastPanel);
+        }
+      }
     }, 1000);
   }
 
@@ -473,6 +524,7 @@ export function installLuckyWheel20261006() {
         state.eventCounts = state.eventCounts || {};
         state.eventCounts[key] = Number(state.eventCounts[key] || 0) + Math.max(1, Number(data?.count || 1));
         saveState(state);
+        if (lastPanel && !lastPanel.hidden) refresh(lastPanel);
       }
     } catch { /* 计数失败不影响任务本身 */ }
     return result;
