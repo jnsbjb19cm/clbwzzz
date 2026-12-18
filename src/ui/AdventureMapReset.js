@@ -131,7 +131,7 @@ const TEMPLE_PLACEMENT = {
   // x/y are the bottom-center contact point on the 1672×941 background,
   // not the image's top-left. Resizing a portrait must not move its footing.
   boss_princess: [59, 49, 12, '577/1004'],
-  boss_shark: [22, 49, 14.4, '252/225'],
+  boss_shark: [22, 49, 15.6, '252/225'],
   boss_turtle: [86, 27, 10, '402/502'],
   boss_lobster: [30, 86, 14, '557/490'],
   boss_bluebaby: [76, 86, 13, '424/377'],

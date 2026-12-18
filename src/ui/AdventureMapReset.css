@@ -74,7 +74,7 @@
 .reset-temple-map .reset-boss-choice{position:absolute;left:var(--boss-x);top:var(--boss-y);transform:translate(-50%,-100%);width:var(--boss-width);padding:0;border:0;background:none;gap:0}
 .reset-temple-map .reset-boss-portrait{width:100%;height:auto;aspect-ratio:var(--boss-ratio)}
 .reset-temple-map .reset-boss-idle{overflow:hidden!important;aspect-ratio:var(--boss-ratio)}
-.reset-temple-map .reset-boss-idle .reset-boss-idle-strip{position:absolute!important;left:0!important;top:0!important;width:auto!important;height:100%!important;max-width:none!important;object-fit:fill!important;animation:reset-boss-idle-strip var(--boss-idle-duration,3s) steps(24,end) infinite!important;will-change:transform;pointer-events:none}
+.reset-temple-map .reset-boss-idle .reset-boss-idle-strip{position:absolute!important;left:0!important;top:0!important;width:auto!important;height:100%!important;max-width:none!important;object-fit:fill!important;animation:reset-boss-idle-strip var(--boss-idle-duration,4s) steps(24,end) infinite!important;will-change:transform;pointer-events:none}
 @keyframes reset-boss-idle-strip{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 .reset-temple-map .reset-boss-name{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0d2b3ad9;border-radius:4px;padding:2px 6px;opacity:0;pointer-events:none}
 .reset-temple-map .reset-boss-choice:hover .reset-boss-name,.reset-temple-map .reset-boss-choice:focus-visible .reset-boss-name{opacity:1}

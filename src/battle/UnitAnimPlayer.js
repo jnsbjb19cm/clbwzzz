@@ -89,6 +89,7 @@ function animationCacheVersion(res) {
   if (String(res) === '75') return '20261209-dott-foot-anchor';
   if (String(res) === '54') return '20261214-coconut-v3';
   if (String(res) === '8') return '20260909-bigear-mouth';
+  if (String(res) === '81') return '20261218b-shark-idle';
   return ['31', '57'].includes(String(res)) ? DARK_FEATURE_ANIM_CACHE_BUST : ANIM_CACHE_BUST;
 }
 const FROZEN_DEATH_DURATION = 0.16;
