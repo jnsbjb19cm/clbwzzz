@@ -4,6 +4,26 @@ import { getExpToNextLevel, PLAYER_LEVEL_CAP } from '../core/PlayerProgression.j
 
 const PATCH_FLAG = Symbol.for('clbwz.bagProfileDetails20261216');
 
+/**
+ * 背包经验的统一口径：
+ * - need = 当前等级所需最大经验（升到下一级的本级上限）
+ * - 前面所有等级经验总和 - 当前已有经验 = 累计升到下一级所需总经验 - 累计已有经验 = 下一级还需经验
+ */
+export function getBagExpBreakdown(player) {
+  const level = Math.max(1, Math.min(PLAYER_LEVEL_CAP, Number(player?.level) || 1));
+  const current = Math.max(0, Math.floor(Number(player?.exp) || 0));
+  const maxLevel = level >= PLAYER_LEVEL_CAP;
+  const need = maxLevel ? 0 : Math.max(0, Math.floor(getExpToNextLevel(level)));
+  let previousLevelsTotal = 0;
+  for (let lv = 1; lv < level; lv += 1) {
+    previousLevelsTotal += Math.max(0, Math.floor(getExpToNextLevel(lv)));
+  }
+  const cumulativeCurrent = previousLevelsTotal + current;
+  const cumulativeNext = previousLevelsTotal + need;
+  const remain = Math.max(0, cumulativeNext - cumulativeCurrent);
+  return { level, current, need, previousLevelsTotal, cumulativeCurrent, cumulativeNext, remain, maxLevel };
+}
+
 function resolvePlayerName(view) {
   const candidates = [
     view?.player?.nickname,
@@ -32,13 +52,12 @@ function decorateBagProfile(view, root) {
 
   const expEl = root.querySelector('#bag-profile-exp');
   if (!expEl) return;
-  const level = Math.max(1, Math.min(PLAYER_LEVEL_CAP, Number(view?.player?.level) || 1));
-  const current = Math.max(0, Math.floor(Number(view?.player?.exp) || 0));
-  const need = level >= PLAYER_LEVEL_CAP ? 0 : Math.max(0, Math.floor(getExpToNextLevel(level)));
+  const b = getBagExpBreakdown(view?.player);
+  const { current, need, remain, cumulativeCurrent, cumulativeNext, maxLevel } = b;
   const percent = need > 0 ? Math.max(0, Math.min(100, 100 * current / need)) : 100;
-  expEl.textContent = need > 0 ? `${current} / ${need}` : '已满级';
-  expEl.title = need > 0
-    ? `当前经验 ${current}，下一级所需经验 ${need}，还需 ${Math.max(0, need - current)} 经验升级（${Math.round(percent)}%）`
+  expEl.textContent = !maxLevel && need > 0 ? `${current} / ${need}` : '已满级';
+  expEl.title = !maxLevel && need > 0
+    ? `当前等级进度 ${current} / ${need}（当前等级所需最大经验 ${need}）；累计已有经验 ${cumulativeCurrent}，累计升到下一级需 ${cumulativeNext}，下一级还需 ${remain} 经验（${Math.round(percent)}%）`
     : '已达最高等级';
   expEl.style.setProperty('--progress', `${percent}%`);
 
@@ -50,8 +69,8 @@ function decorateBagProfile(view, root) {
     next.className = 'bag-profile-exp-next';
     expEl.insertAdjacentElement('afterend', next);
   }
-  next.textContent = need > 0 ? `下一级所需经验 ${need}` : '已达最高等级';
-  next.style.cssText = 'display:block;margin:1px 0 0;font-size:clamp(9px,0.8vw,12px);line-height:1.15;font-weight:700;text-align:center;color:#3b4a1c;white-space:nowrap;';
+  next.textContent = !maxLevel && need > 0 ? `下一级所需经验 ${need}（还需 ${remain}）` : '已达最高等级';
+  next.style.cssText = 'display:block;margin:1px 0 0;font-size:clamp(8px,0.72vw,11px);line-height:1.12;font-weight:700;text-align:center;color:#3b4a1c;white-space:normal;overflow-wrap:anywhere;';
 }
 
 export function installBagProfileDetails20261216() {
