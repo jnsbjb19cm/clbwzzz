@@ -5,7 +5,7 @@ import { audio } from '../core/AudioManager.js';
 
 const PATCH_FLAG = Symbol.for('clbwz.questRewardDatabaseAuthority20260908');
 
-function applyProfile(view, profile) {
+export function applyProfile(view, profile) {
   if (!view?.player || !profile) return;
   const values = {
     level: Number(profile.level),
@@ -21,7 +21,7 @@ function applyProfile(view, profile) {
   }
 }
 
-function applyItems(view, items) {
+export function applyItems(view, items) {
   if (!view?.inventory?.state || !Array.isArray(items)) return;
   const slotCount = Math.max(120, Number(view.inventory.state.slotCount) || 120, items.length);
   const slots = Array.from({ length: slotCount }, () => null);
