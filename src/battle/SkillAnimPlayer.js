@@ -153,9 +153,10 @@ class SkillAnimPlayer {
     const id = resolveSkillResourceId(skillId);
     if (this.packs.has(id)) return Promise.resolve(this.packs.get(id));
     if (this.loading.has(id)) return this.loading.get(id);
+    const version = id === 561 ? 'ice-mountain-20261223' : id === 530 ? 'tidal-20261223' : SKILL_ANIM_CACHE_BUST;
     const assets = id === 537 ? loadFirebirdSheets() : id === 504 || id === 559 ? requestHolyLeaves() : id === 544 ? requestOriginalSongPack() : Promise.all([
-      loadSharedAssetJson(`/sprites/skill_anim/${id}.json?v=${SKILL_ANIM_CACHE_BUST}`),
-      loadSharedImage(`/sprites/skill_anim/${id}.png?v=${SKILL_ANIM_CACHE_BUST}`),
+      loadSharedAssetJson(`/sprites/skill_anim/${id}.json?v=${version}`),
+      loadSharedImage(`/sprites/skill_anim/${id}.png?v=${version}`),
     ]).then(([meta, sheet]) => meta && sheet ? { meta, sheet } : null);
     const pending = assets.then(pack => {
       if (pack) this.packs.set(id, pack);
@@ -176,9 +177,10 @@ class SkillAnimPlayer {
     if (this.idlePacks.has(id)) return Promise.resolve(this.idlePacks.get(id));
     if (this.idleMissing.has(id)) return Promise.resolve(null);
     if (this.idleLoading.has(id)) return this.idleLoading.get(id);
+    const version = id === 561 ? 'ice-mountain-20261223' : '20261215-skill-idle';
     const assets = Promise.all([
-      loadSharedAssetJson(`/sprites/skill_anim/${id}.idle.json?v=20261215-skill-idle`),
-      loadSharedImage(`/sprites/skill_anim/${id}.idle.png?v=20261215-skill-idle`),
+      loadSharedAssetJson(`/sprites/skill_anim/${id}.idle.json?v=${version}`),
+      loadSharedImage(`/sprites/skill_anim/${id}.idle.png?v=${version}`),
     ]).then(([meta, sheet]) => meta && sheet ? { meta, sheet } : null).catch(() => null);
     const pending = assets.then((pack) => {
       if (pack) this.idlePacks.set(id, pack);

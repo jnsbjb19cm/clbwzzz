@@ -1,0 +1,51 @@
+// Rotoscope in 480x380 clip coordinates (x460, y510). Group held poses only.
+// Times refer to one decoded video frame every eight source frames.
+import fs from 'node:fs/promises';
+import sharp from 'sharp';
+import {createCanvas, Path2D} from '@napi-rs/canvas';
+// Decode every eighth source frame, crop 480:380:460:510 and number from 000.png in raw/.
+const out='artifacts/frost-1227';
+const w=288,h=304,ox=4,oy=58, cols=4;
+const idleHead='M90 109 Q105 114 124 111 L130 99 L135 96 Q146 83 149 69 Q154 83 143 98 Q154 94 159 101 Q176 96 188 88 Q182 100 165 106 L167 114 L193 108 Q184 119 166 124 L162 141 L169 138 L170 204 ';
+const idleEnd='L178 338 Q163 347 140 342 Q125 348 111 346 Q99 351 74 345 L87 304 L83 304 L81 274 L78 259 L87 236 L90 200 L105 183 L115 155 Q98 147 96 130 L113 143 L126 144 L126 120 Q104 119 90 109 Z M123 179 L114 216 L120 223 Z';
+const windHead='M115 125 L148 128 L154 112 Q170 98 175 85 Q179 95 169 108 Q179 105 184 113 L211 101 Q206 111 190 118 L192 128 L218 123 Q209 134 191 138 L185 165 L183 218 L188 257 L187 294 L177 295 L180 339 Q163 345 145 342 Q118 346 107 346 Q91 350 74 345 L91 306 L87 303 L95 275 ';
+const windEnd='L138 160 Q119 149 118 136 L140 150 L146 134 Q123 132 115 125 Z';
+const cast='M57 117 L92 121 L96 112 L105 103 Q113 98 116 84 Q120 90 115 101 L130 105 Q149 101 156 95 L135 111 L137 123 L163 115 Q153 127 137 132 L154 157 L201 145 L196 131 L208 120 Q222 97 241 105 L254 112 L263 136 L258 150 L243 161 L218 165 L172 180 ';
+const skirt='L144 205 L134 198 L138 219 Q164 242 168 275 Q171 322 184 339 Q164 347 141 342 L110 347 L81 346 L87 305 L81 305 Q75 262 93 228 L107 216 L98 184 L95 167 Q76 153 77 133 L101 149 L97 129 Q79 129 57 117 Z';
+const fist='L237 201 L246 211 L234 210 Q236 234 250 234 Q242 243 232 231 Q233 251 248 245 Q243 256 229 250 L241 261 Q222 269 210 251 L202 238 L199 217 ';
+const poses=[
+ [[226,235],idleHead+'L186 232 Q209 231 218 245 L225 267 Q228 291 208 297 L185 295 L175 285 '+idleEnd],
+ [[286,295],idleHead+'L184 227 L210 226 Q226 227 231 254 L226 275 Q214 298 189 290 L175 279 '+idleEnd],
+ [[106,115],windHead+'L117 216 L121 190 L128 174 L86 197 L81 222 L71 230 L75 209 L46 230 L44 221 L33 222 L34 213 L51 190 L68 183 L84 166 L98 164 L101 169 '+windEnd],
+ [[296,305],windHead+'L82 252 L96 257 L88 243 L101 208 L104 190 L118 181 L131 175 L85 180 L61 191 L60 204 L44 215 L53 197 L37 199 L42 184 L39 174 L57 168 L80 155 L99 155 L110 163 '+windEnd],
+ [[121,125],'M101 125 L136 127 L132 109 Q148 100 151 83 L151 105 L169 111 L195 99 L173 115 L175 128 L196 123 L177 134 L172 146 L207 204 L246 277 L234 282 L199 213 Q195 239 177 251 L176 314 L180 340 L149 344 L125 344 L101 348 L76 346 L89 305 L85 302 L94 259 L113 232 L96 243 L83 266 L87 247 L72 262 Q78 236 102 219 L98 195 L115 163 Q100 150 104 135 L130 154 L131 133 Z'],
+ [[306,310],'M87 123 L116 123 L121 110 Q133 98 141 85 L138 106 L151 110 L180 99 L163 115 L165 129 L188 124 L167 135 L167 143 L190 174 Q212 165 225 191 L219 211 L264 250 L248 257 L212 219 L187 228 L206 302 L189 307 L170 241 L180 340 L150 343 L117 345 L78 347 L90 305 L82 304 L91 260 L108 228 L101 207 L109 163 L96 136 L122 153 L118 133 Z'],
+ [[192,195],cast+'L256 204 L262 218 L233 206 L244 224 L246 238 L229 230 L248 248 L227 249 L244 260 Q205 267 199 215 '+skirt],
+ [[136,145],cast+'L184 190 '+fist+'L222 267 L201 266 L170 212 '+skirt],
+ [[198,205],cast+'L180 188 '+fist+'L215 282 L201 282 L163 209 '+skirt],
+ [[146,150],cast.replace('L154 157','L144 162')+'L145 181 L180 191 '+fist+'L176 211 L152 204 L173 283 L162 288 L139 213 '+skirt.replace('L144 205 L134 198 L138 219','L145 229').replace('L87 305','L88 312 L84 311 L85 305')],
+ [[271,275],'M68 115 L102 119 L107 104 L120 87 L118 100 L137 105 L160 93 L141 111 L144 123 L170 112 L147 132 L144 165 Q170 181 196 178 L201 151 Q223 129 246 143 L258 164 L252 184 L231 195 L198 196 L153 180 L173 204 L207 210 L214 222 L199 216 Q200 244 215 255 Q201 261 190 244 L182 227 Q182 252 200 267 Q175 278 167 242 L151 222 L160 286 L169 288 L184 339 L153 344 L137 341 L112 347 L79 345 L86 303 L76 304 L91 230 L97 166 L84 149 L82 131 L102 145 L103 126 Z'],
+ [[211,215],'M75 115 L109 119 L115 103 L127 85 L126 99 L143 105 L170 92 L148 111 L151 121 L177 112 L153 130 L153 163 L169 177 L191 185 Q207 161 235 174 L251 183 L257 201 L244 223 L224 224 L191 217 L155 200 L155 212 L176 221 L183 238 L171 230 L172 255 L182 267 L163 263 L169 277 L151 271 L167 285 L180 340 L153 344 L138 342 L112 347 L76 346 L89 305 L81 304 L104 207 L105 164 L89 147 L87 131 L109 146 L109 123 Z']
+];
+const sprite=out+'/77.frost-1227.png';
+const layers=[];
+for (const [[a,b],path] of poses) {
+  const frames=[];
+  for(let i=a;i<=b;i++)frames.push(await sharp(out+'/raw/'+String(i).padStart(3,'0')+'.png').extract({left:ox,top:oy,width:w,height:h}).removeAlpha().raw().toBuffer());
+  if(a===106){
+    const hem=await sharp(out+'/raw/299.png').extract({left:ox,top:oy,width:w,height:h}).removeAlpha().raw().toBuffer();
+    for(const frame of frames)hem.copy(frame,3*w*(320-oy),3*w*(320-oy));
+  }
+  const rgb=Buffer.alloc(w*h*3);
+  for(let i=0;i<rgb.length;i++){
+    let sum=0,lo=255,hi=0;
+    for(const f of frames){sum+=f[i];lo=Math.min(lo,f[i]);hi=Math.max(hi,f[i]);}
+    rgb[i]=Math.round((sum-lo-hi)/(frames.length-2));
+  }
+  const mask=createCanvas(w*3,h*3), c=mask.getContext('2d');
+  c.scale(3,3); c.translate(-ox,-oy); c.fillStyle='#fff'; c.fill(new Path2D(path),'evenodd');
+  const alpha=await sharp(mask.toBuffer('image/png')).resize(w,h).extractChannel(3).raw().toBuffer();
+  const input=await sharp(rgb,{raw:{width:w,height:h,channels:3}}).joinChannel(alpha,{raw:{width:w,height:h,channels:1}}).png().toBuffer();
+  layers.push({input,left:layers.length%cols*w,top:Math.floor(layers.length/cols)*h});
+}
+await sharp({create:{width:w*cols,height:h*3,channels:4,background:'#00000000'}}).composite(layers).png().toFile(sprite);

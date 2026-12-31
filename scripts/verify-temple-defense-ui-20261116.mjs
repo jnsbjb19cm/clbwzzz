@@ -56,7 +56,9 @@ try {
       };
       out.templePage.ok = out.templePage.bossCount === 5
         && out.templePage.header.includes('抵御 13 波')
-        && imgs.every((src) => src.startsWith('/adventure-reset/temple/') && src.endsWith('.webp'))
+        && imgs.every((src, i) => buttons[i].dataset.boss === 'boss_shark'
+          ? src.split('?')[0] === '/sprites/unit_anim/81.png'
+          : src === TEMPLE_BOSSES.find(b => b.id === buttons[i].dataset.boss)?.referenceArt)
         && Boolean(content.querySelector('.reset-temple-map'));
       root.remove();
     }
@@ -144,14 +146,18 @@ try {
       const view = { viewRoot: document.createElement('div') };
       view.viewRoot.innerHTML = '<div class="battle-page"></div>';
       const first = updateDefenseHud(view, {
-        defense: { total: 13, wave: 1, cleared: 0, active: true, remaining: 3, shielded: true },
+        defense: { total: 13, wave: 1, cleared: 0, active: true, remaining: 3, waveTotal: 6, pending: 3, batch: 1, batches: 3, nextIn: 4, shielded: true },
       });
       const hudText = first?.querySelector('[data-defense-text]')?.textContent || '';
       const barWidth = first?.querySelector('[data-defense-fill]')?.style.width || '';
       const second = updateDefenseHud(view, {
-        defense: { total: 13, wave: 5, cleared: 4, active: false, remaining: 0, shielded: true },
+        defense: { total: 13, wave: 5, cleared: 2, active: true, batch: 3, batches: 3, nextIn: 10, remaining: 9, shielded: true },
       });
       const secondText = second?.querySelector('[data-defense-text]')?.textContent || '';
+      const cleanup = updateDefenseHud(view, {
+        defense: { total: 13, wave: 13, batch: 9, batches: 9, active: true, remaining: 5, done: true },
+      });
+      const cleanupText = cleanup.querySelector('[data-defense-text]').textContent;
       const complete = updateDefenseHud(view, {
         defense: { total: 13, wave: 13, cleared: 13, active: false, remaining: 0, shielded: true },
       });
@@ -164,9 +170,10 @@ try {
         completeText,
         removedForNormalBoss: !view.viewRoot.querySelector('#boss-defense-hud'),
       };
-      out.hud.ok = hudText.includes('第 1/13 波') && hudText.includes('剩余敌人 3')
-        && barWidth === '0%'
-        && secondText.includes('已抵御 4/13 波')
+      out.hud.ok = hudText.includes('大波 1/13') && hudText.includes('小波 1/3') && hudText.includes('在场 3') && hudText.includes('下批 4 秒')
+        && barWidth === '3%' && hudText.includes('待出 3')
+        && secondText.includes('下一大波 10 秒') && secondText.includes('在场 9')
+        && cleanupText.includes('最后清场')
         && completeText.includes('已抵御全部 13 波')
         && out.hud.removedForNormalBoss;
     }

@@ -1,0 +1,16 @@
+{
+  "skillId": 561,
+  "frameW": 384,
+  "frameH": 384,
+  "frameRate": 1,
+  "duration": 1,
+  "releaseRatio": 0,
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 384,
+      "h": 384
+    }
+  ]
+}

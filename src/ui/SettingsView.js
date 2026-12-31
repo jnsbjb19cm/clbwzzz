@@ -110,6 +110,13 @@ export class SettingsView {
 
           <div class="gset-block">
             <h3>战斗表现</h3>
+            <label class="gset-row">物品掉落动画
+              <select id="setting-loot-motion">
+                <option value="play">始终播放</option>
+                <option value="system">跟随系统</option>
+                <option value="still">关闭</option>
+              </select>
+            </label>
             <label class="gset-row gset-row-check">宋体经典卡牌悬浮说明（关闭恢复旧版）<input id="setting-classic-card-tooltip" type="checkbox" ${gameSettings.get('classicCardTooltip') ? 'checked' : ''} /></label>
             <label class="gset-row gset-row-check">花生神射手口中子弹<input id="setting-peanut-mouth" type="checkbox" ${gameSettings.get('peanutMouthBullet') === true ? 'checked' : ''} /></label>
             <div class="gset-row gset-row-stack">
@@ -231,6 +238,9 @@ export class SettingsView {
       const stage = document.querySelector('.classic-city-stage');
       if (stage) stage.dataset.cityMotion = value;
     });
+    const lootMotion = root.querySelector('#setting-loot-motion');
+    lootMotion.value = gameSettings.get('lootMotion');
+    lootMotion.addEventListener('change', () => gameSettings.set('lootMotion', lootMotion.value));
     const levelMotion = root.querySelector('#setting-level-up');
     levelMotion.value = gameSettings.get('levelUpMotion');
     levelMotion.addEventListener('change', () => gameSettings.set('levelUpMotion', levelMotion.value));

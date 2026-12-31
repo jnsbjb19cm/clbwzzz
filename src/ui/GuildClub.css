@@ -58,6 +58,20 @@ body #app .reference-guild-screen:has(.club-board) {
   & #guild-leave-btn {background:linear-gradient(#ffa671,#c84822)}
   & #guild-upgrade-btn{background:linear-gradient(#ffe77d,#eb9221);color:#532d00;text-shadow:0 1px #fff6b6}
   & .reference-guild-layout {grid-template-columns:minmax(0,69fr) minmax(0,31fr);gap:.42vw}
+  & .club-orders{display:grid;height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);color:#352b15;background:#d5df96;font:clamp(13px,1.12vw,22px)/1.35 'Microsoft YaHei',sans-serif;text-shadow:none}
+  & .club-orders>div{overflow:auto;padding:.4em;scrollbar-color:#799532 #cad47d}
+  & .club-orders :is(header,article){display:grid;grid-template-columns:minmax(0,1fr) auto 5.6em;align-items:center;gap:.75em;padding:.4em .7em}
+  & .club-orders header{color:#fff8c2;background:linear-gradient(#779630,#476412)}
+  & .club-orders article{background:linear-gradient(#fff7d1,#f1ddaa);border:1px solid #a68647;border-radius:.5em;margin-bottom:.3em;box-shadow:inset 0 2px #fff9}
+  & .club-orders article.ready{background:linear-gradient(#fcffcf,#b9df76);border-color:#679128}
+  & .club-orders article.taken{opacity:.73}
+  & .club-orders :is(strong,b){display:block;font-size:1.07em}
+  & .club-orders article div+div{text-align:right;color:#754715}
+  & .club-orders h4{margin:.4em;color:#465b15}
+  & .club-orders button{font:inherit;font-weight:bold;padding:.36em .25em;border-radius:.45em;border:1px solid #81551e;background:linear-gradient(#ffef98,#e1a135);color:#54310d;cursor:pointer}
+  & .club-orders .ready button{background:linear-gradient(#ffd164,#ed5a13);color:#fff;text-shadow:1px 1px #863109}
+  & .club-orders button:disabled{filter:grayscale(1);cursor:default}
+  & .club-board button[data-guild-orders]{background:linear-gradient(#ffe167,#dd7712);color:#fffde6}
   & .reference-guild-members {background:linear-gradient(90deg,#a2b94c,#d1db83 48%,#afc052);padding:0;border:3px solid #62761b;box-shadow:inset 0 0 1vw #6d810c}
   & .town-filterbar {background:#82992b;display:flex;align-items:center;gap:1vw;padding:.25vw .8vw;margin:0;white-space:nowrap;color:#fffcd3;font-size:clamp(13px,1.26vw,23px)}
   & .town-filterbar input[type=search] {flex:1;min-width:0;height:clamp(26px,2.35vw,44px);background:#f0f6cf!important;color:#394517!important;border-color:#5c7317}

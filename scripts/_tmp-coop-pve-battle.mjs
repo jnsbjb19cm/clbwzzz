@@ -20,7 +20,8 @@ check('无 bossInfo', battle.bossInfo === null && battle.bossUnit === undefined)
 const first = battle.snapshot();
 check('快照 mode=pve', first.mode === 'pve');
 check('快照带关卡信息', first.stage?.id === 1 && typeof first.stage.name === 'string');
-check('快照带波次', first.wave?.total > 0, JSON.stringify(first.wave));
+check('无限波次快照用 null 表示总波数', battle.engine.totalWaves === Infinity
+  && first.wave?.total === null && first.wave.number === 0, JSON.stringify(first.wave));
 check('双方基地血量正常（非 BOSS 隐藏血）', first.heroHp.blue > 0 && first.heroHp.red > 0 && first.heroHp.red < 1e9,
   JSON.stringify(first.heroHp));
 
@@ -34,7 +35,7 @@ for (let i = 0; i < 600; i += 1) {
   if (snap.units.some((unit) => unit.team === 'enemy')) sawEnemy = true;
   if (battle.status === 'finished') break;
 }
-check('会自然刷出敌人波次', sawEnemy, `maxUnits=${maxUnits}`);
+check('会自然刷出敌人波次', sawEnemy && battle.snapshot().wave.number > 0, `maxUnits=${maxUnits}`);
 check('多玩家各自资源独立', (() => {
   const a = battle.publicResources(1);
   const b = battle.publicResources(2);

@@ -2,9 +2,10 @@ import { cardStarRows } from './CardStarRows.js';
 import { usesFoodCost } from '../battle/BattleConfig.js';
 import { classicCardTooltipMarkup } from './ClassicCardTooltip.js';
 import './PlayerSocial.css';
+import { doll, readOutfit } from './wardrobe/Looks.js';
 
 const PAGE = 24;
-export function openCardAlbum(root, data, db) {
+export function openCardAlbum(root, data, db, owner = null) {
   const { profile:p, cards=[] } = data;
   const dialog = document.createElement('dialog');
   dialog.className = 'player-album';
@@ -12,6 +13,7 @@ export function openCardAlbum(root, data, db) {
     <div class="album-main"><div class="album-slots"></div><aside class="classic-card-tooltip album-info"></aside></div>
     <div class="album-pages"><button>上一页</button><span></span><button>下一页</button></div>`;
   dialog.querySelector('strong').textContent = (p.nickname || p.username) + ' 的卡牌';
+  dialog.querySelector('.album-top').insertAdjacentHTML('afterbegin', doll(readOutfit(p,owner)));
   dialog.querySelector('small').textContent = `等级 ${p.level}　荣誉 ${p.honor}　竞技 ${p.arena}　共 ${cards.length} 张`;
   const grid = dialog.querySelector('.album-slots');
   const info = dialog.querySelector('aside');

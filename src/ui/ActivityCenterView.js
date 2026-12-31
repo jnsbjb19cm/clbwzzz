@@ -3,7 +3,7 @@ import { questPeriodKey } from '../data/QuestPeriods.js';
 import { ForestFair } from './ForestFair.js';
 import { fairTabs } from '../data/ForestFair.js';
 import { forestCommissions, expeditionStages, workshopGoals, commissionArt } from './ForestCommissions.js';
-import { getExpToNextLevel, grantPlayerExp } from '../core/PlayerProgression.js';
+import { getExpToReachLevel, grantPlayerExp, PLAYER_LEVEL_CAP } from '../core/PlayerProgression.js';
 import { playerStorageUserId } from '../core/PlayerStorage20261010.js';
 import { audio } from '../core/AudioManager.js';
 import { itemIconMarkup } from './ItemIcon.js';
@@ -202,14 +202,6 @@ export class ActivityCenterView {
     return levels;
   }
 
-  testServerExpToLevel5() {
-    const level = Math.max(1, Math.min(50, Number(this.player?.level) || 1));
-    if (level >= 5) return 0;
-    let needed = Math.max(0, getExpToNextLevel(level) - Math.max(0, Number(this.player?.exp) || 0));
-    for (let next = level + 1; next < 5; next += 1) needed += getExpToNextLevel(next);
-    return Math.max(0, Math.floor(needed));
-  }
-
   toast(message) {
     const node = this.root?.querySelector('[data-activity-toast]');
     if (!node) return;
@@ -314,7 +306,7 @@ export class ActivityCenterView {
   offerPage(id) {
     if (id === 'test') {
       const claimed = this.state.testServerClaimed;
-      const testExp = this.testServerExpToLevel5();
+      const testExp = getExpToReachLevel(this.player, 5);
       const testExpChip = `<span class="activity-chip exp" title="${testExp > 0 ? `经验 ${testExp.toLocaleString()}，升至5级` : '经验已达到5级'}"><img class="activity-chip-icon" src="${ART.exp}" alt="" draggable="false" />${testExp > 0 ? `+${testExp.toLocaleString()} · 升至5级` : '经验已达到5级'}</span>`;
       return `<section class="activity-offer-page">
         <div class="activity-offer-art"><img src="${ART.gift}" alt="" draggable="false" /></div>
@@ -335,7 +327,7 @@ export class ActivityCenterView {
           <span class="activity-eyebrow">一次性补偿 · 每号一次</span>
           <h2>满级经验</h2>
           <p>领取后经验直接入账，达到满级后不再累计经验。</p>
-          <div class="activity-reward-chips">${rewardChips({ exp: 380000 })}</div>
+          <div class="activity-reward-chips">${rewardChips({ exp: getExpToReachLevel(this.player, PLAYER_LEVEL_CAP) })}</div>
           <button type="button" class="activity-claim primary" data-activity-enhance-exp ${claimed ? 'disabled' : ''}>${claimed ? '已领取' : '领取奖励'}</button>
         </div>
       </section>`;
@@ -690,7 +682,7 @@ export class ActivityCenterView {
 
     root.querySelector('[data-activity-test]')?.addEventListener('click', () => {
       if (this.state.testServerClaimed) return this.toast('已领取');
-      const levels = this.grant({ gold: 50000, gem: 500, exp: this.testServerExpToLevel5() });
+      const levels = this.grant({ gold: 50000, gem: 500, exp: getExpToReachLevel(this.player, 5) });
       this.state.testServerClaimed = true;
       saveState(this.state);
       try { audio.playSfx('sure'); } catch { /* ignore */ }
@@ -701,7 +693,7 @@ export class ActivityCenterView {
     root.querySelector('[data-activity-enhance-exp]')?.addEventListener('click', () => {
       if (this.state.enhanceExpClaimed) return this.toast('已领取');
       this.openConfirm('领取满级经验', '你真的要领取这个吗？领取后无法撤销。', () => {
-        const levels = this.grant({ exp: 380000 });
+        const levels = this.grant({ exp: getExpToReachLevel(this.player, PLAYER_LEVEL_CAP) });
         this.state.enhanceExpClaimed = true;
         saveState(this.state);
         try { audio.playSfx('sure'); } catch { /* ignore */ }

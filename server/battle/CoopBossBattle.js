@@ -1,6 +1,7 @@
-import { postWorrierAssaultCard, bossDeploymentCells, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentColumn } from './BossDeployment.js';
+import { BOSS_GROUP_DELAY, bossDeploymentCell, bossCellFree, bossColumns, isBossGuard } from './BossDeployment.js';
 // 先建立无头浏览器环境，再动态载入客户端共用战斗引擎。
 import { PvpBattle } from './PvpBattle.js';
+import { reinforceAdventure } from './AdventureReinforcements.js';
 import { snapshotBattleKills } from '../../src/battle/BattleKillStats.js';
 import { resetSkillError } from '../../src/systems/ResetSkillEffects.js';
 import { sanitizeCustomCardName } from '../../src/core/constants.js';
@@ -39,8 +40,12 @@ const BLUE_MOVABLE_COLS = new Set([0, 1, 2]);
 const HIDDEN_ENEMY_BASE_HP = 999_999_999;
 // 2026-11-16（用户要求）：海底神殿所有 BOSS 关卡改为「成功抵御 13 波即可」通关。
 // 波次在服务端权威结算；BOSS 本体由神殿结界保护，不能提前击杀。
-const DEFENSE_FIRST_WAVE_DELAY = 10;
-const DEFENSE_WAVE_GAP_BY_DIFFICULTY = Object.freeze({ 简单: 6, 普通: 5, 困难: 4 });
+const DEFENSE_BATCHES = Object.freeze({ 简单: 3, 普通: 6, 困难: 9 });
+const TEMPLE_COLUMNS = [16, 31, 23, 27, 12, 28, 64, 45, 30, 69, 23, 73];
+const TEMPLE_OPENERS = [21, 20, 18, 28, 25, 16, 20, 54, 70, 18, 25, 45, 54];
+const TEMPLE_ELITES = { 7: 76, 10: 75, 13: 58 };
+const TEMPLE_FLANKS = { boss_shark: 16, boss_lobster: 69, boss_bluebaby: 12, boss_turtle: 27, boss_princess: 31 };
+
 const DEFAULT_BOSS_SKILL_IDS = {
   boss_dot: [539, 538, 522],
   boss_gravo: [522, 538, 523, 527],
@@ -91,15 +96,6 @@ function normalizeTarget(effect, target) {
   return { lane, col };
 }
 
-function bossMinionLane(engine, cardId, preferredLane) {
-  if (Number(cardId) !== 73) return preferredLane;
-  const used = new Set((engine?.units ?? [])
-    .filter((unit) => unit?.alive !== false && Number(unit.cardId) === 73)
-    .map((unit) => Number(unit.lane)));
-  const preferred = Math.max(0, Math.min(4, Math.floor(Number(preferredLane) || 0)));
-  if (!used.has(preferred)) return preferred;
-  return [0, 1, 2, 3, 4].find((lane) => !used.has(lane)) ?? preferred;
-}
 
 function animState(engine, unit) {
   const now = engine.time;
@@ -221,7 +217,7 @@ export class CoopBossBattle {
     this.bossMinionTimer = 0;
     this.bossMinionCount = 0;
     // 2026-11-16：defenseWaves > 0 的海底神殿 BOSS 改为「波次防御」通关：
-    // 每波小怪清完推进，抵御完 13 波 = 胜利；BOSS 只是指挥/技能单位（结界保护）。
+    // 按时推进，出完 13 大波后守住基地并清场获胜；BOSS 只是指挥/技能单位（结界保护）。
     this.defenseWaves = this.mode === 'boss'
       ? Math.max(0, Math.floor(Number(this.bossInfo?.defenseWaves) || 0))
       : 0;
@@ -232,10 +228,11 @@ export class CoopBossBattle {
           wave: 0,
           cleared: 0,
           active: false,
-          timer: DEFENSE_FIRST_WAVE_DELAY,
+          timer: BOSS_GROUP_DELAY[this.difficulty] ?? BOSS_GROUP_DELAY.简单,
           units: [],
           waveTotal: 0,
-          nextGap: DEFENSE_WAVE_GAP_BY_DIFFICULTY[this.difficulty] ?? DEFENSE_WAVE_GAP_BY_DIFFICULTY['简单'],
+          batches: DEFENSE_BATCHES[this.difficulty] ?? DEFENSE_BATCHES.简单,
+          batch: 0, queue: [], retryIn: 0, done: false,
           shieldLogAt: -999,
         }
       : null;
@@ -361,7 +358,7 @@ export class CoopBossBattle {
     const cell = bossDeploymentCell(this, card, this.bossMinionCount % 5);
     if (!cell) return null;
     const {lane, col} = cell;
-    const spawnLane = bossMinionLane(this.engine, card.id, lane);
+    const spawnLane = lane;
     const unit = new BattleUnit({ card, lane: spawnLane, col, team: 'enemy' });
     unit.uid = ++this.uidSeq;
     unit.pvpBossMinion = true;
@@ -404,14 +401,6 @@ export class CoopBossBattle {
   }
 
   // ==================== 2026-11-16 海底神殿「抵御 13 波」 ====================
-  defenseWaveSize(wave) {
-    const index = Math.max(1, Math.floor(Number(wave) || 1));
-    // 单波目标数量：简单 6 / 普通 8 / 困难 10；第 7、13 波再各加 1。
-    // 所有单位在波次开始时一次性放入战场，出怪耗时 0s，满足单波出怪时间要求。
-    const base = this.difficulty === '困难' ? 10 : this.difficulty === '普通' ? 8 : 6;
-    return base + (index >= 7 ? 1 : 0) + (index >= 13 ? 1 : 0);
-  }
-
   defenseRemainingEnemies() {
     if (!this.defenseMode) return 0;
     return this.engine.units.filter((unit) => {
@@ -425,7 +414,7 @@ export class CoopBossBattle {
     if (!this.defenseMode) return;
     const now = Number(this.engine.time) || 0;
     if (now < Number(this.defense?.shieldLogAt || 0)) return;
-    this.engine.pushLog?.('神殿结界保护着 BOSS：坚持抵御完所有波次即可胜利！');
+    this.engine.pushLog?.('神殿结界保护着 BOSS：守住基地，抵御 13 大波并消灭全部敌军！');
     if (this.defense) this.defense.shieldLogAt = now + 10;
   }
 
@@ -444,50 +433,38 @@ export class CoopBossBattle {
     this.syncBossHud();
   }
 
-  /**
-   * 生成一波的卡牌序列：
-   * 先放特殊波次指定卡，再从当前 BOSS 卡池按列轮换补足。
-   * startDefenseWave() 逐个找空格，因此同一张卡不会重复叠在同一格。
-   */
-  defenseWaveCards(wave, target) {
-    const stage = Array.isArray(this.bossInfo.minionCardIds) ? this.bossInfo.minionCardIds : [];
-    const cards = [...new Set([...stage, ...BOSS_FORMATION_CARDS])]
-      .filter((id) => id !== 2 && (id !== 18 || stage.includes(id)))
-      .map((id) => this.db.getById(id))
-      .filter(Boolean);
-    if (!cards.length) return [];
-    const specialId = wave === 1 ? 21
-      : (wave === 2 || wave === 7) ? 20
-        : wave === 4 ? 28
-          : wave === 6 ? 16
-            : wave === 12 ? 45 : null;
-    const queue = [];
-    if (specialId) {
-      const special = this.db.getById(specialId);
-      if (special) {
-        const count = Math.min(5, target);
-        for (let i = 0; i < count; i += 1) queue.push(Number(special.id));
-      }
+  defenseBatchCards(wave, batch) {
+    const flank = TEMPLE_FLANKS[this.bossInfo.id] ?? 16;
+    const elite = TEMPLE_ELITES[wave];
+    if (elite && batch === this.defense.batches) return [flank, elite, flank];
+    if (batch === 1) return Array(5).fill(TEMPLE_OPENERS[wave - 1]);
+    // 首批是突击队或卫兵时，下一批就架设后排。长波次中段轮换一列远程。
+    if ((batch === 2 && [1,4,6,12].includes(wave)) || batch === 6) {
+      return Array(5).fill([18,25,54,70][(wave + batch) % 4]);
     }
-    const rotated = [];
-    const seen = new Set();
-    for (let i = 0; i < cards.length; i += 1) {
-      const card = cards[(wave - 1 + i) % cards.length];
-      if (!card || seen.has(Number(card.id))) continue;
-      seen.add(Number(card.id));
-      rotated.push(card);
-    }
-    while (queue.length < target * 2 && rotated.length) {
-      for (const card of rotated) {
-        queue.push(Number(card.id));
-        if (queue.length >= target * 2) break;
-      }
-    }
-    return queue;
+    if ((batch === 3 && [1,4,6,12].includes(wave)) || (batch === 2 && wave % 3 === 1)) return Array(5).fill(23);
+    if (batch === 3 && wave % 3 === 2) return Array(5).fill(flank);
+    return Array(5).fill(TEMPLE_COLUMNS[(wave * 5 + batch + flank) % TEMPLE_COLUMNS.length]);
+  }
+
+  defenseFormation(wave, batch) {
+    const ids = this.defenseBatchCards(wave, batch);
+    const elite = ids.length === 3;
+    // 敌军朝左进攻。飞鞋怪中路前突两格，两翼依次后撤；忍者走交错阵。
+    const columns = elite ? [9, ids[1] === 58 ? 11 : 10, 9]
+      : ids[0] === 23 ? [11,10,9,10,11]
+      : ids[0] === 12 ? [10,9,10,9,10] : null;
+    const card = this.db.getById(ids[0]);
+    const preferred = isBossGuard(card) ? 7 : card.moveSpeed > 0 ? 10 : 11;
+    const col = columns || preferred === 11 ? null : bossColumns(preferred,card,this)
+      .find(c => ids.every((_,lane) => bossCellFree(this,lane,c)));
+    return ids.map((id,i) => ({
+      wave, id, lane: elite ? i+1 : i, col: columns?.[i] ?? col ?? preferred,
+    }));
   }
 
   spawnDefenseMinion(wave, card, { lane, col }) {
-    const spawnLane = bossMinionLane(this.engine, card.id, lane);
+    const spawnLane = lane;
     const unit = new BattleUnit({ card, lane: spawnLane, col, team: 'enemy' });
     unit.uid = ++this.uidSeq;
     unit.pvpBossMinion = true;
@@ -519,75 +496,88 @@ export class CoopBossBattle {
     return unit;
   }
 
-  defenseFallbackCell(card, wave, units = []) {
-    const col = bossDeploymentColumn(card);
-    const occupied = new Set();
-    for (const unit of [...this.engine.units, ...units]) {
-      if (!unit?.alive || Number(unit.cardId) !== Number(card.id)) continue;
-      if (Math.round(Number(unit.col)) !== col) continue;
-      occupied.add(Number(unit.lane));
+  scheduleDefenseBatch() {
+    const d = this.defense;
+    if (!d || d.done) return;
+    if (!d.wave || d.batch === d.batches) {
+      d.wave++;
+      d.batch = 0;
+      d.active = true;
+      d.units = [];
+      d.waveTotal = 0;
+      this.bossMinionWave = d.wave;
+      this.engine.pushLog?.(`⚠️ 海底神殿 第 ${d.wave}/${d.total} 大波敌军来袭！`);
     }
-    for (let i = 0; i < 5; i += 1) {
-      const lane = (wave + i) % 5;
-      if (!occupied.has(lane)) return { lane, col };
+    d.batch++;
+    const formation = this.defenseFormation(d.wave, d.batch);
+    d.queue.push(...formation);
+    d.waveTotal += formation.length;
+    this.deployDefenseQueue();
+    d.done = d.wave === d.total && d.batch === d.batches;
+    if (d.done) {
+      d.timer = 0;
+      this.engine.defenseCleanup = true;
+      this.bossChain = null;
+      this.pendingBossSkills = this.pendingBossSkills.filter(cast => Number(cast.skillId) !== 543);
+    } else {
+      d.timer += BOSS_GROUP_DELAY[this.difficulty] ?? BOSS_GROUP_DELAY.简单;
     }
-    return { lane: wave % 5, col };
   }
 
-  startDefenseWave() {
-    const defense = this.defense;
-    if (!this.defenseMode || !defense || defense.wave >= defense.total) return;
-    const wave = defense.wave + 1;
-    const target = this.defenseWaveSize(wave);
-    const queue = this.defenseWaveCards(wave, target);
-    const units = [];
-    let attempts = 0;
-    while (units.length < target && attempts < queue.length * 3) {
-      attempts += 1;
-      const cardId = queue.shift();
-      if (cardId == null) break;
-      const card = this.db.getById(cardId);
-      if (!card) continue;
-      if ([39, 51].includes(Number(card.id)) && this.activeBossMinions().some((unit) => Number(unit.cardId) === Number(card.id))) continue;
-      let cell = bossDeploymentCell(this, card, (wave + units.length) % 5);
-      // 波次可以重叠；当四列暂时没有空格时仍然要补足本波数量（同格叠放）。
-      if (!cell) cell = this.defenseFallbackCell(card, wave, units);
-      units.push(this.spawnDefenseMinion(wave, card, cell));
-    }
-    if (!units.length) return;
-    defense.wave = wave;
-    defense.units = units;
-    defense.waveTotal = units.length;
-    defense.active = true;
-    this.engine.pushLog?.('⚠️ 海底神殿 第 ' + wave + '/' + defense.total + ' 波敌军来袭！');
-    this.bossMinionWave = wave;
+  deployDefenseQueue() {
+    const d = this.defense;
+    // 优先保留路线和阵型。固定单位不挤占移动通道，满编时改派本关机动兵。
+    // 只重试尚未落地的卡，一个重试周期最多放出一列，避免积压后同时刷满。
+    let deployed = 0;
+    const blocked = new Set();
+    d.queue = d.queue.filter(({ wave, id, lane, col }) => {
+      if (deployed >= 5) return true;
+      let card = this.db.getById(id);
+      const cols = bossColumns(col,card,this);
+      let cell = cols.includes(col) && bossCellFree(this,lane,col) ? {lane,col} : null;
+      if (!cell) {
+        const sameLane = cols.find(c => bossCellFree(this,lane,c));
+        if (sameLane != null) cell = {lane,col:sameLane};
+      }
+      if (!cell && !blocked.has(cols.join())) {
+        cell = bossDeploymentCell(this,card,lane);
+        if (!cell) blocked.add(cols.join());
+      }
+      if (!cell && card.moveSpeed <= 0 && id !== 58) {
+        card = this.db.getById(TEMPLE_FLANKS[this.bossInfo.id] ?? 16);
+        if (!blocked.has('mobile')) {
+          cell = bossDeploymentCell(this,card,lane);
+          if (!cell) blocked.add('mobile');
+        }
+      }
+      if (!cell) return true;
+      const unit = this.spawnDefenseMinion(wave, card, cell);
+      if (wave === d.wave) d.units.push(unit);
+      deployed++;
+      return false;
+    });
+    d.retryIn = 0.5;
   }
 
   tickDefenseWaves(dt) {
-    if (!this.defenseMode || this.status !== 'playing') return;
-    const defense = this.defense;
-    if (!defense) return;
-    const activeWaves = new Set(this.engine.units
-      .filter((unit) => unit.alive && unit.__defenseWave)
-      .map((unit) => unit.__defenseWave));
-    defense.cleared = Math.max(0, defense.wave - activeWaves.size);
-    defense.active = activeWaves.size > 0;
-    if (defense.wave >= defense.total) {
-      if (this.defenseRemainingEnemies() || this.engine.heroHp <= 0) return;
-      this.status = 'finished';
-      this.winner = 'blue';
-      this.engine.status = 'win';
-      this.engine.pushLog?.('成功抵御全部神殿波次！');
-      this.syncBossHud();
-      return;
-    }
-    defense.timer -= Math.max(0, Number(dt) || 0);
-    while (defense.timer <= 0 && defense.wave < defense.total) {
-      const previous = defense.wave;
-      this.startDefenseWave();
-      if (defense.wave === previous) { defense.timer = 0.5; break; }
-      defense.timer += defense.nextGap;
-    }
+    const d = this.defense;
+    if (!d || this.status !== 'playing' || this.engine.heroHp <= 0) return;
+    const elapsed = Math.max(0, Number(dt) || 0);
+    d.retryIn -= elapsed;
+    if (!d.done) d.timer -= elapsed;
+    while (!d.done && d.timer <= 1e-6) this.scheduleDefenseBatch();
+    if (d.queue.length && d.retryIn <= 0) this.deployDefenseQueue();
+
+    // 倒计时与存活数量无关。只有最后一批已落地且所有残敌均消灭才结算。
+    if (d.queue.length || this.defenseRemainingEnemies()) return;
+    if (d.batch === d.batches) d.cleared = d.wave;
+    if (!d.done) return;
+    d.active = false;
+    this.status = 'finished';
+    this.winner = 'blue';
+    this.engine.status = 'win';
+    this.engine.pushLog?.('成功抵御全部神殿波次！');
+    this.syncBossHud();
   }
 
   syncBossHud() {
@@ -826,7 +816,7 @@ export class CoopBossBattle {
     const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
     let target = null;
 
-    if ((skillId === 523 || skillId === 534 || skillId === 535 || skillId === 536) && players.length) {
+    if ((skillId === 523 || skillId === 533 || skillId === 534 || skillId === 535 || skillId === 536) && players.length) {
       if (skillId === 535 || skillId === 536) {
         const lanePower = new Map();
         for (const unit of players) {
@@ -844,6 +834,22 @@ export class CoopBossBattle {
         for (const unit of players) laneCounts.set(unit.lane, (laneCounts.get(unit.lane) || 0) + 1);
         const lane = [...laneCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
         target = { lane, col: 2 };
+      }
+    }
+
+    // 安娜预判覆盖人数最多的完整 4×5 区域。施法后落点固定，允许移动躲避。
+    if (skillId === 530 && this.bossInfo.id === 'boss_ice') {
+      let best = -1;
+      for (let top = 0; top <= 5 - effect.lanes; top++) {
+        for (let left = 0; left <= 12 - effect.cols; left++) {
+          const hits = players.filter(unit => {
+            const col = this.engine.getUnitGridCol(unit);
+            return unit.lane >= top && unit.lane < top + effect.lanes && col >= left && col < left + effect.cols;
+          }).length;
+          if (hits <= best) continue;
+          best = hits;
+          target = { lane: top + effect.laneOffset, col: left + effect.colOffset };
+        }
       }
     }
 
@@ -906,6 +912,18 @@ export class CoopBossBattle {
       return;
     }
     const players = this.engine.units.filter(unit => unit.alive && unit.team === 'player');
+    if (skillId === 530 && this.bossInfo.id === 'boss_ice' && target) {
+      const damage = 50; // 安娜的波涛在所有难度下固定为每个目标 50 点。
+      const top = target.lane - effect.laneOffset;
+      const left = target.col - effect.colOffset;
+      for (const unit of players) {
+        const col = this.engine.getUnitGridCol(unit);
+        if (unit.lane >= top && unit.lane < top + effect.lanes && col >= left && col < left + effect.cols) {
+          this.engine.skills.hitUnit(unit, damage);
+        }
+      }
+      return;
+    }
     if (skillId === 503) {
       const freezeSec = this.difficulty === '普通' ? 3 : effect.freezeSec;
       const slowSec = this.difficulty === '普通' ? 4 : effect.slowSec;
@@ -1033,6 +1051,7 @@ export class CoopBossBattle {
     if (this.mode === 'pve') {
       this.engine.status = 'playing';
       this.engine.tick(step);
+      reinforceAdventure(this);
       this.tickPlayerStates(step);
       this.tickResources(step);
       if (this.engine.heroHp <= 0) {
@@ -1069,7 +1088,7 @@ export class CoopBossBattle {
 
     this.bossSpecialTimer += step;
     const interval = this.getBossSkillInterval();
-    if (this.bossSpecialTimer >= interval) {
+    if (!this.defense?.done && this.bossSpecialTimer >= interval) {
       this.bossSpecialTimer %= interval;
       this.castBossSpecial();
     }
@@ -1279,7 +1298,11 @@ export class CoopBossBattle {
         active: Boolean(this.defense.active),
         remaining: this.defenseRemainingEnemies(),
         waveTotal: Math.max(0, Number(this.defense.waveTotal) || 0),
-        nextIn: this.defense.wave >= this.defense.total ? 0 : Math.max(0, round2(this.defense.timer)),
+        batch: this.defense.batch,
+        batches: this.defense.batches,
+        pending: this.defense.queue.length,
+        done: this.defense.done,
+        nextIn: Math.max(0, round2(this.defense.timer)),
         shielded: true,
       } : null,
       players: this.members.map((member) => ({ ...member })),

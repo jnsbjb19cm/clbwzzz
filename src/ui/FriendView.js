@@ -170,7 +170,7 @@ export class FriendView {
   async showProfile(userId) {
     try {
       const data = await this.apiGet('/social/players/' + userId);
-      if (this.root?.isConnected) openCardAlbum(this.root, data, db);
+      if (this.root?.isConnected) openCardAlbum(this.root, data, db, userId);
     } catch (e) {
       gameNotice(e.message);
     }

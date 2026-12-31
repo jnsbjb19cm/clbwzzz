@@ -17,6 +17,7 @@ export const SKILL_ANIMATION_DURATION = Object.freeze({
   517: 51 / 59.8,
   523: 1.25,
   529: 0.85,
+  561: 2.88, // 按 0.72 倍速播放 4 秒，伤害和冻结仍为瞬发。
   530: 0.85,
   531: 0.85,
   532: 0.85,
@@ -243,4 +244,4 @@ export function getSkillResolutionDelay(skillId, fallback = 0.9) {
 }
 
 // Explicit gameplay metadata, checked against TalentRegistry descriptions by regression tests.
-export const INSTANT_SKILL_IDS = Object.freeze([502, 503, 504, 522, 526, 529, 532, 539, 541, 547, 550]);
+export const INSTANT_SKILL_IDS = Object.freeze([502, 503, 504, 522, 526, 529, 532, 539, 541, 547, 550, 561]);

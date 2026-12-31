@@ -57,6 +57,7 @@ const LEGACY_TALENT_NODES = [
 
   // ============ 更多主动技能============
   { id: 'holy_light', name: '圣光术', branch: 'north', x: 50, y: 20, cost: 1, prerequisites: ['medical'], skillId: 504, desc: '瞬间提高基地200点生命值，并赋予基地"圣咏"效果，8秒内我方基地血量降低到10以下时，锁定至10。' },
+  { id: 'ice_blast', name: '冰爆术', branch: 'east', x: 94, y: 34, cost: 1, prerequisites: ['ice_arrow'], skillId: 561, desc: '对目标格周围 5×5 范围内的敌人造成 50 点伤害并冻结 5 秒。已冻结的敌人受到 60 点伤害，剩余冻结时间延长 5 秒。' },
   { id: 'ice_arrow', name: '冰霜之箭', branch: 'east', x: 90, y: 34, cost: 1, prerequisites: ['stone'], skillId: 528, desc: '对单格內的所有敌方单位造成35点伤害，且攻击正在被灼烧状态下的卡牌威力提高25%（主动技能）。 ' },
   { id: 'rock_break', name: '岩破术', branch: 'east', x: 90, y: 50, cost: 1, prerequisites: ['meteor_rain'], skillId: 529, desc: '瞬间对单格內的所有敌方单位造成20点伤害,且攻击正在减速状态下的卡牌威力提高25%（主动技能）。' },
   { id: 'war_cry', name: '恐惧咆哮', branch: 'east', x: 80, y: 66, cost: 1, prerequisites: ['firebird'], skillId: 541, desc: '瞬间提高己方所有单位的攻击力30点,持续15秒（主动技能）。' },
@@ -111,7 +112,7 @@ function branchNode(id, branch, lane, depth, parent) {
 export const TALENT_NODES = [legacyNodes.get('core'), ...Object.entries(TALENT_BRANCH_PATHS).flatMap(([branch, group]) => [
   branchNode(group.root,branch,0,0,'core'),
   ...group.paths.flatMap((path,lane) => path.map((id,index) => branchNode(id,branch,lane-1,index+1,index ? path[index-1] : group.root))),
-]), branchNode('mana_economy','south',-2,2,'south_well')];
+]), legacyNodes.get('ice_blast'), branchNode('mana_economy','south',-2,2,'south_well')];
 
 function finite(value, fallback = 0) {
   const number = Number(value);

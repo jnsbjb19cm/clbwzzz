@@ -24,6 +24,8 @@ function applyHandAvailability(view, root) {
       && (engine.sunlight < cost.sun || engine.food < cost.food);
     const cooling = !engine.trainingMode && cooldown > 0;
     const blocked = engine.status !== 'playing' || cooling || resourceLow;
+    // 卡槽由自定义提示展示实时状态，避免循环写 title 叠出浏览器提示。
+    const description = hand.__battleTooltipBound ? 'aria-description' : 'title';
     if (!button.dataset.readyTitle) {
       button.dataset.readyTitle = button.title || `${card.name}(拖拽到战场放置)`;
     }
@@ -50,16 +52,16 @@ function applyHandAvailability(view, root) {
       const seconds = String(Math.ceil(cooldown));
       if (badge.textContent !== seconds) badge.textContent = seconds;
       setAttributeIfChanged(badge, 'aria-label', `冷却剩余${seconds}秒`);
-      setAttributeIfChanged(button, 'title', `${card.name}：冷却剩余 ${seconds} 秒`);
+      setAttributeIfChanged(button, description, `${card.name}：冷却剩余 ${seconds} 秒`);
     } else {
       badge?.remove();
       if (resourceLow) {
         const missing = [];
         if (engine.sunlight < cost.sun) missing.push(`阳光${cost.sun}`);
         if (engine.food < cost.food) missing.push(`食物${cost.food}`);
-        setAttributeIfChanged(button, 'title', `${card.name}：资源不足(需要${missing.join('、')})`);
+        setAttributeIfChanged(button, description, `${card.name}：资源不足(需要${missing.join('、')})`);
       } else if (!blocked) {
-        setAttributeIfChanged(button, 'title', button.dataset.readyTitle);
+        setAttributeIfChanged(button, description, button.dataset.readyTitle);
       }
     }
   }

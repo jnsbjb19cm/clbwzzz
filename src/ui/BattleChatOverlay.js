@@ -53,7 +53,7 @@ function findPlayerStand(view, message = {}) {
   const nickname = String(message.nickname ?? '').trim();
   if (!nickname) return null;
   return [...wrap.querySelectorAll('.pvp-column-player')]
-    .find((node) => (node.querySelector('span')?.textContent || '').trim() === nickname) ?? null;
+    .find((node) => (node.querySelector('.stand-name')?.textContent || '').trim() === nickname) ?? null;
 }
 
 function bubbleLayerOf(wrap) {

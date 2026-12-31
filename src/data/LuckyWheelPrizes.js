@@ -53,7 +53,7 @@ export const WHEEL_TASKS = Object.freeze([
   { id: 'online60', label: '在线 60 分钟', spins: 1, kind: 'online', minutes: 60 },
   { id: 'online120', label: '在线 120 分钟', spins: 1, kind: 'online', minutes: 120 },
   { id: 'battle3', label: '完成 3 场战斗', spins: 1, kind: 'event', event: 'battle_complete', count: 3 },
-  { id: 'strength1', label: '强化卡牌 1 次', spins: 1, kind: 'event', event: 'card_strengthen', count: 1 },
+  { id: 'strength1', label: '强化卡牌 1 次', spins: 1, kind: 'event', event: 'card_strengthen_attempt', count: 1 },
   { id: 'combine1', label: '完成 1 次材料加工', spins: 1, kind: 'event', event: 'material_combine', count: 1 },
 ]);
 

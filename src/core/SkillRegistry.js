@@ -58,6 +58,7 @@ export const SKILL_EFFECTS = {
   550: { kind: 'phase_out_enemies', countMin: 3, countMax: 5, duration: 10, label: '幻之境：3~5张敌卡消失10秒' },
   557: { kind: 'aoe_damage', radius: 1, damage: 60, needsTarget: true, label: '3×3范围60伤害' },
   558: { kind: 'thunderstorm', damage: 10, label: '雷霆风暴(全屏10伤+记录打最高)' },
+  561: { kind: 'aoe_damage', radius: 2, damage: 50, bonusFrozenDamage: 10, freezeSec: 5, needsTarget: true, label: '冰爆术 · 5×5 冻结' },
   560: { kind: 'row_damage', damage: 100, needsTarget: true, label: '雷弹100' },
   559: { kind: 'sacred_revival', amount: 130, hotAmount: 0, hotEvery: 2, duration: 0, label: '神圣复苏：施法后为己方全场恢复130点生命' },
   ...RESET_SKILLS,
@@ -81,7 +82,7 @@ export function getSkillMpCost(card, discounts = {}, state = null) {
   if (!card) return 100;
   const id = Number(card.id ?? card.card_id);
   const oldCost = Math.max(5, Math.round(Number(card.cost || 0) * .15));
-  const base = {500:50, 517:65, 518:40, 541:60}[id]
+  const base = {500:50, 517:65, 518:40, 541:60, 561:65}[id]
     ?? (card.cost ? MP_BY_OLD_COST[oldCost] ?? 65 + 5 * (oldCost - 10) : 0);
   const pending = SINGLE_CELL_SKILL_IDS.has(id)
     && Number(state?.cooldowns?.[558]) > 0

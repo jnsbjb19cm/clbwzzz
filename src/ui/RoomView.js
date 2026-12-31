@@ -104,17 +104,38 @@ export class RoomView {
 
   render(root) {
     this.root = root;
+    this._destroyed = false;
     // 刷新场景：先恢复登录态(否则 currentUserId 为空，队伍/房主判定失效)
     if (!authStore.user && authStore.isLoggedIn()) {
-      authStore.restore().catch(() => {}).then(() => {
-        if (!this.root) return;
-        this.renderShell();
-        this.bindEvents();
-        void this.refreshRooms();
-        this.autoCreateRoom();
-      });
+      void this.restoreRoomAccount(authStore.token);
       return;
     }
+    this.openLobby();
+  }
+
+  async restoreRoomAccount(token, attempt = 0) {
+    if (this._destroyed || token !== authStore.token) return;
+    this.root.textContent = '正在读取角色信息…';
+    try {
+      await authStore.restore();
+    } catch (error) {
+      if (this._destroyed || (authStore.token && token !== authStore.token)) return;
+      const canRetry = authStore.isLoggedIn() && error.status !== 401 && error.status !== 403;
+      if (canRetry && attempt < 2) {
+        this._entryTimer = setTimeout(() => this.restoreRoomAccount(token, attempt + 1), 450 * (attempt + 1));
+        return;
+      }
+      this.root.textContent = error.message || '角色信息读取失败';
+      const retry = document.createElement('button');
+      retry.textContent = canRetry ? '重新读取' : '重新登录';
+      retry.onclick = () => canRetry ? this.restoreRoomAccount(token) : window.location.reload();
+      this.root.append(retry);
+      return;
+    }
+    if (!this._destroyed && token === authStore.token && authStore.user) this.openLobby();
+  }
+
+  openLobby() {
     this.renderShell();
     this.bindEvents();
     void this.refreshRooms();
@@ -122,28 +143,20 @@ export class RoomView {
   }
 
   autoCreateRoom() {
-    if (this._autoCreateStarted) return;
-    if (this.createBoss) {
-      this._autoCreateStarted = true;
-      // 野外冒险创建 BOSS 房间：BOSS名[难度] 房间简介由服务端生成
-      this.socket
-        .createRoom({ mode: 'boss', bossId: this.createBoss.bossId, difficulty: this.createBoss.difficulty })
-        .then((room) => { this._autoCreateTries = 0; return this.enterRoom(room); })
-        .catch((e) => this.retryAutoCreate(e));
-      return;
-    }
-    if (this.shouldAutoCreate && this.stageId != null) {
-      this._autoCreateStarted = true;
-      this.socket
-        .createRoom({
-          mode: 'pve',
-          stageId: this.stageId,
-          mapId: this.mapId,
-          name: this.stageName,
-        })
-        .then((room) => { this._autoCreateTries = 0; return this.enterRoom(room); })
-        .catch((e) => this.retryAutoCreate(e));
-    }
+    if (this._destroyed || this.room || this._autoCreateStarted) return;
+    if (!this.createBoss && !(this.shouldAutoCreate && this.stageId != null)) return;
+    this._autoCreateStarted = true;
+    const payload = this.createBoss
+      ? { mode: 'boss', bossId: this.createBoss.bossId, difficulty: this.createBoss.difficulty }
+      : { mode: 'pve', stageId: this.stageId, mapId: this.mapId, name: this.stageName };
+    const token = authStore.token;
+    this.socket.createRoom(payload).then(room => {
+      if (this._destroyed || this.room || token !== authStore.token) return;
+      this._autoCreateTries = 0;
+      this.enterRoom(room);
+    }, error => {
+      if (token === authStore.token) this.retryAutoCreate(error);
+    });
   }
 
   /**
@@ -157,13 +170,15 @@ export class RoomView {
    * 其它错误照旧提示。
    */
   retryAutoCreate(error) {
+    if (this._destroyed || this.room) return;
     const message = String(error?.message ?? error ?? '');
     const tries = (this._autoCreateTries ?? 0) + 1;
     this._autoCreateTries = tries;
-    const transient = /已经在其他房间|连接|超时|timeout|not connected|socket/i.test(message);
+    const transient = /[账帐]号信息获取失败|已经在其他房间|连接|超时|timeout|not connected|socket/i.test(message);
     if (transient && tries <= 4 && this.root) {
-      setTimeout(() => {
-        if (!this.root) return;
+      const token = authStore.token;
+      this._entryTimer = setTimeout(() => {
+        if (this._destroyed || this.room || token !== authStore.token) return;
         this._autoCreateStarted = false;
         this.autoCreateRoom();
       }, 450 * tries);
@@ -394,7 +409,7 @@ export class RoomView {
           this._staleCleanupScheduled = true;
           setTimeout(() => {
             this._staleCleanupScheduled = false;
-            if (!this.room) this.socket.leaveRoom().catch(() => {});
+            if (!this._destroyed && !this.room && !this._autoCreateStarted) this.socket.leaveRoom().catch(() => {});
           }, 600);
         }
       }),
@@ -469,6 +484,8 @@ export class RoomView {
   }
 
   destroy() {
+    this._destroyed = true;
+    clearTimeout(this._entryTimer);
     clearInterval(this.rosterTimer);
     this.exitSpectatorBattleSilent();
     for (const off of this.unsubs) off();
@@ -711,6 +728,8 @@ export class RoomView {
 
   // ---------------- 房间内(统一用 DeckSelectView 原选卡组界面) ----------------
   enterRoom(room) {
+    this._autoCreateStarted = false;
+    clearTimeout(this._entryTimer);
     this.room = room;
     this.myTeam = room.members?.find((m) => String(m.userId) === String(this.currentUserId()))?.team ?? 'blue';
     this.root.querySelectorAll('.lobby-stage > *').forEach((el) => {

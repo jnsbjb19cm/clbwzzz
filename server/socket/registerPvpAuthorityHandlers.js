@@ -1,3 +1,4 @@
+import { outfit } from '../../src/data/WardrobeCatalog.js';
 import { encodeUnitColumns } from '../../src/network/AuthorityUnitColumns.js';
 import { attachBattleReport, settleBattleReport } from '../battle/AuthorityBattleReport.js';
 import { recordAuthorityPvpResult } from './SystemAnnouncementService.js';
@@ -578,6 +579,7 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
     impactSeq: 0,
     launchedProjectileIds: new Set(),
     despawnedProjectileIds: new Set(),
+    outfits: Object.create(null),
     spectators: new Map(),
     cleanupTimer: null,
   };
@@ -648,6 +650,17 @@ function currentRoomAndBattle(socket, io, cardDb) {
 }
 
 /** PVP 与多人 BOSS 共用同一套权威 Socket 协议。 */
+function sendBattleOutfits(socket, entry, look) {
+  const roomId = entry.room.id;
+  const id = Number(socket.user.id);
+  // Use authenticated membership only. No cosmetic data travels on the simulation tick.
+  if (look && id > 0 && entry.room.members.has(id) && !entry.room.members.get(id).isBot) {
+    entry.outfits[id] = outfit(look);
+    socket.to([...recipientSocketIds(entry.room, entry)]).emit('pvp:authority:outfits', { roomId, outfits: entry.outfits });
+  }
+  socket.emit('pvp:authority:outfits', { roomId, outfits: entry.outfits });
+}
+
 export function registerPvpAuthorityHandlers(io, { cardDb }) {
   io.on('connection', (socket) => {
     socket.on('pvp:authority:clock-sync', (payload = {}, ack) => {
@@ -679,6 +692,7 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
         }
         const snapshot = buildSnapshot(entry, socket.user.id, undefined, null, { includeProjectiles: true });
         // 只发送一份完整初始状态；ACK 不再重复塞同一份大 snapshot。
+        sendBattleOutfits(socket, entry, payload.outfit);
         socket.emit('pvp:authority:snapshot', snapshot);
         ackOk(ack, {
           userId: Number(socket.user.id),
@@ -705,6 +719,7 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
         const entry = ensureAuthorityBattle(roomId, io, cardDb);
         entry.spectators.set(socket.user.id, socket.id);
         socket.join(`room:${roomId}`);
+        sendBattleOutfits(socket, entry);
         const snapshot = buildSpectatorSnapshot(entry, socket.user.id, undefined, null, { includeProjectiles: true });
         socket.emit('pvp:authority:snapshot', snapshot);
         ackOk(ack, {

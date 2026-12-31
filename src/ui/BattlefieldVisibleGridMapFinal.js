@@ -502,7 +502,7 @@ export function installBattlefieldVisibleGridMapFinal() {
         drawElementArrow(ctx, skillId, targetPoint, g.cellH, elapsed, duration);
         continue;
       }
-      if (kind === 'aoe_rect') {
+      if (kind === 'aoe_rect' || skillId === 561) {
         const bounds = skillGridRect(g, target.lane, target.col, getSkillEffect(skillId) ?? effect);
         const {left, top, width, height} = bounds;
         const field = skillGridRect(g, 0, 0, {kind:'aoe_rect', lanes:LANES, cols:COLS, laneOffset:0, colOffset:0});
@@ -511,7 +511,12 @@ export function installBattlefieldVisibleGridMapFinal() {
           ctx.beginPath();
           ctx.rect(field.left, field.top, field.width, field.height);
           ctx.clip();
-          skillAnimPlayer.drawCover(ctx, skillId, left, top, width, height, elapsed, alpha);
+          // 靠边施法时在实际覆盖的战格内播完整特效，不能用铺满裁掉浪尖。
+          const x = Math.max(field.left, left), y = Math.max(field.top, top);
+          const w = Math.min(field.left + field.width, left + width) - x;
+          const h = Math.min(field.top + field.height, top + height) - y;
+          const opacity = skillId === 561 ? Math.min(1, elapsed / .05, (duration - elapsed) / .22) : alpha;
+          if (w > 0 && h > 0) skillAnimPlayer.drawCover(ctx, skillId, x, y, w, h, elapsed, opacity, false, { fit: 'contain' });
         } finally { ctx.restore(); }
         this._runtimeCoordinateSkillAudit.push({skillId, kind, targetLane:target.lane, targetCol:target.col,
           drawX:left + width / 2, drawY:top + height / 2, cellX:targetPoint.x, cellY:targetPoint.y, width, height});
@@ -552,7 +557,7 @@ export function installBattlefieldVisibleGridMapFinal() {
       const size = kind === 'fire_wall'
         ? g.stepY * 1.16
         : Math.max(g.cellW, g.cellH)
-          * Math.max(1.35, 1.35 + finite(effect.radius) * 1.35)
+          * Math.max(1.35, 1.35 + finite(effect.radius ?? getSkillEffect(skillId)?.radius) * 1.35)
           * getSkillFxSizeScale(skillId);
       if (positionType === 4) {
         skillAnimPlayer.draw(ctx, skillId, drawX - g.stepX * 0.85, drawY, size * 0.9, elapsed, alpha, effect.loop === true);

@@ -1,12 +1,4 @@
-import characterAtlas from '../data/atlas/dyload_createCharacter.json';
-
-// Use the existing character artwork, not a CSS-drawn placeholder. Equipment
-// composition is not implemented by the original views, so this is a preview.
-export function referenceCharacterMarkup(player) {
-  const female = ['female', '女', '2'].includes(String(player?.gender ?? player?.sex ?? ''));
-  const sprite = characterAtlas.sprites.find(s => s.name === (female ? 'female' : 'male'));
-  return `<span class="reference-character" role="img" aria-label="角色预览（原版素材）"><i style="width:${sprite.width}px;height:${sprite.height}px;background-position:-${sprite.x}px -${sprite.y}px"></i></span>`;
-}
+export { referenceCharacterMarkup } from './wardrobe/Looks.js';
 
 export function refreshReferenceInventory(view, root) {
   const grid = root.querySelector('#bag-grid');

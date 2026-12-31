@@ -87,3 +87,24 @@ body .talent-tree-v2 .talent-header .talent-title {
     flex: 1;
   }
 }
+
+/* 完整技能配置页独立分配高度，背包中的迷你树沿用原布局。 */
+body .classic-talent-screen.talent-full {
+  grid-template-columns: minmax(0,1fr) clamp(320px, 26vw, 480px);
+  grid-template-rows: clamp(58px, 8vh, 78px) auto minmax(0,1fr);
+}
+body .talent-full .talent-equipped { max-height: 45vh; }
+body .talent-full .talent-equip-hint { font-size: 14px; clear: both; }
+body .talent-full .talent-pool { min-height: 0; overflow-y: auto; }
+body .talent-full #talent-pool { grid-auto-rows: max-content; align-content: start; }
+body .talent-full :is(#talent-slots,#talent-pool) .talent-skill-icon img {
+  width: clamp(32px, 4.3vh, 50px); height: auto; aspect-ratio: 1;
+}
+body .talent-full #talent-slots strong { font-size: clamp(12px, .86vw, 16px); }
+body .talent-full #talent-slots .talent-slot { min-height: clamp(60px, 8.5vh, 94px); }
+body .talent-full #talent-hover-card { max-height: 15vh; overflow: auto; }
+@media (max-height: 760px) {
+  body .talent-full :is(.talent-pool,.talent-equipped) { margin-top: 6px; padding: 6px; }
+  body .talent-full #talent-tip { display: none; }
+  body .talent-full .talent-equip-hint { font-size: 12px; }
+}

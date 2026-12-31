@@ -1,3 +1,6 @@
+import { readOutfit } from './wardrobe/Looks.js';
+import { ensurePlayerStands } from './PvpCombatPolishFinal.js';
+import { updateAdventurePillar } from './AdventurePillar.js';
 import { battleDeckIdentity } from '../core/BattleDeckIdentity.js';
 import { App } from './App.js';
 import { authStore } from '../core/AuthStore.js';
@@ -104,6 +107,7 @@ function ensureColumns(view) {
     column.className = `pvp-authority-column ${side}`;
     column.dataset.pvpAuthorityColumn = side;
     column.setAttribute('aria-hidden', 'true');
+    if (side === 'right') updateAdventurePillar(view, column);
     wrap.prepend(column);
   }
   syncColumnAssets(view);
@@ -650,10 +654,14 @@ async function joinAuthority(view) {
   }
   try {
     const event = view.pvp?.spectator ? 'pvp:authority:spectate' : 'pvp:authority:join';
-    const response = await view.pvpSocket.emitAck(event, { roomId: view.pvp?.roomId, carried: battleDeckIdentity(view.engine) });
+    const response = await view.pvpSocket.emitAck(event, {
+      roomId: view.pvp?.roomId,
+      ...(view.pvp?.spectator ? {} : { carried: battleDeckIdentity(view.engine), outfit: view.battleLook }),
+    });
     if (!view.__pvpAuthorityActive) return;
     if (response?.team) view.pvp.team = response.team;
     if (response?.snapshot) applySnapshot(view, response.snapshot, { force: true });
+    if (view.__pvpLatestSnapshot?.players) ensurePlayerStands(view, view.__pvpLatestSnapshot.players);
   } catch (error) {
     setStatus(view, `服务器同步失败：${error.message}`);
   }
@@ -663,6 +671,7 @@ function installAuthorityForView(view) {
   if (!view.pvp || view.__pvpAuthorityInstalled) return;
   view.__pvpAuthorityInstalled = true;
   view.__pvpAuthorityActive = true;
+  view.battleLook = view.pvp.spectator ? null : readOutfit(view.player);
   view.__authorityBattleReport = null;
   view.__pvpAuthoritySeq = 0;
   view.__pvpHasAuthoritySnapshot = false;
@@ -678,6 +687,11 @@ function installAuthorityForView(view) {
   view.viewRoot?.querySelector?.('#result-next')?.remove?.();
 
   if (view.pvpSocket?.on) {
+    view.unsubscribeOutfits = view.pvpSocket.on('pvp:authority:outfits', ({roomId, outfits}) => {
+      if (!view.__pvpAuthorityActive || Number(roomId) !== Number(view.pvp.roomId)) return;
+      view.battleOutfits = outfits;
+      if (view.__pvpLatestSnapshot?.players) ensurePlayerStands(view, view.__pvpLatestSnapshot.players);
+    });
     view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => applySnapshot(view, snapshot));
     view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
       if (!view.__pvpAuthorityActive || (snapshot.roomId != null && view.pvp?.roomId != null && Number(snapshot.roomId) !== Number(view.pvp.roomId))) return;
@@ -710,6 +724,9 @@ function cleanupAuthority(view) {
   clearTimeout(view.__pvpAuthorityResultTimer);
   view.__pvpAuthorityResultTimer = null;
   view.__pvpHiddenWallClockMs = null;
+  view.unsubscribeOutfits?.();
+  view.unsubscribeOutfits = null;
+  view.battleLook = view.battleOutfits = null;
   view.__pvpAuthoritySnapshotUnsub?.();
   view.__pvpAuthorityFinishedUnsub?.();
   view.__pvpAuthoritySnapshotUnsub = null;
@@ -793,7 +810,7 @@ export function installPvpAuthoritySyncFinal() {
       // 2026-10-23（要求）：出牌次数先记账，战斗结算时统一上报 card_use。
       this.questBattleStats?.cardIds?.add?.(Number(entry.card.id));
       this.questBattleStats?.lanes?.add?.(Number(lane));
-      recordCardUseForQuest(this, entry.card.id);
+      recordCardUseForQuest(this, entry.card.id, lane);
       this.engine.cancelPlacing();
       this.renderer?.setHover?.(-1, -1);
       this.renderer?.requestSprite?.(entry.card.spriteRes);

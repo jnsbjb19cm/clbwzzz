@@ -1,3 +1,4 @@
+import { doll, outfit } from './wardrobe/Looks.js';
 import { authorityUnitIndex } from './PvpAuthorityUnitIndex.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
@@ -74,10 +75,17 @@ export function ensurePlayerStands(view, players = []) {
 
   const ownTeam = String(view.pvp?.team || 'blue');
   const normalized = Array.isArray(players) ? players : [];
-  const rosterKey = JSON.stringify([ownTeam, ...normalized.map(p => [p.userId, p.team, p.nickname])]);
-  if (layer.__rosterKey === rosterKey) return;
+  const viewerId = Number(view.__pvpLatestSnapshot?.viewerUserId ?? view.pvp?.userId);
+  const rosterKey = JSON.stringify([ownTeam, viewerId, ...normalized.map(p => [p.userId, p.team, p.nickname, p.isBot])]);
+  if (layer.__rosterKey === rosterKey && layer.outfits === view.battleOutfits) return;
   layer.__rosterKey = rosterKey;
+  layer.outfits = view.battleOutfits;
   layer.innerHTML = normalized.map((player, index) => {
+    const id = Number(player.userId);
+    const look = view.battleOutfits?.[id] ?? (id === viewerId ? view.battleLook : null);
+    const portrait = id > 0 && !player.isBot
+      ? doll(outfit(look, player))
+      : `<img src="${avatarUrl(id)}" alt="" draggable="false" />`;
     const localSide = String(player.team) === ownTeam ? 'left' : 'right';
     const sameSideIndex = normalized
       .slice(0, index)
@@ -85,8 +93,8 @@ export function ensurePlayerStands(view, players = []) {
       .length;
     return `
       <div class="pvp-column-player ${localSide} slot-${Math.min(2, sameSideIndex)}" data-user-id="${Number(player.userId) || 0}">
-        <img src="${avatarUrl(player.userId)}" alt="" draggable="false" />
-        <span>${String(player.nickname || '玩家').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</span>
+        ${portrait}
+        <span class="stand-name">${String(player.nickname || '玩家').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</span>
       </div>`;
   }).join('');
 }

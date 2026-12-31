@@ -195,6 +195,7 @@ function decorateSnapshot(battle, snapshot) {
   ].map((member) => ({
     userId: Number(member.userId),
     nickname: member.nickname || '玩家',
+    isBot: Boolean(member.isBot),
     team: member.team,
   }));
   // 2026-10-11：原来写死 NEUTRAL_ICE_CARD_ID(1000 冰山) ✗ → 客户端无论哪张地图都显示冰山

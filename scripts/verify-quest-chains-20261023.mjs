@@ -68,6 +68,14 @@ const MAIN_IDS = new Set(main.map((quest) => String(quest.id)));
 function payloadFor(quest) {
   const payload = { count: 1 };
   const event = quest.event;
+  if(quest.tactic){
+    const t=quest.tactic;
+    const plays=t.pair ? t.pair.map(id=>({id,lane:0})) :
+      Array.from({length:Math.max(t.lanes||1,t.count||1,t.minKinds||1)},(_,i)=>({
+        id:t.card || (t.minKinds ? i+1 : 1),lane:t.oneLane ? 0 : i,
+      }));
+    return {plays,won:true,skillCasts:0,duration:90,bossId:t.boss?'boss_dot':null};
+  }
   if (event === 'adventure_complete' || event === 'adventure_attempt') {
     payload.route = quest.route ?? 0;
     payload.adventureIndex = quest.adventureIndex ?? 1;
@@ -88,6 +96,7 @@ function payloadFor(quest) {
     payload.areaId = quest.areaId;
   } else if (event === 'boss_challenge' || event === 'boss_defeated') {
     payload.bossId = quest.bossId;
+    if (quest.bossDifficulty) payload.difficulty = quest.bossDifficulty;
   } else if (event === 'material_combine') {
     payload.materialKind = quest.materialKind ?? 'powder';
     payload.materialLevel = quest.materialLevel ?? 1;
@@ -102,6 +111,8 @@ function payloadFor(quest) {
     payload.won = true;
   } else if (event === 'battle_variety') {
     payload.distinctCards = Number(quest.minDistinctCards ?? 5);
+    payload.won = true;
+    payload.duration = quest.maxDuration ?? 90;
   } else if (event === 'battle_lane_spread') {
     payload.lanesUsed = Number(quest.minLanes ?? 3);
   } else if (event === 'battle_complete' || event === 'battle_win' || event === 'battle_nodeath'
@@ -141,9 +152,9 @@ function applyExtra(state, event, data) {
     }
     case 'adventure_attempt': extra.totalAdventureAttempts = num(extra.totalAdventureAttempts) + count; break;
     case 'card_craft': extra.totalCrafts = num(extra.totalCrafts) + count; extra.totalUpgrades = num(extra.totalUpgrades) + count; break;
-    case 'card_strengthen': extra.totalStrengthens = num(extra.totalStrengthens) + count; extra.totalUpgrades = num(extra.totalUpgrades) + count; break;
+    case 'card_strengthen': extra.totalStrengthens = num(extra.totalStrengthens) + count; break;
     case 'card_upgrade': extra.totalUpgrades = num(extra.totalUpgrades) + count; break;
-    case 'card_strengthen_attempt': extra.totalStrengthenAttempts = num(extra.totalStrengthenAttempts) + count; break;
+    case 'card_strengthen_attempt': extra.totalStrengthenAttempts = num(extra.totalStrengthenAttempts) + count; extra.totalUpgrades = num(extra.totalUpgrades) + count; break;
     case 'material_combine': extra.totalMaterialCombines = num(extra.totalMaterialCombines) + count; break;
     case 'item_use': extra.totalItems = num(extra.totalItems) + count; break;
     case 'item_gain': {
@@ -162,6 +173,10 @@ function applyExtra(state, event, data) {
       extra.totalBossDefeats = num(extra.totalBossDefeats) + count;
       const key = String(data?.bossId || '');
       if (key) extra.bossDefeatsById[key] = num(extra.bossDefeatsById[key]) + count;
+      if (key && data.difficulty) {
+        const scoped = key + ':' + data.difficulty;
+        extra.bossDefeatsById[scoped] = num(extra.bossDefeatsById[scoped]) + count;
+      }
       break;
     }
     case 'kill_card': {
@@ -197,6 +212,7 @@ function applyExtra(state, event, data) {
     case 'lucky_wheel': extra.totalWheelSpins = num(extra.totalWheelSpins) + count; break;
     case 'friend_add': extra.totalFriendAdds = num(extra.totalFriendAdds) + count; break;
     case 'world_chat': extra.totalWorldChats = num(extra.totalWorldChats) + count; break;
+    case 'guild_request_sent': extra.totalGuildRequests = 1; break;
     case 'guild_join': extra.totalGuildJoins = num(extra.totalGuildJoins) + count; break;
     case 'tutorial_complete': extra.totalTutorials = num(extra.totalTutorials) + count; break;
     default: break;
@@ -256,13 +272,18 @@ console.log('=== ① 目录结构与前置引用 ===');
 check('卡牌/道具名称全部解析（catalogProblems 为空）', () => {
   assertEqual(catalogProblems().join(','), '', '存在未登记的卡牌/道具名');
 });
-check('主线 1~59、id 连续、逐条前置', () => {
-  assertEqual(main.length, 59, '主线数量');
+check('保留原主线编号，两路独立推进后汇合', () => {
+  assertEqual(main.length, 58, '主线数量');
+  const last = new Map([['植物线','mq09'], ['怪物线','mq09']]);
   main.forEach((quest, index) => {
-    const expected = `mq${String(index + 1).padStart(2, '0')}`;
-    assertEqual(quest.id, expected, `第 ${index + 1} 条 id`);
-    if (index === 0) assert(quest.requires === undefined, 'mq01 不应有前置');
-    else assertEqual(quest.requires, `mq${String(index).padStart(2, '0')}`, `${expected} 的前置`);
+    const n = index < 13 ? index + 1 : index + 2;
+    assertEqual(quest.id, 'mq' + String(n).padStart(2,'0'), '旧编号');
+    if (n === 1) assert(quest.requires === undefined, 'mq01 不应有前置');
+    else if (n === 49) assertEqual(quest.requires.join(','), [...last.values()].join(','), '两线汇合');
+    else if (n >= 10 && n < 49) {
+      assertEqual(quest.requires, last.get(quest.track), quest.id + ' 同线前置');
+      last.set(quest.track,quest.id);
+    } else assertEqual(quest.requires, main[index-1].id, quest.id + ' 的前置');
   });
 });
 check('所有 requires / requiresMain 都指向真实存在的任务（无死引用）', () => {
@@ -430,7 +451,7 @@ check('成就任务进度可由长期统计映射得出（goal>0 且事件在映
       battle_win_total: 'totalBattleWins', craft_total: 'totalCrafts', material_total: 'totalMaterialCombines',
       boss_defeat_total: 'totalBossDefeats', no_death_total: 'totalNoDeath', pvp_total: 'totalPvpBattles',
       pvp_win_total: 'totalPvpWins', coop_total: 'totalCoopBattles', battle_total: 'totalBattles',
-      adventure_total: 'totalAdventures', strengthen_total: 'totalStrengthens', item_total: 'totalItems',
+      adventure_total: 'totalAdventures', strengthen_total: 'totalStrengthenAttempts', item_total: 'totalItems',
       item_gain_total: 'totalItemGains', item_id_total: 'itemGainsById',
     }[quest.event];
     if (mappingKey && !SRC_TEXT.includes(mappingKey)) problems.push(`${quest.id} 缺统计源 ${mappingKey}`);
@@ -464,7 +485,7 @@ check('主线 1→59 从空存档可以逐条解锁并完成', () => {
   const problems = runChain('main', main, chainState);
   assertEqual(problems.join(' | '), '', '主线链断点');
 });
-check('主线全部完成后，支线 31 条（含 4 条秘境材料）都可以解锁并完成', () => {
+check(`主线全部完成后，支线 ${side.length} 条（含 4 条秘境材料）都可以解锁并完成`, () => {
   const problems = runChain('side', side, chainState);
   assertEqual(problems.join(' | '), '', '支线链断点');
 });
@@ -473,13 +494,13 @@ check('4 条秘境材料支线：击败对应 BOSS 前不可见，完成后可�
   assertEqual(materialQuests.length, 4, '秘境材料支线数量');
   assertEqual(materialQuests.map((quest) => quest.id).join(','), 'sq28,sq29,sq30,sq31', '秘境材料支线 id');
   const before = freshState();
-  runChain('main', main.slice(0, 52), before); // 只到 mq52（还没击败多特）
+  runChain('main', main.filter(q => q.id <= 'mq52'), before); // 只到 mq52（还没击败多特）
   const visibleBefore = visibleQuests('side', before, side, QUEST_GROUPS).map((quest) => String(quest.id));
   const leaked = materialQuests.filter((quest) => visibleBefore.includes(String(quest.id)));
   assertEqual(leaked.map((quest) => quest.id).join(','), '', '对应 BOSS 未击败时材料支线不应提前出现');
   // 打完 mq53（击败多特）后，以毒攻毒解锁；背包里有 50 个巫蛊 → syncCumulativeProgress 应直接给到 50/50。
   const state = freshState();
-  runChain('main', main.slice(0, 53), state);
+  runChain('main', main.filter(q => q.id <= 'mq53'), state);
   const unlocked = visibleQuests('side', state, side, QUEST_GROUPS).map((quest) => String(quest.id));
   assert(unlocked.includes('sq28'), '击败多特后「以毒攻毒」应解锁');
   const owned = new Map([[53001, 50]]);
@@ -503,7 +524,7 @@ check('挑战任务可以解锁并完成（含海底神殿 5 条的前置）', (
 });
 check('打完全部主线之前，海底神殿挑战不可见（前置真的生效）', () => {
   const early = freshState();
-  runChain('main', main.slice(0, 48), early); // 只到 mq48
+  runChain('main', main.filter(q => q.id <= 'mq48'), early); // 只到 mq48
   const visible = visibleQuests('challenge', early, challenge, QUEST_GROUPS).map((quest) => String(quest.id));
   const templeIds = ['cq5', 'cq6', 'cq7', 'cq8', 'cq9'];
   const leaked = templeIds.filter((id) => visible.includes(id));

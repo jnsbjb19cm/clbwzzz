@@ -7,6 +7,10 @@ import { grantPlayerExp } from '../../src/core/PlayerProgression.js';
 import { readPlayerItems20260908 } from '../domain/playerInventoryAuthority20260908.js';
 import { readCardInventory } from './cardInventoryPersistence20260906.js';
 import { fairTaskCount } from './activityCenterAuthority20261215.js';
+import { ensureTable as ensureStateTable } from './playerStateDocument20260908.js';
+import { guildBoard, readQuestState } from './guildOrders.js';
+import { guildOrders, guildBoxes } from '../../src/data/GuildOrders.js';
+import { requirementsMet } from '../../src/battle/QuestProgressRules.js';
 
 export const questRewardAuthorityRouter20260908 = Router();
 questRewardAuthorityRouter20260908.use(requireAuth);
@@ -209,8 +213,8 @@ questRewardAuthorityRouter20260908.get('/quests/claimed', async (req, res) => {
       const raw = String(row.storageId || '');
       const at = raw.lastIndexOf('@');
       return {
-        category: String(row.category || ''),
-        questId: at > 0 ? raw.slice(0, at) : raw,
+        category: row.category === 'main' && raw === 'mq14' ? 'side' : String(row.category || ''),
+        questId: row.category === 'main' && raw === 'mq14' ? 'sq32' : at > 0 ? raw.slice(0, at) : raw,
         period: at > 0 ? raw.slice(at + 1) : 'permanent',
         claimedAt: row.claimedAt,
       };
@@ -221,28 +225,56 @@ questRewardAuthorityRouter20260908.get('/quests/claimed', async (req, res) => {
   }
 });
 
+questRewardAuthorityRouter20260908.post('/quests/guild-board', async (req, res) => {
+  try {
+    await Promise.all([ensureClaimTable(),ensureStateTable()]);
+    const period = questPeriodKey('daily');
+    if (req.body?.swap && req.body.period !== period) throw new Error('今天的委托换过了，请重新打开。');
+    const board = await withTransaction(conn=>guildBoard(conn,Number(req.user.id),period,req.body?.swap));
+    return res.json(board);
+  } catch (error) {
+    return res.status(400).json({message:error.message});
+  }
+});
+
 questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res) => {
   const userId = Number(req.user.id);
   try {
     await ensureClaimTable();
     const { category, questId } = normalizeIdentity(req.body);
     const period = questPeriodKey(category);
-    const storageId = questClaimStorageId(category, questId);
+    // 转盘沿用旧的唯一领奖键，防止切换版本后重复发奖。
+    const movedWheel = category === 'side' && questId === 'sq32';
+    const storageCategory = movedWheel ? 'main' : category;
+    const storageId = movedWheel ? 'mq14' : questClaimStorageId(category, questId);
     if (req.body?.period && req.body.period !== period) throw new Error('任务周期已更新，请刷新任务列表后重试');
-    const definition = findQuestReward(category, questId);
+    const guildTask = category === 'daily' && questId.startsWith('guild_');
+    const definition = guildTask ? [...guildOrders,...guildBoxes].find(q=>q.id===questId) : findQuestReward(category, questId);
     if (!definition) throw new Error('任务不存在');
+    if (guildTask || definition.mastery || definition.tactic) await ensureStateTable();
     if (definition.event === 'fair_stamp' && await fairTaskCount(userId,category,period) < definition.goal) {
       throw new Error('游园印章还不够，请先完成活动');
     }
     const reward = normalizeReward(definition);
 
     await withTransaction(async (conn) => {
+      if (guildTask) {
+        if (req.body.period !== period) throw new Error('今天的委托已经更新。');
+        const board = await guildBoard(conn,userId,period);
+        const task = [...board.rows,...board.boxes].find(q=>q.id===questId);
+        if (!task || task.done < task.goal) throw new Error('这份委托还没完成。');
+      } else if (definition.mastery || definition.tactic) {
+        const state = await readQuestState(conn,userId);
+        if (!requirementsMet(state,category,definition) || !(state.sideProgress?.[questId] >= definition.goal)) {
+          throw new Error('任务进度还没同步，请稍后再试。');
+        }
+      }
       const existing = await conn.get(
         'SELECT 1 AS claimed FROM player_quest_reward_claims WHERE user_id=? AND category=? AND quest_id=?',
-        [userId, category, storageId],
+        [userId, storageCategory, storageId],
       );
       // Older releases stored recurring rewards under the permanent task id.
-      const legacy = storageId !== questId ? await conn.get(
+      const legacy = !movedWheel && storageId !== questId ? await conn.get(
         'SELECT claimed_at AS claimedAt FROM player_quest_reward_claims WHERE user_id=? AND category=? AND quest_id=?',
         [userId, category, questId],
       ) : null;
@@ -253,7 +285,8 @@ questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res)
 
       const profile = await conn.get('SELECT level, exp, gold FROM player_profiles WHERE user_id=?', [userId]);
       if (!profile) throw new Error('玩家数据不存在');
-      if (category === 'level' && Number(profile.level) < definition.lv) throw new Error('尚未达到领取等级');
+      const requiredLevel = category === 'level' ? definition.lv : definition.event === 'level' ? definition.goal : 0;
+      if (Number(profile.level) < Number(requiredLevel)) throw new Error('尚未达到领取等级');
       // 2026-10-09：金币提交类任务 —— 支线10「游行商人」给皮埃尔 9999 金币（不够直接抛错，事务回滚）。
       const consumeGold = Math.max(0, Math.floor(Number(definition.consumeGold) || 0));
       if (consumeGold && Math.max(0, Number(profile.gold) || 0) < consumeGold) {
@@ -275,7 +308,7 @@ questRewardAuthorityRouter20260908.post('/quests/claim-reward', async (req, res)
 
       await conn.run(
         'INSERT INTO player_quest_reward_claims(user_id,category,quest_id) VALUES(?,?,?)',
-        [userId, category, storageId],
+        [userId, storageCategory, storageId],
       );
       // 新领取的 sq29 已按修复后的奖励拿到带刀中尉，写入补发标记，避免后续再被一次性补发重复发卡。
       if (category === 'side' && questId === 'sq29') {

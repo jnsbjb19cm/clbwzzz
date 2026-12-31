@@ -73,6 +73,7 @@ export function installBattleQueryPerformance20260905() {
   globalThis[PATCH_FLAG] = true;
 
   BattleEngine.prototype.getEnemiesInLane = function getEnemiesInLaneSinglePass20260905(unit, lane) {
+    if (unit.cardId === 129) return this.spearTargets(unit, lane);
     return collectEnemiesInLaneSinglePass20260905(this, unit, lane);
   };
 }

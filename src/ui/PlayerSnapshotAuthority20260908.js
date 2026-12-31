@@ -32,6 +32,8 @@ function applyItemSnapshot(app, items, itemBag = null) {
 
 function applyProfileSnapshot(app, profile) {
   if (!app?.player || !profile || typeof profile !== 'object') return;
+  const selfId = authStore.user?.id ?? authStore.snapshot?.profile?.userId;
+  if (profile.userId != null && Number(profile.userId) !== Number(selfId)) return;
   const next = {
     level: Number(profile.level),
     exp: Number(profile.exp),
@@ -62,6 +64,8 @@ function isInventoryTransfer(path, method) {
 
 function applyResponse(app, data, path) {
   if (!app || !data || typeof data !== 'object') return;
+  // 社交查询返回的资料和卡册仅用于查看，不能写回当前角色。
+  if (String(path).startsWith('/social/')) return;
   if (data.profile) applyProfileSnapshot(app, data.profile);
   if (data.snapshot?.profile) applyProfileSnapshot(app, data.snapshot.profile);
   if (isPlayerSnapshotPath(path)) {

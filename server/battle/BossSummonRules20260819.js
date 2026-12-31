@@ -1,7 +1,10 @@
-﻿import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossDeploymentColumn, bossGuardCard } from './BossDeployment.js';
+﻿import { postWorrierAssaultCard, BOSS_FORMATION_CARDS, bossDeploymentCell, bossDeploymentCells, bossCellFree, bossGuardCard, isBossGuard } from './BossDeployment.js';
 import { CoopBossBattle } from './CoopBossBattle.js';
 
 const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
+const { LANES, COLS } = await import('../../src/battle/BattleConfig.js');
+// 普通出兵受合法空格约束。脚本战只保留全场容量保护，前场存活的单位不独占后方兵位。
+export const SCRIPTED_MINION_CAP = LANES * COLS;
 
 const PATCH_FLAG = Symbol.for('clbwzzz.bossSummonRules20260819');
 const ALIEN_SENTINEL_CARD_ID = 38;
@@ -104,7 +107,7 @@ function uniqueIds(values) {
 }
 
 const FORMATION = [
-  {id: 2, cap: 5}, {id: 21, cap: 5}, {id: 32, cap: 3},
+  {id: 2, cap: 10}, {id: 21, cap: 10}, {id: 32, cap: 3},
   {id: 36, cap: 3}, {id: 35, cap: 1},
 ];
 
@@ -165,31 +168,23 @@ function chooseCard(battle, pool, startIndex = 0, { avoidActiveStatic = false } 
   return null;
 }
 
-function bossMinionLane(battle, cardId, preferredLane) {
-  if (Number(cardId) === 70) {
-    if (battle._bossEncounterState) return preferredLane;
-    return battle.bossInfo?.id === 'boss_dot' ? 4 : preferredLane;
-  }
-  if (Number(cardId) !== 73) return preferredLane;
-  const units = [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])]
-    .filter((unit) => unit?.alive !== false && Number(unit.cardId) === 73);
-  const used = new Set(units.map((unit) => Number(unit.lane)));
-  const preferred = Math.max(0, Math.min(4, Math.floor(Number(preferredLane) || 0)));
-  if (!used.has(preferred)) return preferred;
-  return [0, 1, 2, 3, 4].find((lane) => !used.has(lane)) ?? preferred;
-}
 
-function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpecial = false } = {}) {
+function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpecial = false, giantColumn = false, scripted = false } = {}) {
   if (!battle.bossUnit?.alive || !card) return null;
-  if (battle.activeBossMinions().length >= effectiveMinionCap(battle)) return null;
+  if (battle.activeBossMinions().length >= (scripted ? SCRIPTED_MINION_CAP : effectiveMinionCap(battle))) return null;
   // 特殊波次直接使用关卡指定的卡牌。
   if (!forceSpecial && !fullPoolOf(battle).includes(Number(card.id))) return null;
   const formation = FORMATION.find(slot => slot.id === Number(card.id));
   if ([39, 51].includes(Number(card.id)) && activeCardCount(battle, card.id)) return null;
-  if (formation && activeCardCount(battle, card.id) >= formation.cap) return null;
+  const annaGiants = giantColumn && battle.bossInfo.id === 'boss_ice' && Number(card.id) === 35;
+  const cap = scripted && battle.difficulty === '困难' && [32,36].includes(Number(card.id)) ? 5 : formation?.cap;
+  if (formation && !annaGiants && activeCardCount(battle, card.id) >= cap) return null;
+  if (!sentinel && isBossGuard(card) !== (col <= 8)) return null;
 
   // 多特/沃里尔 BOSS 战中，敌方蒲公英精灵固定为普通品质、0 星。
-  const spawnLane = bossMinionLane(battle, card.id, lane);
+  // 多特哨兵是吸附技能，只有该技能可以直接附在目标身上。
+  if (!sentinel && !bossCellFree(battle, lane, col)) return null;
+  const spawnLane = lane;
   const isDandelion = isTargetBoss(battle) && Number(card.id) === DANDELION_CARD_ID;
   const unit = new BattleUnit({
     card,
@@ -228,7 +223,7 @@ function spawnUnit(battle, card, lane, col, wave, { sentinel = false, forceSpeci
 export function spawnScriptedBossUnit(battle, cardId, lane, col, wave, options = {}) {
   const card = battle?.db?.getById?.(Number(cardId));
   if (!card) return null;
-  return spawnUnit(battle, card, lane, col, wave, { forceSpecial: true, ...options });
+  return spawnUnit(battle, card, lane, col, wave, { forceSpecial: true, scripted: true, ...options });
 }
 
 function deployMinion(battle, unit) {
@@ -250,20 +245,6 @@ function deployMinion(battle, unit) {
   });
 }
 
-function fallbackCellForCard(battle, card, wave, extra = []) {
-  const col = bossDeploymentColumn(card);
-  const occupied = new Set();
-  for (const unit of [...battle.engine.units, ...(battle.pendingMinions ?? []), ...extra]) {
-    if (!unit?.alive || Number(unit.cardId) !== Number(card.id)) continue;
-    if (Math.round(Number(unit.col)) !== col) continue;
-    occupied.add(Number(unit.lane));
-  }
-  for (let i = 0; i < 5; i += 1) {
-    const lane = (wave + i) % 5;
-    if (!occupied.has(lane)) return { lane, col };
-  }
-  return { lane: wave % 5, col };
-}
 
 function groupSize(battle, id, wave) {
   if ([35, 39, 51].includes(id)) return 1;
@@ -285,11 +266,7 @@ function stageGroup(battle, wave, id, count = groupSize(battle, id, wave), sched
   }
   if (!card || (!scheduled && BURROW_CARD_IDS.has(id) && activeBurrowCount(battle))) return false;
   const cells = bossDeploymentCells(battle, card, wave % 5).slice(0, count);
-  while (cells.length < count) {
-    const used = new Set(cells.map((cell) => Number(cell.lane)));
-    const lane = [0, 1, 2, 3, 4].find((value) => !used.has(value)) ?? (wave + cells.length) % 5;
-    cells.push({ lane, col: bossDeploymentColumn(card) });
-  }
+  if (cells.length < count) return false;
   const start = battle.pendingMinions.length;
   for (const cell of cells) {
     if (!spawnUnit(battle, card, cell.lane, cell.col, wave, {forceSpecial: true})) {
@@ -432,9 +409,9 @@ export function installBossSummonRules20260819() {
       for (let attempt = 0; attempt < fillPool.length * 2 && spawned.length < targetSize; attempt += 1) {
         const card = chooseCard(this, fillPool, (wave + spawned.length + attempt) % fillPool.length, { avoidActiveStatic: false });
         if (!card) continue;
-        const col = bossDeploymentColumn(card);
         const lane = (wave + spawned.length) % 5;
-        const cell = bossDeploymentCell(this, card, lane) ?? fallbackCellForCard(this, card, wave, spawned);
+        const cell = bossDeploymentCell(this, card, lane);
+        if (!cell) break;
         spawnUnit(this, card, cell.lane, cell.col, wave, { forceSpecial: true });
       }
     } finally {

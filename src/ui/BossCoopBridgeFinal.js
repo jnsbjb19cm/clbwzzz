@@ -41,10 +41,10 @@ export function updateDefenseHud(view, snapshot = null) {
     hud.id = 'boss-defense-hud';
     hud.className = 'boss-defense-hud';
     hud.innerHTML = [
-      '<b>海底神殿 · 波次防御</b>',
+      '<b>海底神殿 · 出兵进度</b>',
       '<span data-defense-text></span>',
       '<i class="boss-defense-bar"><em data-defense-fill></em></i>',
-      '<small>成功抵御 13 波即可通关（BOSS 受神殿结界保护）</small>',
+      '<small>守住基地，13 大波出完后消灭全部敌军。</small>',
     ].join('');
     page.append(hud);
   }
@@ -54,21 +54,22 @@ export function updateDefenseHud(view, snapshot = null) {
   const active = Boolean(defense.active);
   const remaining = Math.max(0, Number(defense.remaining) || 0);
   const nextIn = Math.max(0, Number(defense.nextIn) || 0);
-  const waveTotal = Math.max(0, Number(defense.waveTotal) || 0);
+  const batch = Number(defense.batch || 0);
+  const batches = Math.max(1, Number(defense.batches || 1));
+  const pending = Number(defense.pending || 0);
   const text = hud.querySelector('[data-defense-text]');
   if (text) {
+    const next = defense.done ? (pending ? '等待空格' : '最后清场')
+      : `${batch < batches ? '下批' : '下一大波'} ${Math.ceil(nextIn)} 秒`;
     text.textContent = active
-      ? `第 ${wave}/${total} 波 · 敌军 ${remaining} · ${wave < total ? `下一波 ${Math.ceil(nextIn)}s` : '最后一波'}`
-      : (cleared >= total
-        ? `已抵御全部 ${total} 波`
-        : `已抵御 ${cleared}/${total} 波 · 下一波${nextIn > 0 ? ` ${Math.ceil(nextIn)}s` : '准备中'}`);
+      ? `大波 ${wave}/${total} · 小波 ${batch}/${batches} · 在场 ${remaining}${pending ? ' · 待出 ' + pending : ''} · ${next}`
+      : cleared >= total ? `已抵御全部 ${total} 波`
+        : `已抵御 ${cleared}/${total} 波 · 下一大波 ${Math.ceil(nextIn)} 秒`;
   }
   const fill = hud.querySelector('[data-defense-fill]');
   if (fill) {
-    const currentWaveProgress = active && waveTotal > 0
-      ? (waveTotal - Math.min(waveTotal, remaining)) / waveTotal
-      : 0;
-    fill.style.width = `${Math.round(((cleared + currentWaveProgress) / total) * 100)}%`;
+    const progress = active ? wave - 1 + batch / batches : cleared;
+    fill.style.width = `${Math.min(100, Math.max(0, Math.round(progress / total * 100)))}%`;
   }
   hud.dataset.wave = String(wave);
   hud.dataset.cleared = String(cleared);
@@ -208,7 +209,8 @@ function installForBattleView(view) {
     });
     view.__bossCoopFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
       if (snapshot?.mode !== 'boss') return;
-      if (snapshot?.winner === 'blue' && !view.__bossProgressReported) {
+      if (snapshot.roomId != null && view.pvp?.roomId != null && String(snapshot.roomId) !== String(view.pvp.roomId)) return;
+      if (snapshot?.winner === 'blue' && !view.pvp?.spectator && !view.__bossProgressReported) {
         markBossCleared(
           snapshot?.boss?.id || view.pvp?.bossId,
           snapshot?.boss?.difficulty || view.pvp?.difficulty,

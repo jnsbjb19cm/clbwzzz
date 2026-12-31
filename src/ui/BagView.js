@@ -56,6 +56,7 @@ const craftQualityLabel = (craftQuality) => resolveCraftQuality(craftQuality).na
 import { roundBattleAmount } from '../battle/BattleConfig.js';
 import { audio } from '../core/AudioManager.js';
 import { referenceCharacterMarkup, refreshReferenceInventory } from './ReferenceInventoryLayout.js';
+import { bindWardrobe } from './wardrobe/Wardrobe.js';
 import { usesFoodCost, isPlantCard, isMonsterCard } from '../battle/BattleConfig.js';
 import { authStore } from '../core/AuthStore.js';
 import { validateNickname } from '../core/ContentFilter.js';
@@ -186,6 +187,7 @@ export class BagView {
       </div>
     `;
 
+    bindWardrobe(root, this.player);
     this.bindItemShortcuts(root, root.querySelector('#bag-grid'));
     root.querySelector('#bag-profile-level').textContent = `Lv.${Math.max(1, Number(this.player?.level) || 1)}`;
     // 2026-10-11 量显示真实血量（原来 hp 缺失时硬编码 1000 是假的）

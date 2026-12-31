@@ -242,7 +242,7 @@ export function installPvpAuthorityResourceFinal() {
       // 野外冒险全部走权威战斗，之前这里没有任务上报点，主线18「使用 3 次幼小玉米」永远不涨。
       this.questBattleStats?.cardIds?.add?.(Number(card.id));
       this.questBattleStats?.lanes?.add?.(Number(lane));
-      recordCardUseForQuest(this, card.id);
+      recordCardUseForQuest(this, card.id, lane);
       this.engine.cancelPlacing();
       this.renderer?.setHover?.(-1, -1);
       this.renderer?.requestSprite?.(card.spriteRes);

@@ -12,7 +12,7 @@ const routes = [
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const clears = view => view.state.stageClaimed || [];
 // 仅地图标识；不改变关卡出怪、难度或解锁规则。
-const CHALLENGE_PORTRAITS = [[7,54,25,58],[5,27,45,56]];
+import { CHALLENGE_PORTRAITS } from '../data/AdventurePortraits.js';
 function challengeCards(stage, db) {
   const a=stage.adventure;
   if (!a.final && a.node!==4) return null;
@@ -164,7 +164,7 @@ export function renderAdventureBosses(view, root, region) {
     : temple
       ? `<div class="reset-temple-frame"><nav class="reset-temple-map" aria-label="海底神殿 BOSS 地图">${portraits}</nav></div>`
       : `<nav class="reset-boss-choices" aria-label="选择挑战 BOSS">${portraits}</nav>`;
-  const content = setup(root, `<section class="reset-boss-list ${forest?'reset-forest':''}${temple?' reset-temple':''}"><header><button data-back>← 目的地</button><h2>${forest?'悲伤密林':'海底神殿'}</h2><p>${forest ? '左键点击 BOSS 选择难度' : '左键点击 BOSS 选择难度 · 所有关卡成功抵御 13 波即可通关'}</p></header><div class="reset-boss-layout">${choices}</div>${difficultyMenuMarkup()}</section>`);
+  const content = setup(root, `<section class="reset-boss-list ${forest?'reset-forest':''}${temple?' reset-temple':''}"><header><button data-back>← 目的地</button><h2>${forest?'悲伤密林':'海底神殿'}</h2><p>${forest ? '左键点击 BOSS 选择难度' : '左键点击 BOSS 选择难度 · 守住基地，抵御 13 波并消灭全部敌军'}</p></header><div class="reset-boss-layout">${choices}</div>${difficultyMenuMarkup()}</section>`);
   content.querySelector('[data-back]').onclick = () => { view.selectedMap = null; renderAdventureDestinations(view, root); };
   const menu = content.querySelector('.reset-boss-difficulty');
   let selectedBoss = null;
@@ -181,7 +181,7 @@ export function renderAdventureBosses(view, root, region) {
       if (!button.isConnected || menu.matches(':popover-open')) return;
       const boss = getBossById(button.dataset.boss);
       const defenseLine = boss.region === 'temple' && boss.defenseWaves
-        ? `<small class="reset-boss-win-rule">通关条件：成功抵御 ${Number(boss.defenseWaves)} 波（BOSS 受神殿结界保护）</small>`
+        ? `<small class="reset-boss-win-rule">共 ${Number(boss.defenseWaves)} 大波，简单 / 普通 / 困难每波 3 / 6 / 9 批。按时出兵，守住基地并清场即可获胜。</small>`
         : '';
       story.innerHTML = `<strong>${escape(boss.name)}</strong><p>${escape(boss.desc || '背景故事待补充。')}</p>${defenseLine}${boss.desc ? '' : `<small>已知技能：${escape(boss.skills || '待补充')}</small>`}`;
       if (!story.matches(':popover-open')) story.showPopover();

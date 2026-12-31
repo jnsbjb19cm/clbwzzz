@@ -391,8 +391,8 @@ export class BattleSkillSystem {
       case 'freeze_all_enemies':
         for (const u of eng.units) {
           if (!isHostileSkillTarget(u, eng, skillId) || isDebuffImmune(u, eng)) continue;
-          u.frozenUntil = t + effect.freezeSec;
-          u.slowedUntil = t + effect.freezeSec + effect.slowSec;
+          u.frozenUntil = Math.max(u.frozenUntil || 0, t + effect.freezeSec);
+          u.slowedUntil = Math.max(u.slowedUntil || 0, u.frozenUntil + effect.slowSec);
           u.slowAtkFactor = 0.5;
           u.slowMoveFactor = 0.45;
         }
@@ -518,7 +518,13 @@ export class BattleSkillSystem {
         if (effect?.bonusSlowedPct && this.isUnitSlowed(u, t)) {
           nextDamage *= 1 + Number(effect.bonusSlowedPct) / 100;
         }
+        // 必须先读取命中前的冻结状态，首次命中不享受冰爆加伤。
+        const frozen = effect?.bonusFrozenDamage && this.isUnitFrozen(u, t);
+        if (frozen) nextDamage += effect.bonusFrozenDamage;
         this.hitUnit(u, roundBattleAmount(nextDamage));
+        if (effect?.kind === 'aoe_damage' && effect.freezeSec && u.alive && !isDebuffImmune(u, this.engine)) {
+          u.frozenUntil = Math.max(t, Number(u.frozenUntil) || 0) + effect.freezeSec;
+        }
       }
     }
   }

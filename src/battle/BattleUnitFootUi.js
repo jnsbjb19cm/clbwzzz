@@ -30,10 +30,47 @@ export function unitFootUiGeometry(unit, cx, footY, circleSize) {
   return {disc, stars, bar:{x:barX, y:barY, width:disc.rx * 1.08, height:7}};
 }
 
+// 同一局中同星数、同尺寸的单位共用整组星标。坐标随单位移动，不参与缓存。
+const starSheets = new WeakMap();
+function starGroup(image, stars) {
+  const first = stars[0], last = stars[stars.length - 1];
+  if (!first || first.size <= 0 || !image.width || !image.height || typeof document === 'undefined') return null;
+  let sheets = starSheets.get(image);
+  if (!sheets) starSheets.set(image, sheets = new Map());
+  const count = (stars.length - 1) * 7 + last.count;
+  const key = count + '/' + first.size;
+  if (sheets.has(key)) return sheets.get(key);
+  const h = first.size * image.height / image.width * 1.28;
+  const width = first.count * first.size;
+  const height = last.y - first.y + h;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(width * 3);
+  canvas.height = Math.ceil(height * 3);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.scale(canvas.width / width, canvas.height / height);
+  for (const row of stars) {
+    for (let i = 0; i < row.count; i++) {
+      ctx.drawImage(image, i * row.size, row.y - first.y, row.size, h);
+    }
+  }
+  const group = {canvas, width, height, offsetY:(first.size - h) * .5};
+  if (sheets.size >= 64) sheets.delete(sheets.keys().next().value);
+  sheets.set(key, group);
+  return group;
+}
+
 export function drawUnitFootStars(renderer, ctx, unit, cx, footY, circleSize) {
   if (!(Number(unit.strengthLv ?? unit.star) >= 1)) return;
   const {stars} = unitFootUiGeometry(unit, cx, footY, circleSize);
   const cardStar = renderer.cardStarImage;
+  if (cardStar && stars[0]?.count > 1) {
+    const group = starGroup(cardStar, stars);
+    if (group) {
+      ctx.drawImage(group.canvas, stars[0].x, stars[0].y + group.offsetY, group.width, group.height);
+      return;
+    }
+  }
   for (const row of stars) {
     if (cardStar) {
       const starH = row.size * (cardStar.height / Math.max(1, cardStar.width)) * 1.28;

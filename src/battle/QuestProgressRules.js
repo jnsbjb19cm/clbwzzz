@@ -9,6 +9,7 @@
  * 依赖注入：任务表默认取 QUEST_GROUPS；「背包当前数量」由调用方传入 ownedItemCount。
  */
 import { QUEST_GROUPS } from '../data/QuestCatalog.js';
+import { wonTactic } from '../data/CardPractice.js';
 
 export function dataCount(data) {
   return Math.max(0, Number(data?.count ?? data?.amount ?? 1) || 0);
@@ -24,8 +25,9 @@ export function battleTargetMatches(quest, data) {
 }
 
 export function progressDelta(quest, event, data) {
-  // 综合工坊任务：造卡、强化任一成功都计数。
-  if (quest.event === 'card_upgrade' && (event === 'card_craft' || event === 'card_strengthen')) return dataCount(data) || 1;
+  if (quest.tactic) return event === quest.event && wonTactic(quest.tactic, data) ? 1 : 0;
+  // 综合工坊任务：造卡成功或完成一次强化结算。升星成功时还有独立事件，不能重复计算。
+  if (quest.event === 'card_upgrade' && (event === 'card_craft' || event === 'card_strengthen_attempt')) return dataCount(data) || 1;
   if (quest.event === 'any') return 1;
 
   // 收集指定道具：事件记录本次新增；带 lifetimeItemId 的永久任务还会读取长期收集统计。
@@ -107,8 +109,14 @@ export function progressDelta(quest, event, data) {
     if (data?.won === false) return 0;
     return Number(data?.duration || 999) <= Number(quest.maxDuration ?? 180) ? 1 : 0;
   }
-  if (event === 'battle_variety') return Number(data?.distinctCards || 0) >= Number(quest.minDistinctCards ?? 5) ? 1 : 0;
-  if (event === 'battle_lane_spread') return Number(data?.lanesUsed || 0) >= Number(quest.minLanes ?? 3) ? 1 : 0;
+  if (event === 'battle_variety') {
+    const kinds = Number(data?.distinctCards);
+    if (data?.won === false || !Number.isInteger(kinds) || kinds < (quest.minDistinctCards ?? 5)) return 0;
+    if (quest.maxDistinctCards != null && kinds > quest.maxDistinctCards) return 0;
+    if (quest.maxDuration != null && !(data?.duration > 0 && data.duration <= quest.maxDuration)) return 0;
+    return 1;
+  }
+  if (event === 'battle_lane_spread') return data?.won !== false && Number(data?.lanesUsed || 0) >= Number(quest.minLanes ?? 3) ? 1 : 0;
   return dataCount(data) || 1;
 }
 
@@ -122,7 +130,10 @@ export function questComplete(state, category, questId, groups = QUEST_GROUPS) {
   if (!quest) return true;
   const claimed = state[category + 'Claimed'] || [];
   const progress = state[category + 'Progress'] || {};
-  return claimed.some((id) => String(id) === String(questId)) || Number(progress[quest.id] || 0) >= Number(quest.goal || 0);
+  if (claimed.some((id) => String(id) === String(questId))) return true;
+  // 提前击败可以记录目标进度，但不能跳过悲伤密林的前置链。
+  if (category === 'challenge' && quest.bossDefeatId && !requirementsMet(state, category, quest, groups)) return false;
+  return Number(progress[quest.id] || 0) >= Number(quest.goal || 0);
 }
 
 export function requirementsMet(state, category, quest, groups = QUEST_GROUPS) {
@@ -136,9 +147,15 @@ export function cumulativeProgress(quest, state, ownedItemCount = () => 0) {
   if (quest.event === 'auto') return Math.max(1, Number(quest.goal || 1));
   // 等级类任务（等级成就 + 主线等级任务）统一读玩家等级。
   if (quest.event === 'level') return Math.max(0, Number(state?._lastPlayerLevel || 1));
+  // 已经入会的老玩家无需退会重申。申请记录不计入真正的入会成就。
+  if (quest.event === 'guild_request_sent') return Math.max(
+    Number(state?._extra?.totalGuildRequests) || 0, Number(state?._extra?.totalGuildJoins) || 0,
+    Number(state?.mainProgress?.[quest.id]) || 0,
+  );
   if (quest.cumulativeKey) return Math.max(0, Number(state?._extra?.[quest.cumulativeKey] || 0));
   if (quest.lifetimeItemId != null) {
     const tracked = Math.max(0, Number(state?._extra?.itemGainsById?.[String(quest.lifetimeItemId)] || 0));
+    if (quest.gainsOnly) return tracked; // 累计获得不受背包余量影响；提交材料的任务仍可读库存。
     return Math.max(tracked, Number(ownedItemCount(quest.lifetimeItemId)) || 0);
   }
   if (quest.bossChallengeId) return Math.max(0, Number(state?._extra?.bossChallengesById?.[String(quest.bossChallengeId)] || 0));
@@ -172,9 +189,16 @@ export function syncCumulativeProgress(state, ownedItemCount = () => 0, groups =
     if (category === 'achievement') continue;
     const progress = state[category + 'Progress'] ?? (state[category + 'Progress'] = {});
     for (const quest of quests) {
+      // BOSS 区域可提前进入，击败记录与领奖资格分开处理。
+      if (!(category === 'challenge' && quest.bossDefeatId) && !requirementsMet(state, category, quest, groups)) continue;
+      // 旧任务链曾挡住另一条路线。只补已通关的单次关卡，不替代多次通关计数。
+      if (quest.track && quest.goal === 1 && quest.route != null && quest.adventureIndex != null
+          && state._extra?.adventureClears?.[`${quest.route}:${quest.adventureIndex}`]) {
+        progress[quest.id] = 1;
+        continue;
+      }
       const value = cumulativeProgress(quest, state, ownedItemCount);
-      if (value == null || !requirementsMet(state, category, quest, groups)) continue;
-      progress[quest.id] = Math.min(Number(quest.goal || 0), value);
+      if (value != null) progress[quest.id] = Math.min(Number(quest.goal || 0), value);
     }
   }
 }
@@ -199,7 +223,7 @@ export function backfillQuestProgressFromHistory(state, { groups = QUEST_GROUPS,
         return num(extra.totalTutorials) || (num(extra.totalBattles) > 0 || num(extra.totalAdventures) > 0 ? 1 : 0);
       case 'card_craft': return num(extra.totalCrafts);
       case 'card_strengthen': return num(extra.totalStrengthens);
-      case 'card_strengthen_attempt': return num(extra.totalStrengthenAttempts);
+      case 'card_strengthen_attempt': return Math.max(num(extra.totalStrengthenAttempts), num(extra.totalStrengthens));
       case 'material_combine': return num(extra.totalMaterialCombines);
       case 'battle_complete': return num(extra.totalBattles);
       case 'battle_win': return num(extra.totalBattleWins);
@@ -210,6 +234,7 @@ export function backfillQuestProgressFromHistory(state, { groups = QUEST_GROUPS,
       case 'lucky_wheel': return num(extra.totalWheelSpins);
       case 'skill_cast': return num(extra.totalSkillCasts);
       case 'skill_learn': return num(extra.totalSkillLearns);
+      case 'guild_request_sent': return Math.max(num(extra.totalGuildRequests), num(extra.totalGuildJoins));
       case 'guild_join': return num(extra.totalGuildJoins);
       case 'world_chat': return num(extra.totalWorldChats);
       case 'friend_add': return num(extra.totalFriendAdds);
@@ -227,6 +252,7 @@ export function backfillQuestProgressFromHistory(state, { groups = QUEST_GROUPS,
     for (const quest of quests) {
       if (claimed.some((id) => String(id) === String(quest.id))) continue;
       if (quest.event === 'auto') continue; // 交给 cumulativeProgress 判定
+      if (quest.tactic) continue; // 旧存档的胜场总数无法证明当时用了什么阵容。
       let value = eventHistory(quest.event);
       if (quest.event === 'adventure_complete' || quest.event === 'adventure_attempt') {
         const clears = extra.adventureClears || {};

@@ -43,7 +43,6 @@ body .classic-bag-screen .bag-profile-title,body .classic-bag-screen .bag-profil
 body .classic-bag-screen .bag-profile-lines {background:linear-gradient(90deg,#e5d356,#d9e09a);border:0;font-size:13px}
 body .classic-bag-screen .bag-role-frame {grid-column:1;position:relative;height:auto;min-height:310px;margin:0;border:0;background:radial-gradient(ellipse at 50% 65%,#a5b95c66,transparent 50%)}
 .reference-character {position:absolute;inset:50% auto auto 50%;width:180px;height:224px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 5px 3px #354b2844)}
-.reference-character>i {position:absolute;top:50%;left:50%;display:block;background-image:url('/atlas/createCharacter.png');background-repeat:no-repeat;transform:translate(-50%,-50%) scale(.48)}
 body .classic-bag-screen .bag-equip-slot {width:60px;height:58px;max-width:23%;font-size:15px;border-radius:5px;border:2px solid #839334;background:linear-gradient(145deg,#abbc55,#c3d078);box-shadow:inset 2px 2px 5px #60761c;color:#e5ecb2;text-shadow:1px 1px #637321}
 body .classic-bag-screen .bag-equip-hat,body .classic-bag-screen .bag-equip-hair {top:6%}
 body .classic-bag-screen .bag-equip-glass,body .classic-bag-screen .bag-equip-eye {top:28%}

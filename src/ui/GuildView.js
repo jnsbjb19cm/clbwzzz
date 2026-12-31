@@ -2,6 +2,7 @@ import { gameConfirm, gameNotice } from './GameFeedback.js';
 import { rememberApplication, confirmApplication } from './SocialApplications.js';
 import { authStore } from '../core/AuthStore.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
+import { applyItems, applyProfile } from './QuestRewardDatabaseAuthority20260908.js';
 import { bindClassicChat, classicChatMarkup } from './ClassicCityChrome.js';
 
 import {
@@ -22,7 +23,8 @@ function esc(text) {
 }
 
 export class GuildView {
-  constructor({ onNavigate, player } = {}) {
+  constructor({ onNavigate, player, inventory } = {}) {
+    this.inventory = inventory;
     this.player = player;
     this.api = authStore.api;
     this.onNavigate = onNavigate;
@@ -59,6 +61,7 @@ export class GuildView {
     this.guild = data.guild || null;
     if (!data.guild) return this.renderNoGuild();
     confirmApplication('guild_join', data.guild.guildId);
+    emitQuestEvent('guild_request_sent', { count: 1 });
     this.renderGuild(data.guild);
   }
 
@@ -68,6 +71,7 @@ export class GuildView {
     const listData = await this.api.get('/guild/list').catch(() => ({ guilds: [] }));
     if (this._destroyed || !el?.isConnected) return;
     const guilds = listData.guilds ?? [];
+    if (listData.pendingIds?.length) emitQuestEvent('guild_request_sent', { count: 1 });
     el.innerHTML = `
       <div class="club-create"><h3>创立公会</h3>
         <p style="margin:0 0 10px;color:#ccc;">你还没有加入公会</p>
@@ -114,6 +118,7 @@ export class GuildView {
         const guildId = Number(btn.dataset.joinGuild);
         await this.api.post('/guild/join', { guildId });
         rememberApplication('guild_join', guildId);
+        emitQuestEvent('guild_request_sent', { count: 1 });
         btn.textContent = '等待审批';
       } catch (e) { btn.disabled = false; gameNotice(e.message); }
     }));
@@ -135,6 +140,7 @@ export class GuildView {
       <section class="club-board">
         <header><strong>公会等级 <b>${Number(g.level)}</b></strong><span>公会名称 <em>${esc(g.guildName)}</em></span>
           <span>合成 / 强化 <em>+${bonus}%</em></span>
+          <button type="button" data-guild-orders>公会任务</button>
           ${normalizedRole === 'president' && g.level < 5 ? `<button id="guild-upgrade-btn" type="button">升级公会 · ${nextUpgradeCost} 金币</button>` : ''}
         </header>
         <section><span>会长 <em data-master>…</em></span><span>人数 <em data-total>…</em></span><span>在线 <em data-here>…</em></span>
@@ -157,6 +163,7 @@ export class GuildView {
       el.querySelector('[data-events]').hidden = tab.dataset.news !== 'events';
     });
     const footer = this.root.querySelector('.reference-guild-footer');
+    el.querySelector('[data-guild-orders]').onclick = () => this.showOrders();
     footer.querySelector('.club-facilities')?.remove();
     const actions = document.createElement('section');
     actions.className = 'club-facilities';
@@ -210,6 +217,60 @@ export class GuildView {
       if (res) this.load();
     });
     void this.showMembers(g.guildId);
+  }
+
+  async showOrders(action = {}) {
+    const panel = this.root.querySelector('#guild-detail');
+    const request = this._panelRequest = (this._panelRequest || 0) + 1;
+    const current = () => !this._destroyed && panel.isConnected && request === this._panelRequest;
+    const token = authStore.token;
+    panel.innerHTML = '<p role="status">正在取委托单…</p>';
+    try {
+      let receipt = '';
+      if (action.claim) {
+        const data = await this.api.post('/player/quests/claim-reward', {
+          category:'daily',questId:action.claim,period:action.period,
+        });
+        if(token!==authStore.token)return;
+        applyProfile(this,data.profile);
+        applyItems(this,data.items);
+        receipt = '奖励已领取';
+      } else if (!action.swap) {
+        const state = JSON.parse(localStorage.getItem('clbwz_quest_v12') || 'null');
+        if (state) await this.api.put('/player/state/quest',{state});
+      }
+      if (!current() || token!==authStore.token) return;
+      const board = await this.api.post('/player/quests/guild-board', {swap:action.swap,period:action.period});
+      if (!current() || token!==authStore.token) return;
+      const row = q => {
+        const ready = q.done >= q.goal;
+        const canSwap = !ready && !q.gift && board.swaps>0;
+        return `<article class="${q.claimed?'taken':ready?'ready':''}">
+          <div><strong>${esc(q.name)}</strong><span>${esc(q.desc || '完成 '+q.goal+' 张委托')}</span></div>
+          <div><b>${q.done} / ${q.goal}</b><small>${q.gold} 金币${q.gift?' · '+esc(q.gift):''}</small></div>
+          <button type="button" data-order="${esc(q.id)}" ${q.claimed||(!ready&&!canSwap)?'disabled':''}>${q.claimed?'已领':ready?'领取':canSwap?'换一张':'未完成'}</button>
+        </article>`;
+      };
+      panel.innerHTML = `<section class="club-orders">
+        <header><strong>公会任务　${board.total}/5</strong><span>个人委托 · 每天 8 点更新 · 还能换 ${board.swaps} 次</span>
+        <button type="button" data-back-members>成员名单</button></header>
+        <div>${board.rows.map(row).join('')}<h4>今日宝箱　<span role="status">${receipt}</span></h4>${board.boxes.map(row).join('')}</div>
+      </section>`;
+      panel.querySelector('[data-back-members]').onclick=()=>this.showMembers(this.guild.guildId);
+      for (const button of panel.querySelectorAll('[data-order]')) {
+        const id=button.dataset.order;
+        const task=[...board.rows,...board.boxes].find(q=>q.id===id);
+        button.onclick=async()=>{
+          const swap=task.done<task.goal;
+          if (swap && !await gameConfirm('换掉「'+task.name+'」？今天还可免费换 '+board.swaps+' 次。')) return;
+          if (current()) this.showOrders({period:board.period,[swap?'swap':'claim']:id});
+        };
+      }
+    } catch (error) {
+      if (!current()) return;
+      panel.innerHTML='<p role="status">'+esc(error.message || '委托单没取到')+' <button type="button">重新查看</button></p>';
+      panel.querySelector('button').onclick=()=>this.showOrders();
+    }
   }
 
   async showMembers(guildId) {

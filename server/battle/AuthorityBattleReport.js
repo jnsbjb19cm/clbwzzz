@@ -187,7 +187,7 @@ export async function settleBattleReport(conn, battle) {
       if (existing) existing.count += 1;
       else row.items.push({ itemId, count: 1 });
     }
-    row.exp = report.mode === 'pvp' ? (won ? 1000 : 300) : (won ? 1000 : 500);
+    row.exp = report.mode === 'pvp' ? (won ? 850 : 200) : (won ? 650 : 100);
     row.honor = won ? 20 : 5;
     const progress = { level: row.level, exp: Number(profile.exp) || 0 };
     grantPlayerExp(progress, row.exp);

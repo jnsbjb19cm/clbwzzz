@@ -17,4 +17,5 @@ button.field-loot-token {
 .field-loot-token > span {pointer-events:none;animation:loot-bob 1.45s ease-in-out .58s infinite alternate}
 .field-loot-token.is-collected {pointer-events:none;animation:none;transform:translate(-50%,-50%)}
 @keyframes loot-bob {from{transform:translateY(1px) rotate(-3deg)}to{transform:translateY(-4px) rotate(3deg)}}
-@media(prefers-reduced-motion:reduce){button.field-loot-token,.field-loot-token > span{animation:none}}
+.field-loot-layer.is-still .field-loot-token,
+.field-loot-layer.is-still .field-loot-token > span {animation:none}

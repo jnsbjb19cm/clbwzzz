@@ -1,3 +1,5 @@
+import { isGiftAvailable, TEST_EXP_GIFT_ID, TEST_EXP_GIFT_AMOUNT } from '../data/TestExperienceGift.js';
+import { grantPlayerExp } from '../core/PlayerProgression.js';
 import { pickExactTierCard } from '../core/CardEgg.js';
 import { formatCraftCardName } from '../core/constants.js';
 
@@ -22,7 +24,7 @@ export class ItemUseSystem {
   constructor(cardDb, itemDb) { this.cardDb = cardDb; this.itemDb = itemDb; }
 
   isUsable(item) {
-    if (!item || item.type !== 1) return false;
+    if (!item || item.type !== 1 || !isGiftAvailable(item.id)) return false;
     const id = Number(item.id);
     if (id === PLAYER_RENAME_ITEM) return true;
     if (CARD_PICKER_ITEMS.has(id) || DIRECT_ITEMS.has(id)) return true;
@@ -115,6 +117,12 @@ export class ItemUseSystem {
   }
 
   openGift(item, slotIndex, inventory, player) {
+    if (Number(item.id) === TEST_EXP_GIFT_ID) {
+      if (!isGiftAvailable(item.id)) return { ok: false, error: '经验大礼包仅限测试服使用' };
+      inventory.consumeAt(slotIndex, 1);
+      grantPlayerExp(player, TEST_EXP_GIFT_AMOUNT);
+      return { ok: true, message: '获得 ' + TEST_EXP_GIFT_AMOUNT + ' 经验' };
+    }
     const fixed = FIXED_GIFTS[item.id], rewards = fixed ? { ...fixed } : this.parseDescRewards(item);
     if (!rewards || Object.keys(rewards).length === 0) {
       if (item.function === 1) {

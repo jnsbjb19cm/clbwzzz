@@ -1,7 +1,10 @@
 import './MarketHall.css';
+import { isGiftAvailable, TEST_EXP_GIFT_ID } from '../data/TestExperienceGift.js';
 import { audio } from '../core/AudioManager.js';
 import { emitQuestEvent } from '../core/QuestEventBus.js';
 import { referenceCharacterMarkup } from './ReferenceInventoryLayout.js';
+import { bindWardrobe, openWardrobe } from './wardrobe/Wardrobe.js';
+import { legacyItem } from './wardrobe/Looks.js';
 import payData from '../data/pay.json';
 import packData from '../data/tearPackageItem.json';
 import itemAtlasData from '../data/atlas/preload_items.json';
@@ -58,7 +61,7 @@ const SHOP_ITEMS = [
   { cat:'货币', name:'荣誉礼盒',     desc:'打开获得5,000荣誉',     price:8000,  icon:'🎁', effect:{type:'inventory',realId:3,count:1} },
   // 2026-10-11 要求：『豪华金币箱』改为钻石购买（原本 18000 金 → 20000 金，等于用金币刷金币）
   { cat:'货币', name:'超值钻石包',   desc:'打开获得50钻石',        price:65000, icon:'💎', effect:{type:'inventory',realId:60021,count:1} },
-  { cat:'货币', name:'经验大礼包',   desc:'打开获得5,000经验值',   price:5000,  icon:'🧪', effect:{type:'inventory',realId:60022,count:1} },
+  { cat:'货币', name:'经验大礼包',   desc:'测试服限定，打开获得5,000经验值',   price:5000,  icon:'🧪', effect:{type:'inventory',realId:TEST_EXP_GIFT_ID,count:1} },
   { cat:'货币', name:'体力药水·大',  desc:'使用后恢复100点体力',   price:4000,  icon:'🧪', effect:{type:'inventory',realId:60023,count:1} },
 
   { cat:'强化', name:'一级强化粉×10', desc:'用于强化1级卡牌（10个/3000金）',  price:3000,  icon:'✦', effect:{type:'inventory',realId:10001,count:10} },
@@ -114,7 +117,7 @@ const SHOP_ITEMS = [
   { cat:'特殊', name:'幸运符',      desc:'提高制作卡牌时的高品质概率', price:12000, icon:'🍀', effect:{type:'inventory',realId:60016,count:1} },
   // 2026-10-11 指定：远古召唤卷 40000 → 100000 金（随机 2~4 级卡，价值更高）
   { cat:'特殊', name:'远古召唤卷',  desc:'使用后获得随机2~4级卡牌，品质随机', price:100000, icon:'📯', effect:{type:'inventory',realId:60017,count:1} },
-];
+].filter(item => isGiftAvailable(item.effect?.realId));
 
 export class ShopView {
   constructor(itemDb, inventory, cardDb, cardInventory, player, { onPlayerUpdate, onNavigate } = {}) {
@@ -189,9 +192,10 @@ export class ShopView {
       <p id="shop-toast" class="bag-toast hidden"></p>
     </div>`;
 
+    bindWardrobe(root, this.player);
     root.querySelectorAll('[data-pane-tab]').forEach(btn => btn.onclick = () => {
       this.setShopPane(root, btn.dataset.paneTab);
-      if (btn.dataset.paneTab === 'fitting') root.querySelector('[data-shop-category="fashion"]')?.click();
+      if (btn.dataset.paneTab === 'fitting') openWardrobe(root, this.player);
     });
     root.querySelectorAll('[data-market-go]').forEach(btn => btn.onclick = () => this.onNavigate?.(btn.dataset.marketGo));
     root.querySelector('[data-shop-gift]').onclick = () => this.onNavigate?.('mail');
@@ -440,6 +444,16 @@ export class ShopView {
       const product = products[index];
       article.title = [product?.name, product?.desc].filter(Boolean).join('\n');
       article.dataset.shopItemId = String(product?.realId ?? '');
+      const piece = product.category === 'fashion' && legacyItem(product.realId);
+      if (piece) {
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='wd-try';
+        button.textContent='试穿';
+        button.setAttribute('aria-label','试穿'+product.name);
+        button.onclick=()=>openWardrobe(root,this.player,piece.slot,piece.id);
+        article.querySelector('.classic-shop-product-art').append(button);
+      }
       const extension = getShopExtensionSprite(product?.shopIndex, product?.realId);
       const extensionNode = article.querySelector('.classic-shop-extension');
       if (extensionNode && extension) {

@@ -6,7 +6,7 @@ const PATCH_FLAG = Symbol.for('clbwzzz.bossPhaseSkillsFinal20261208');
 export const BOSS_PHASE_SKILLS = Object.freeze({
   boss_dot: Object.freeze([539, 538]),
   boss_gravo: Object.freeze([533, 534]),
-  boss_ice: Object.freeze([503, 535, 536]),
+  boss_ice: Object.freeze([503, 530, 535, 536]),
   boss_forest: Object.freeze([537, 538, 537]),
 });
 

@@ -1,3 +1,4 @@
+import { isGiftAvailable, TEST_EXP_GIFT_ID, TEST_EXP_GIFT_AMOUNT } from '../../src/data/TestExperienceGift.js';
 import { freeCardSlots } from '../domain/cardBagSpace.js';
 import { pickExactTierCard } from '../../src/core/CardEgg.js';
 import { Router } from 'express';
@@ -38,6 +39,7 @@ const FIXED_GIFTS = new Map([
   [3, { honor: 5000 }],
   [4, { stamina: 6 }],
   [5, { exp: 200 }],
+  [TEST_EXP_GIFT_ID, { exp: TEST_EXP_GIFT_AMOUNT }],
 ]);
 const RANDOM_ITEM_POOL = [1, 2, 3, 4, 5, 10001, 10002, 30055];
 const MAX_ITEM_COUNT = 327867;
@@ -207,9 +209,10 @@ playerEconomyAuthorityRouter20260908.get('/economy-state', async (req, res) => {
 });
 
 playerEconomyAuthorityRouter20260908.post('/inventory/use', async (req, res) => {
-  await ensureExtraTables();
   const userId = Number(req.user.id);
   const itemId = Number(req.body?.itemId);
+  if (!isGiftAvailable(itemId)) return res.status(403).json({ message: '经验大礼包仅限测试服使用' });
+  await ensureExtraTables();
   const requestedBound = req.body?.bound === true ? true : req.body?.bound === false ? false : null;
   const def = itemDef(itemId);
   if (!def) return res.status(400).json({ message: '道具配置不存在' });
@@ -337,6 +340,7 @@ playerEconomyAuthorityRouter20260908.post('/inventory/expand', async (req, res) 
 playerEconomyAuthorityRouter20260908.post('/shop/buy-item', async (req, res) => {
   const userId = Number(req.user.id);
   const itemId = Number(req.body?.itemId);
+  if (!isGiftAvailable(itemId)) return res.status(403).json({ message: '经验大礼包仅限测试服购买' });
   const count = clampInt(req.body?.count ?? 1, 1, 9999);
   const goldCost = clampInt(req.body?.goldCost ?? 0, 0, 2_000_000_000);
   const gemCost = clampInt(req.body?.gemCost ?? 0, 0, 2_000_000_000);

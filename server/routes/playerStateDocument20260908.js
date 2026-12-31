@@ -20,7 +20,7 @@ const ALLOWED_KEYS = new Set([
 const MAX_STATE_JSON_BYTES = 256 * 1024;
 let readyPromise = null;
 
-async function ensureTable() {
+export async function ensureTable() {
   if (!readyPromise) {
     readyPromise = db.run(`CREATE TABLE IF NOT EXISTS player_state_documents (
       user_id BIGINT NOT NULL,

@@ -1,4 +1,5 @@
 import './BattleLootPickup.css';
+import { gameSettings } from '../core/GameSettingsStore20260910.js';
 import { appendBattleLootNotice } from './BattleChatOverlay.js';
 import { itemIconMarkup } from './ItemIcon.js';
 import { fieldToClient } from './BattlefieldVisibleGridMapFinal.js';
@@ -43,6 +44,16 @@ function bindLootInteraction(view) {
   engine.interactiveLoot = true;
   const layer = document.createElement('div');
   layer.className = 'field-loot-layer';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const syncMotion = () => {
+    const mode = gameSettings.get('lootMotion');
+    layer.classList.toggle('is-still', mode === 'still' || (mode === 'system' && reducedMotion.matches));
+  };
+  syncMotion();
+  reducedMotion.addEventListener('change', syncMotion);
+  const unsubscribeMotion = gameSettings.subscribe(key => {
+    if (key === 'lootMotion') syncMotion();
+  });
   // Placement and targeting grids can sit above the canvas' stacking context.
   // Mount alongside those grids so the visible art receives the pointer itself.
   const fieldRoot = canvas.closest('.game-container') ?? canvas.parentElement;
@@ -58,6 +69,10 @@ function bindLootInteraction(view) {
     const token = tokens.get(Number(drop.id));
     if (!token) return;
     tokens.delete(Number(drop.id));
+    if (layer.classList.contains('is-still')) {
+      token.remove();
+      return;
+    }
     token.disabled = true;
     const box = token.getBoundingClientRect(), dest = root.getBoundingClientRect();
     const origin = toLayer({x:box.left + box.width/2,y:box.top + box.height/2});
@@ -152,6 +167,8 @@ function bindLootInteraction(view) {
     engine.interactiveLoot = false;
     layer.remove();
     clearInterval(timer);
+    unsubscribeMotion();
+    reducedMotion.removeEventListener('change', syncMotion);
     unsubscribe?.();
   };
 }

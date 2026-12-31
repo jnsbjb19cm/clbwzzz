@@ -1,3 +1,4 @@
+import { doll, readOutfit } from './wardrobe/Looks.js';
 import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldTransformCompensationFinal');
@@ -177,6 +178,8 @@ function createPortalColumn(source, side) {
   portal.style.setProperty('background-position', visual.backgroundPosition || 'center top', 'important');
   portal.style.setProperty('background-repeat', visual.backgroundRepeat || 'no-repeat', 'important');
 
+  const portrait = source.querySelector('[data-adventure-portrait]');
+  if (portrait) portal.append(portrait);
   source.remove();
   /*
    * 放在 #app 之前，确保公共选择器 .bg-layer-*-column 总是先命中真正的视口柱，
@@ -254,6 +257,17 @@ function portalAndAlignColumns(view) {
   }
 
   const left = createPortalColumn(wrap.querySelector('.bg-layer-left-column'), 'left');
+  if (left && !view.pvp) {
+    const asset = left.style.backgroundImage;
+    const [x,y] = asset.includes('leftice') ? [24.54,33.85]
+      : asset.includes('leftrock') ? [44.2,25.55] : [37,39.6];
+    const stand = document.createElement('div');
+    stand.className = 'wd-solo-stand';
+    stand.style.left = x + '%';
+    stand.style.top = y + '%';
+    stand.innerHTML = doll(readOutfit(view.player));
+    left.append(stand);
+  }
   const right = createPortalColumn(wrap.querySelector('.bg-layer-right-column'), 'right');
   view.__viewportColumnNodes = [left, right].filter(Boolean);
 

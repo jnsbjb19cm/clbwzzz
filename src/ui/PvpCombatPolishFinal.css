@@ -86,7 +86,20 @@ body.pvp-battle-active .pvp-column-player.right img {
   transform: translateX(-50%) scaleX(-1) !important;
 }
 
-body.pvp-battle-active .pvp-column-player span {
+/* The source art has 4% padding beneath the soles. Both teams face the board. */
+body.pvp-battle-active .pvp-column-player > .wd-doll {
+  position:absolute;
+  left:50%;
+  bottom:calc(18px - 4.8%);
+  width:min(147%, 15vh);
+  transform:translateX(-50%);
+  filter:none;
+}
+body.pvp-battle-active .pvp-column-player.right > .wd-doll {
+  transform:translateX(-50%) scaleX(-1);
+}
+
+body.pvp-battle-active .pvp-column-player > .stand-name {
   position: absolute !important;
   left: 50% !important;
   bottom: 0 !important;

@@ -65,12 +65,12 @@ function markup(preview, index) {
 export function bindBattleHandTooltip(view, hand) {
   if (hand.__battleTooltipBound) return;
   hand.__battleTooltipBound = true;
-  let active = null, tip = null, timer = null, lastMarkup = '', savedTitle = '';
+  let active = null, tip = null, timer = null, lastMarkup = '';
   const hide = () => {
     clearInterval(timer); timer = null;
     if (active) {
       active.removeAttribute('aria-describedby');
-      if (savedTitle) active.title = savedTitle;
+
     }
     tip?.remove(); tip = null; active = null; lastMarkup = '';
   };
@@ -87,22 +87,25 @@ export function bindBattleHandTooltip(view, hand) {
     const html = markup(preview, Number(active.dataset.handIdx));
     if (html !== lastMarkup) {
       lastMarkup = html; tip.innerHTML = html;
-      position();
     }
     position();
   };
   const show = element => {
     if (!element || element === active) return;
-    hide(); active = element; savedTitle = active.title;
+    hide(); active = element;
     tip = document.createElement('div'); tip.className = 'battle-hand-tooltip';
     tip.id = 'battle-hand-reference-tooltip'; tip.setAttribute('role', 'tooltip');
     active.setAttribute('aria-describedby', tip.id); document.body.append(tip);
     update(); if (tip) timer = setInterval(update, 150);
   };
   const card = event => event.target instanceof Element ? event.target.closest('.filled[data-hand-idx]') : null;
-  hand.addEventListener('pointerover', event => show(card(event)));
+  hand.addEventListener('pointerover', event => {
+    if (!event.buttons && event.pointerType !== 'touch') show(card(event));
+  });
   hand.addEventListener('pointerout', event => { if (active && !active.contains(event.relatedTarget)) hide(); });
-  hand.addEventListener('focusin', event => show(card(event)));
+  hand.addEventListener('focusin', event => {
+    if (event.target.matches(':focus-visible')) show(card(event));
+  });
   hand.addEventListener('focusout', hide);
   hand.addEventListener('pointerdown', hide);
   hand.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });

@@ -19,6 +19,8 @@ const KIND_COLORS = Object.freeze({
 });
 const SKILL_COLORS = Object.freeze({
   506: '#79e8ff',
+  530: '#20deff',
+  561: '#80edff',
 });
 
 function drawFallbackRune(ctx, x, y, cellW, cellH, color, pulse, nowSec) {
@@ -102,8 +104,8 @@ function drawElementArrowStandby(ctx, skillId, x, y, cellH, pulse, nowSec, alpha
 export function skillGridRect(grid, lane, col, effect) {
   const row = effect.kind === 'row_damage' || effect.kind === 'row_damage_stun';
   const column = effect.kind === 'fire_wall';
-  const rows = column ? LANES : row ? 1 : effect.lanes ?? 2 * (effect.radiusLane ?? 1) + 1;
-  const cols = row ? COLS : column ? 1 : effect.cols ?? 2 * (effect.radiusCol ?? 1) + 1;
+  const rows = column ? LANES : row ? 1 : effect.lanes ?? 2 * (effect.radiusLane ?? effect.radius ?? 1) + 1;
+  const cols = row ? COLS : column ? 1 : effect.cols ?? 2 * (effect.radiusCol ?? effect.radius ?? 1) + 1;
   const firstLane = column ? 0 : lane - Math.floor(effect.laneOffset ?? (rows - 1) / 2);
   const firstCol = row ? 0 : col - Math.floor(effect.colOffset ?? (cols - 1) / 2);
   return {
@@ -204,8 +206,9 @@ export function drawSkillStandby(ctx, {
     return { ...audit, mode: 'arrow', drawn: true };
   }
 
-  if (kind === 'aoe_rect') {
-    const rect = skillGridRect(grid, lane, col, effect ?? getSkillEffect(id));
+  if (kind === 'aoe_rect' || id === 561) {
+    const shape = getSkillEffect(id) ?? effect;
+    const rect = skillGridRect(grid, lane, col, shape);
     const field = skillGridRect(grid, 0, 0, {kind:'aoe_rect', lanes:LANES, cols:COLS, laneOffset:0, colOffset:0});
     ctx.save();
     ctx.beginPath();
@@ -215,6 +218,7 @@ export function drawSkillStandby(ctx, {
     ctx.globalAlpha *= alpha * (.18 + pulse * .08);
     ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
     ctx.restore();
+    if (id === 561) drawIdleAt(ctx, id, x, y, { minMax: 92, alpha, pulse });
     return { ...audit, ...rect, mode: 'rect', drawn: true };
   }
 

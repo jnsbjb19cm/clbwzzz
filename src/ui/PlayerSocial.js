@@ -13,7 +13,7 @@ export function chatBlocked(message) {
 function playerUnderPointer(scope,e) {
   if (scope.matches('.hall-roster')) return e.target.closest('.online-player [data-player-id]');
   const targets = scope.querySelectorAll(
-    '.pvp-column-player[data-user-id] :is(img,span), [data-player-id] :is(.member-avatar img,.member-name)'
+    '.pvp-column-player[data-user-id] > :is(img,.wd-doll,.stand-name), [data-player-id] :is(.member-avatar img,.member-avatar .wd-doll,.member-name)'
   );
   // The battlefield lets pointer events pass through portraits. Check only the art and name.
   for (const el of targets) {
@@ -23,7 +23,7 @@ function playerUnderPointer(scope,e) {
       const scale = Math.min(width/el.naturalWidth,height/el.naturalHeight);
       width = scale*el.naturalWidth;
       height = scale*el.naturalHeight;
-    } else if (el.firstChild) {
+    } else if (el.firstChild && !el.classList.contains('wd-doll')) {
       const range = document.createRange();
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();

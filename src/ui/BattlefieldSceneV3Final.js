@@ -476,9 +476,21 @@ function alignBaseBars(root) {
   const enemy = root?.querySelector?.('.base-hp-slot.enemy');
   if (!(viewport instanceof HTMLElement) || !(topUi instanceof HTMLElement)) return;
   const viewportRect = viewport.getBoundingClientRect();
+  const stage = topUi.parentElement;
+  if (!viewportRect.width || !viewportRect.height || !stage?.offsetWidth || !stage.offsetHeight) return;
+  // 单机舞台可能已缩放、居中，联机舞台通常直接铺屏。只抵消手牌栏继承的变换。
+  const stageRect = stage.getBoundingClientRect();
+  const sx = stageRect.width / stage.offsetWidth;
+  const sy = stageRect.height / stage.offsetHeight;
+  if (!sx || !sy || !topUi.offsetWidth || !topUi.offsetHeight) return;
+  const scale = Math.min(viewportRect.width * .64 / topUi.offsetWidth,
+    viewportRect.height / 7 / topUi.offsetHeight);
+  const dx = (viewportRect.left + viewportRect.width / 2 - stageRect.left - stageRect.width / 2) / sx;
+  const dy = (viewportRect.top - stageRect.top) / sy;
+  topUi.style.setProperty('--hand-fit', `translate(${dx}px, ${dy}px) scale(${scale / sx}, ${scale / sy})`);
   const topRect = topUi.getBoundingClientRect();
-  const leftWidth = Math.max(180, topRect.left - viewportRect.left);
-  const rightWidth = Math.max(180, viewportRect.right - topRect.right);
+  const leftWidth = Math.max(0, topRect.left - viewportRect.left);
+  const rightWidth = Math.max(0, viewportRect.right - topRect.right);
 
   if (player instanceof HTMLElement) {
     if (player.parentElement !== viewport) viewport.append(player);
@@ -534,6 +546,7 @@ export function installBattlefieldSceneV3Final() {
         measureBattleFloatViewport(canvas);
       });
       this._baseBarResize.observe(top);
+      this._baseBarResize.observe(top.closest('.battle-game-wrap'));
       if (canvas) this._baseBarResize.observe(canvas);
     }
     requestAnimationFrame(() => {

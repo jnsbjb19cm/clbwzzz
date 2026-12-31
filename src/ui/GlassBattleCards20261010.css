@@ -285,17 +285,26 @@ body #hand.reference-battle-hand.video-battle-hand .slot-function {
   box-shadow: none !important;
 }
 body #hand.reference-battle-hand.video-battle-hand .slot-function img { width: 100% !important; height: 100% !important; object-fit: contain; }
-/* 原图单卡约 0.88:1；仅缩短卡面，保持 HUD 总宽高及棋盘位置。 */
-body.battle-immersive .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) {
-  width: 910px !important;
-  max-width: calc(100% - 24px) !important;
-  height: 114px !important;
+/* 以 1920×1080 下约 1229×154 的顶栏为基准。战斗视口统一缩放整个顶栏。 */
+body .battle-game-wrap .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) {
+  position: absolute !important;
+  top: 0 !important; left: 50% !important; right: auto !important;
+  width: 910px !important; height: 114px !important; max-width: none !important;
+  margin: 0 !important; padding: 0 !important;
+  transform-origin: top center !important;
+  transform: translateX(-50%) var(--hand-fit, scale(1)) !important;
 }
-body.battle-immersive .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) .slots-container {
+body .battle-game-wrap .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) :is(.slots-container,.res-icon,.res-num) {
+  position: absolute !important;
+}
+body .battle-game-wrap .game-container .top-ui:has(#hand.reference-battle-hand.video-battle-hand) .slots-container {
   left: 112px !important; right: 5px !important; top: 4px !important; bottom: 4px !important;
   width: auto !important; height: auto !important;
 }
-body.battle-immersive .game-container #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
+body .battle-game-wrap .game-container #hand.reference-battle-hand.video-battle-hand {
+  width: 100% !important; grid-template-rows: minmax(0, 1fr) !important; gap: 0 !important;
+}
+body .battle-game-wrap .game-container #hand.reference-battle-hand.video-battle-hand .deck-slot.battle-hand-card:is(.filled,.locked) {
   width: 100% !important; height: auto !important; min-height: 0 !important;
   aspect-ratio: .88 !important; align-self: center !important;
 }
@@ -418,11 +427,12 @@ body .pvp-deck-editor-body .game-room.room-deck-ui-v3 #card-drawer .deck-drawer-
 
 body .battle-hand-tooltip {
   position: fixed; z-index: 2147483000; pointer-events: none;
-  width: max-content; max-width: min(370px,calc(100vw - 12px)); max-height: calc(100vh - 12px);
+  width: max-content; max-width: min(23.5em,calc(100vw - 12px)); max-height: calc(100vh - 12px);
   overflow: hidden; box-sizing: border-box; padding: 7px 10px;
   border: 1px solid rgba(222,226,215,.8); border-radius: 3px;
   background: rgba(5,10,8,.88); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
-  color: #e4e3dc; font: 16px/20px SimSun,'宋体',serif; text-align: left;
+  color: #e4e3dc; font: clamp(14px, min(1.1vw, 1.95vh), 24px)/1.3 SimSun,'宋体',serif; text-align: left;
+  overflow-wrap: anywhere;
 }
 body .battle-hand-tooltip .hand-tip-stat { color: #d6a316; }
 body .battle-hand-tooltip .hand-tip-bonus { color: #49bd36; margin-left: 4px; }

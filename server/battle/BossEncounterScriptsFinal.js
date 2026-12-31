@@ -1,13 +1,10 @@
 ﻿import { CoopBossBattle } from './CoopBossBattle.js';
-import { spawnScriptedBossUnit } from './BossSummonRules20260819.js';
-import { bossDeploymentColumn } from './BossDeployment.js';
+import { SCRIPTED_MINION_CAP, spawnScriptedBossUnit } from './BossSummonRules20260819.js';
+import { BOSS_GROUP_DELAY, bossDeploymentCell, bossDeploymentColumn, bossColumns, bossCellFree, isBossGuard } from './BossDeployment.js';
 import { getSkillEffect } from '../../src/core/SkillRegistry.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.bossEncounterScriptsFinal20261209');
 const SCRIPT_BOSS_IDS = new Set(['boss_dot', 'boss_gravo', 'boss_ice', 'boss_forest']);
-const HIGH_THREAT_IDS = new Set([28, 35, 39, 41, 43, 45, 51]);
-const GUARD_IDS = new Set([2, 11, 21]);
-const SINGLE_LIMIT_IDS = new Set([35, 39, 51]);
 
 const v = (id, extra = {}) => ({ id, ...extra });
 const single = (id, lane, extra = {}) => v(id, { layout: 'single', lane, ...extra });
@@ -20,14 +17,12 @@ const step = (spawns = [], skills = [], options = {}) => ({ spawns, skills, ...o
 const PHASE_SKILLS = Object.freeze({
   boss_dot: Object.freeze({ 50: [539, 538], 25: [538, 539] }),
   boss_gravo: Object.freeze({ 50: [533, 534], 25: [534, 533] }),
-  boss_ice: Object.freeze({ 50: [503, 535, 536], 25: [503, 535, 536] }),
+  boss_ice: Object.freeze({ 50: [503, 530, 535, 536], 25: [503, 530, 535, 536] }),
   boss_forest: Object.freeze({ 50: [537, 538, 537], 25: [537, 538, 537] }),
 });
 
 const SCRIPTS = Object.freeze({
   boss_dot: {
-    interval: 10,
-    firstDelay: 3,
     loopFrom: 0,
     timedEvents: [{ at: 20, kind: 'row-skill', skillId: 534, lane: 2 }],
     steps: [
@@ -62,8 +57,6 @@ const SCRIPTS = Object.freeze({
     ],
   },
   boss_gravo: {
-    interval: 10,
-    firstDelay: 3,
     loopFrom: 0,
     steps: [
       step([single(65, 1), single(64, 2)]),
@@ -88,20 +81,18 @@ const SCRIPTS = Object.freeze({
     ],
   },
   boss_ice: {
-    interval: 12,
-    firstDelay: 4,
     loopFrom: 4,
     steps: [
       step([column(21)]),
       step([column(18, { colN: 3 })]),
       step([single(54, 2)]),
-      step([], [535, 503]),
-      step([column(30, { colN: 4 })]),
-      step([single(35, 4, { colN: 5 })]),
+      step([], [535, 503, 530]),
+      step([column(30)], [], { formation: true }),
+      step([column(35)], [], { formation: true }),
       step([single(39, 1)], [536]),
       step([single(35, 2, { colN: 3 })]),
       step([column(73, { colN: 4 })]),
-      step([], [503, 535]),
+      step([], [503, 530, 535]),
       step([column(73, { colN: 3 })]),
       step([column(64, { colN: 4 })]),
       step([single(35, 0)]),
@@ -110,15 +101,13 @@ const SCRIPTS = Object.freeze({
     ],
   },
   boss_forest: {
-    interval: 12,
-    firstDelay: 4,
     loopFrom: 6,
     steps: [
       step([column(2, { colN: 1 })]),
       step([column(12)]),
       step([column(23)], [540]),
       step([column(27, { colN: 1 })]),
-      step([single(36, 0), single(36, 1)], [558], { delayAfter: 6 }),
+      step([single(36, 0), single(36, 1)], [558]),
       step([], [558]),
       step([column(14)], [538]),
       step([column(11)]),
@@ -149,20 +138,12 @@ function playerCount(battle) {
   return Math.max(1, Math.min(3, Array.isArray(battle?.members) ? battle.members.length : 1));
 }
 
-function playerMinionCap(count) {
-  return count >= 3 ? 36 : count === 2 ? 30 : 24;
-}
-
 function playerHpMult(count) {
   return count >= 3 ? 1.65 : count === 2 ? 1.35 : 1;
 }
 
 function playerMinionStatMult(count) {
   return 1 + (Math.max(1, count) - 1) * 0.05;
-}
-
-function playerIntervalMult(count) {
-  return count >= 3 ? 0.85 : count === 2 ? 0.90 : 1;
 }
 
 function scriptOf(battle) {
@@ -177,88 +158,28 @@ function activeCount(battle, cardId) {
   return battle.activeBossMinions().filter((unit) => Number(unit.cardId) === Number(cardId)).length;
 }
 
-function allowedBySpecialLimit(battle, cardId) {
+function allowedBySpecialLimit(battle, cardId, fullColumn) {
   const count = playerCount(battle);
   if ([39, 51].includes(Number(cardId)) && activeCount(battle, cardId) >= 1) return false;
-  if (Number(cardId) === 36 && activeCount(battle, cardId) >= 3) return false;
-  if (Number(cardId) === 32 && activeCount(battle, cardId) >= 2) return false;
+  if (Number(cardId) === 36 && activeCount(battle, cardId) >= (battle.difficulty === '困难' ? 5 : 3)) return false;
+  if (Number(cardId) === 32 && activeCount(battle, cardId) >= (battle.difficulty === '困难' ? 5 : 2)) return false;
   if (Number(cardId) === 35 && activeCount(battle, cardId) >= count) return false;
-  if ([43, 41].includes(Number(cardId)) && activeCount(battle, cardId) >= 2) return false;
+  if (!fullColumn && [43, 41].includes(Number(cardId)) && activeCount(battle, cardId) >= 2) return false;
   return true;
 }
 
-function cellOccupied(battle, lane, col) {
-  return [...(battle.engine?.units ?? []), ...(battle.pendingMinions ?? [])].some((unit) => {
-    if (unit?.alive === false) return false;
-    // 指挥官 BOSS 是基地占位，不占用普通战格，也不能阻挡小怪生成。
-    if (unit.bossCommanderOnly === true || unit.isBoss === true || unit.pvpBoss === true) return false;
-    return Math.round(Number(unit.lane)) === lane && Math.round(Number(unit.col)) === col;
-  });
-}
-
-/**
- * 脚本出怪也必须服从战格占用规则。
- * 指定格被占用时向敌方基地方向找空列；找不到就拒绝本次生成，绝不把两张卡叠进同一格。
- */
-function freeColumnFor(battle, lane, preferred, cardId = 0) {
-  const card = battle.db.getById(Number(cardId));
-  const movable = Number(card?.moveSpeed) > 0;
-  // 与 BattleEngine.placeEnemyUnit 保持一致：可移动单位不能从最前排 7/8 列出生。
-  const minCol = movable ? 9 : 7;
-  const maxCol = 11;
-  const safePreferred = Math.max(minCol, Math.min(maxCol, Math.round(Number(preferred) || 10)));
-  const candidates = [safePreferred];
-  for (let col = safePreferred + 1; col <= maxCol; col += 1) candidates.push(col);
-  for (let col = safePreferred - 1; col >= minCol; col -= 1) candidates.push(col);
-  for (const col of candidates) {
-    if (!cellOccupied(battle, lane, col)) return col;
-  }
-  return null;
-}
-
-function sharedColumnFor(battle, laneList, preferred, cardId = 0) {
-  const card = battle.db.getById(Number(cardId));
-  const movable = Number(card?.moveSpeed) > 0;
-  const minCol = movable ? 9 : 7;
-  const maxCol = 11;
-  const safePreferred = Math.max(minCol, Math.min(maxCol, Math.round(Number(preferred) || 10)));
-  const candidates = [];
-  if (GUARD_IDS.has(Number(cardId))) {
-    for (const col of [7, 8]) if (col >= minCol && col <= maxCol) candidates.push(col);
-    for (let col = 9; col <= 11; col += 1) candidates.push(col);
-  } else {
-    candidates.push(safePreferred);
-    for (let col = safePreferred + 1; col <= maxCol; col += 1) candidates.push(col);
-    for (let col = safePreferred - 1; col >= minCol; col -= 1) candidates.push(col);
-  }
-  for (const col of candidates) {
-    if (laneList.every((lane) => !cellOccupied(battle, lane, col))) return col;
-  }
-  return null;
+function sharedColumnFor(battle, lanes, cardId, preferred) {
+  const card = battle.db.getById(cardId);
+  return bossColumns(preferred ?? bossDeploymentColumn(card), card, battle)
+    .find(col => lanes.every(lane => bossCellFree(battle, lane, col)));
 }
 
 function columnFromN(n) {
-  return Math.max(7, Math.min(11, 12 - Math.max(1, Math.min(5, Number(n) || 1))));
+  return Math.max(9, Math.min(11, 12 - (Number(n) || 1)));
 }
 
-function guardColumnFor(battle, lane, preferred = 7) {
-  for (const candidate of [preferred, Math.min(11, preferred + 1)]) {
-    if (!cellOccupied(battle, lane, candidate)) return candidate;
-  }
-  return preferred;
-}
-
-function defaultColumnFor(cardId, battle, lane) {
-  const id = Number(cardId);
-  if (GUARD_IDS.has(id)) return guardColumnFor(battle, lane, 7);
-  const card = battle.db.getById(id);
-  return Math.max(7, Math.min(11, Number(bossDeploymentColumn(card)) || 10));
-}
-
-function resolveColumn(battle, cardId, lane, spec = {}) {
-  if (GUARD_IDS.has(Number(cardId))) return guardColumnFor(battle, lane, 7);
-  if (spec.colN != null) return columnFromN(spec.colN);
-  return defaultColumnFor(cardId, battle, lane);
+function resolveColumn(battle, cardId, spec) {
+  return spec.colN != null ? columnFromN(spec.colN) : bossDeploymentColumn(battle.db.getById(cardId));
 }
 
 function scaleScriptedUnit(unit, battle) {
@@ -275,16 +196,17 @@ function scaleScriptedUnit(unit, battle) {
 
 function spawnOne(battle, spec, cardId, lane, col, wave = 0) {
   if (!battle.bossUnit?.alive) return null;
-  if (battle.activeBossMinions().length >= playerMinionCap(playerCount(battle))) return null;
-  if (!allowedBySpecialLimit(battle, cardId)) return null;
-  const safeLane = Math.max(0, Math.min(4, Math.round(Number(lane) || 0)));
-  const requestedCol = Math.max(7, Math.min(11, Math.round(Number(col) || 7)));
-  const safeCol = freeColumnFor(battle, safeLane, requestedCol, cardId);
+  if (!spec.giantColumn && !allowedBySpecialLimit(battle, cardId, spec.fullColumn)) return null;
+  let safeLane = Math.max(0, Math.min(4, Math.round(Number(lane) || 0)));
+  let safeCol = spec.fixedColumn ? col : sharedColumnFor(battle, [safeLane], cardId, col);
   if (safeCol == null) {
-    battle.engine.pushLog?.(`[${battle.bossInfo?.name || 'BOSS'}]战格已满，跳过 ${battle.db.getById(cardId)?.name || cardId}`);
-    return null;
+    // 单卡的指定行堵住时，仍可从相同前后排的其他空格增援。
+    const cell = bossDeploymentCell(battle, battle.db.getById(cardId), safeLane);
+    if (!cell) return null;
+    safeLane = cell.lane;
+    safeCol = cell.col;
   }
-  const unit = spawnScriptedBossUnit(battle, cardId, safeLane, safeCol, wave, { forceSpecial: true });
+  const unit = spawnScriptedBossUnit(battle, cardId, safeLane, safeCol, wave, { forceSpecial: true, giantColumn: spec.giantColumn });
   return scaleScriptedUnit(unit, battle);
 }
 
@@ -309,23 +231,13 @@ function spawnSpec(battle, spec, wave) {
   const id = chooseId(spec);
   if (!Number.isInteger(id) || !battle.db.getById(id)) return;
   const count = Math.max(1, Math.floor(Number(spec.count) || 1));
-  const limit = HIGH_THREAT_IDS.has(id)
-    ? (playerCount(battle) >= 3 ? 5 : playerCount(battle) === 2 ? 3 : 2)
-    : 5;
 
   if (layout === 'column' || layout === 'lanes') {
     const laneList = (Array.isArray(spec.laneList) ? spec.laneList : [0, 1, 2, 3, 4])
       .map((lane) => Number(lane) || 0)
-      .slice(0, limit);
+      .slice(0, 5);
     if (!laneList.length) return;
-    const laneId = Array.isArray(spec.id) ? chooseId(spec) : id;
-    const preferred = GUARD_IDS.has(laneId) ? 7 : (spec.colN != null ? columnFromN(spec.colN) : defaultColumnFor(laneId, battle, laneList[0]));
-    const sharedCol = sharedColumnFor(battle, laneList, preferred, laneId);
-    if (sharedCol == null) {
-      battle.engine.pushLog?.(`[${battle.bossInfo?.name || 'BOSS'}]整列战格不足，跳过 ${battle.db.getById(laneId)?.name || laneId}`);
-      return;
-    }
-    for (const lane of laneList) spawnOne(battle, spec, laneId, lane, sharedCol, wave);
+    queueColumn(battle, busyState(battle), id, wave, laneList, resolveColumn(battle, id, spec));
     return;
   }
 
@@ -336,7 +248,7 @@ function spawnSpec(battle, spec, wave) {
     const startCol = Number(spec.colN) ? columnFromN(spec.colN) : 10;
     const amount = Math.min(5, count);
     for (let i = 0; i < amount; i += 1) {
-      spawnOne(battle, spec, id, lane, Math.max(7, startCol - i), wave);
+      spawnOne(battle, spec, id, lane, Math.max(9, startCol - i), wave);
     }
     return;
   }
@@ -348,7 +260,7 @@ function spawnSpec(battle, spec, wave) {
         : id;
       if (!allowedBySpecialLimit(battle, pick)) continue;
       const lane = Math.floor(Math.random() * 5);
-      const col = 7 + Math.floor(Math.random() * 5);
+      const col = 9 + Math.floor(Math.random() * 3);
       spawnOne(battle, spec, pick, lane, col, wave);
     }
     return;
@@ -356,12 +268,12 @@ function spawnSpec(battle, spec, wave) {
 
   if (spec.randomLanes && spec.randomLanes.length) {
     const lane = Number(spec.randomLanes[Math.floor(Math.random() * spec.randomLanes.length)]);
-    spawnOne(battle, spec, id, lane, resolveColumn(battle, id, lane, spec), wave);
+    spawnOne(battle, spec, id, lane, resolveColumn(battle, id, spec), wave);
     return;
   }
 
   const lane = Math.max(0, Math.min(4, Number(spec.lane) || 0));
-  spawnOne(battle, spec, id, lane, resolveColumn(battle, id, lane, spec), wave);
+  spawnOne(battle, spec, id, lane, resolveColumn(battle, id, spec), wave);
 }
 
 function castScriptedSkill(battle, skillId) {
@@ -418,7 +330,6 @@ function beginPhaseGroup(battle) {
   state.phaseIndex = 0;
   state.phaseNextAt = battle.engine.time + 1.2;
   state.phasePauseUntil = Number.POSITIVE_INFINITY;
-  state.pendingStepSkills = [];
   battle.bossSpecialTimer = 0;
   battle.pushLog?.(`[${battle.bossInfo.name}]进入${group.threshold}%血量技能阶段`);
   return true;
@@ -481,29 +392,105 @@ function tickTimedEvents(battle) {
   state.timedEvents = pending;
 }
 
-function nextScriptDelay(battle, currentStep, script) {
-  if (Number(currentStep?.delayAfter) > 0) return Number(currentStep.delayAfter);
-  return (Number(script.interval) || 10) * playerIntervalMult(playerCount(battle));
+
+const RESERVES = {
+  boss_dot: [12, 16, 31, 27],
+  boss_gravo: [23, 69, 64, 12],
+  boss_ice: [73, 64, 23, 31],
+  boss_forest: [27, 31, 45, 23],
+};
+function reserveId(battle, wave, lane = 0) {
+  const pool = RESERVES[battle.bossInfo.id];
+  return pool[(wave + lane) % pool.length];
+}
+
+// 优先整列，散占时逐路出兵。待出记录只保存尚未落地的名额，不按死亡数量补兵。
+function tryDeployColumn(battle, pending, filledLanes) {
+  if (battle.engine.time < pending.retryAt) return;
+  pending.retryAt = battle.engine.time + 0.5;
+  const { id, wave, lanes, preferred } = pending;
+  const card = battle.db.getById(id);
+  const guard = isBossGuard(card);
+  const fixed = !guard && Number(card.moveSpeed) <= 0;
+  const col = fixed ? null : sharedColumnFor(battle, lanes, id, preferred);
+  const spec = { fixedColumn: true, giantColumn: pending.giantColumn, fullColumn: pending.fullColumn };
+  pending.lanes = lanes.filter(lane => {
+    if (filledLanes?.has(lane) || battle.activeBossMinions().length >= SCRIPTED_MINION_CAP) return true;
+    const target = col ?? sharedColumnFor(battle, [lane], id, preferred);
+    if (target != null && spawnOne(battle, spec, id, lane, target, wave)) {
+      filledLanes?.add(lane);
+      return false;
+    }
+    // 保留移动阵列的原路线。固定单位无空格、或特殊单位已满时换机动兵，不能堵住后续批次。
+    if (target == null && !fixed && !guard) return true;
+    const alt = reserveId(battle, wave, lane);
+    const open = sharedColumnFor(battle, [lane], alt);
+    if (open == null) return true;
+    if (!spawnOne(battle, {fixedColumn:true}, alt, lane, open, wave)) return true;
+    filledLanes?.add(lane);
+    return false;
+  });
+}
+
+function queueColumn(battle, state, id, wave, lanes, preferred, giantColumn = false) {
+  // 每个出兵步骤独立保留未落地的路线，下一列不能覆盖上一列的缺口。
+  const pending = { id, wave, lanes, preferred, giantColumn, fullColumn: lanes.length === 5, retryAt: 0 };
+  tryDeployColumn(battle, pending);
+  if (pending.lanes.length) state.pendingColumns.set(wave, pending);
 }
 
 function executeScriptStep(battle, script, currentStep) {
   const wave = Number(battle.bossMinionWave || 0) + 1;
-  for (const spec of currentStep.spawns || []) spawnSpec(battle, spec, wave);
   const state = busyState(battle);
+  const specs = currentStep.spawns ?? [];
+  const before = battle.bossMinionCount;
+  const random = specs.find(spec => spec.layout === 'randomChoice');
+  if (currentStep.formation) {
+    const lead = specs[0].id;
+    queueColumn(battle, state, lead, wave, [0,1,2,3,4], undefined, lead === 35);
+  } else if (random) {
+    // 多特第二轮仍在炮手和双路面包机之间抽取。
+    spawnSpec(battle, random, wave);
+  } else if (state.looping || !specs.length) {
+    const lead = specs.length ? chooseId(specs[0]) : reserveId(battle,wave);
+    const routes = state.looping ? [0,1,2,3,4] : [0,2,4];
+    queueColumn(battle, state, lead, wave, routes);
+  } else {
+    for (const spec of specs) spawnSpec(battle, spec, wave);
+    if (battle.difficulty === '困难') {
+      for (const id of [36, 32]) {
+        const singles = specs.filter(spec => spec.layout === 'single' && spec.id === id);
+        if (singles.length !== 1) continue;
+        for (const offset of [2, 4]) {
+          spawnSpec(battle, single(id, (singles[0].lane + offset) % 5), wave);
+        }
+      }
+    }
+  }
+  // 整批未能落地时才用机动兵替代，正常波次不追加随行卡。
+  if (battle.bossMinionCount === before && (random || (!state.looping && specs.every(s => s.layout === 'single') && specs.length))) {
+    spawnOne(battle, {}, reserveId(battle,wave), wave%5, 9, wave);
+  }
   if (currentStep.skills?.length) {
     state.pendingStepSkills.push(...currentStep.skills.map((skillId) => ({ skillId: Number(skillId) })));
-    state.nextStepSkillAt = battle.engine.time;
+    if (state.pendingStepSkills.length === currentStep.skills.length) state.nextStepSkillAt = battle.engine.time;
   }
+  // 按本轮阵型计时。整列即使暂时只落地一只也不加速，困难模式扩为三只的单卡仍按组算。
+  const singleOnly = !state.looping && specs.length === 1 && specs[0].layout === 'single'
+    && battle.bossMinionCount - before === 1;
+  state.timer = singleOnly ? 2 : (BOSS_GROUP_DELAY[battle.difficulty] ?? BOSS_GROUP_DELAY.简单);
   battle.bossMinionWave = wave;
   state.index += 1;
-  if (state.index >= script.steps.length) state.index = Math.max(0, Number(script.loopFrom) || 0);
-  state.timer = nextScriptDelay(battle, currentStep, script);
+  if (state.index >= script.steps.length) {
+    state.looping = true;
+    state.index = Math.max(0, Number(script.loopFrom) || 0);
+  }
 }
 
 function createdState(battle, script) {
   return {
-    index: 0,
-    timer: Math.max(1, Number(script.firstDelay) || 3),
+    index: 0, looping: false, pendingColumns: new Map(),
+    timer: ({ 简单: 1.5, 普通: 1.3, 困难: 1.1 })[battle.difficulty] ?? 1.5,
     timedEvents: (script.timedEvents || []).map((event) => ({ ...event })),
     phaseGroups: [],
     phaseActive: false,
@@ -565,11 +552,20 @@ export function installBossEncounterScriptsFinal() {
     const script = scriptOf(this);
     if (!script) return originalTickBossMinions.call(this, dt);
     if (!this.bossUnit?.alive) return;
-    if (tickPhase(this)) return;
-    if (tickStepSkills(this)) return;
+    if (!tickPhase(this)) tickStepSkills(this);
     tickTimedEvents(this);
     const state = busyState(this);
     if (!state) return;
+    // 旧批次重试不重置下一波计时，也不阻塞后续技能和出兵。
+    if (state.pendingColumns.size && this.engine.time >= (state.nextRetryAt ?? 0)) {
+      const filledLanes = new Set();
+      state.nextRetryAt = this.engine.time + 0.5;
+      for (const [wave, pending] of state.pendingColumns) {
+        tryDeployColumn(this, pending, filledLanes);
+        if (!pending.lanes.length) state.pendingColumns.delete(wave);
+        if (filledLanes.size === 5) break;
+      }
+    }
     state.timer -= Math.max(0, Number(dt) || 0);
     if (state.timer > 1e-6) return;
     const currentStep = script.steps[state.index] || script.steps[0];

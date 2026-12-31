@@ -3,6 +3,9 @@ export const spriteStatusFilters = new WeakMap();
 const frames = new Map();
 const ids = new WeakMap();
 let nextId = 0;
+// A recycled rig canvas contains a new pose. Filtered copies of the previous
+// pose must not be reused, even though the canvas object is the same.
+export function invalidateSpriteSource(source) { ids.delete(source); }
 let bytes = 0;
 let hits = 0;
 let misses = 0;

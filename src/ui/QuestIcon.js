@@ -8,7 +8,12 @@ const FRAMES = [
   {name:'routine_type_5',x:225,y:1837,w:65,h:58,dx:9,dy:12},
   {name:'routine_type_6',x:240,y:1969,w:49,h:60,dx:17,dy:11},
 ];
-export function questIconMarkup(entry) {
+export function questIconMarkup(entry, cardDb) {
+  if (entry.mastery) {
+    const sprite = cardDb?.getById?.(entry.mastery)?.spriteRes;
+    const portrait = sprite ? '<img alt="" src="/sprites/cards/'+encodeURIComponent(sprite)+'.png">' : '';
+    return '<span class="quest-list-icon practice-portrait">'+portrait+'<small>'+entry.lesson+'/'+entry.lessonCount+'</small></span>';
+  }
   const index = [...String(entry.id)].reduce((sum,c)=>sum+c.charCodeAt(0),0) % FRAMES.length;
   const f=FRAMES[index];
   return `<span class="quest-list-icon" style="background-image:none" aria-hidden="true"><svg viewBox="0 0 83 82" width="100%" height="100%" style="display:block"><svg data-atlas-crop="${f.name}" x="${f.dx}" y="${f.dy}" width="${f.w}" height="${f.h}" viewBox="${f.x} ${f.y} ${f.w} ${f.h}" overflow="hidden"><image href="/atlas/modulesUI.png" width="1024" height="2048"/></svg></svg></span>`;

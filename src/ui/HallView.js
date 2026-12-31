@@ -76,7 +76,7 @@ export class HallView {
     this.page=Math.max(0,Math.min(this.page,pages-1));
     this.selected=Math.max(0,Math.min(this.selected,rows.length-1));
     const row=rows[this.selected], me=rows.findIndex(r=>guild?Number(r.guildId)===Number(this.data?.myGuildId):Number(r.userId)===Number(authStore.user?.id??authStore.user?.userId));
-    find('podium').innerHTML=`<div class="fame-stage"><i></i>${row&&!guild?referenceCharacterMarkup(row):''}</div>
+    find('podium').innerHTML=`<div class="fame-stage"><i></i>${row&&!guild?referenceCharacterMarkup(row, row.userId ?? null):''}</div>
       <div class="fame-name">${row?`第 ${this.selected+1} 名　<strong>${esc(row.nickname)}</strong>　${guild?number(row.memberCount)+' 人':'Lv.'+number(row.level)}`:'虚位以待'}</div>`;
     find('me').innerHTML=`<b>${guild?'我的公会':'我的排名'}</b><strong>${me<0?'暂未上榜':me+1}</strong><b>${labels[this.tab]}</b><strong>${me<0?'—':value(rows[me])}</strong>`;
     find('status').textContent=this.loading?'正在刷新…':this.error?'刷新失败':`${this.page+1} / ${pages}`;

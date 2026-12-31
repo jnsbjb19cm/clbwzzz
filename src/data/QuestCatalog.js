@@ -1,4 +1,6 @@
-import { balanceQuestReward, limitDailyPowderTotals, levelReward, CARD_EGG_IDS, QUEST_ITEM_IDS } from './QuestRewardBalance.js';
+﻿import { balanceQuestReward, limitDailyPowderTotals, levelReward, CARD_EGG_IDS, QUEST_ITEM_IDS } from './QuestRewardBalance.js';
+
+import { practiceQuests, fieldQuests } from './CardPractice.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -6,7 +8,7 @@ export const MAX_PLAYER_LEVEL = 50;
  * 2026-10-09：任务目录整体重写 —— 依据策划 txt《丛林保卫战主线支线任务》，
  * 主线 1~59（txt 里两条都写「58」，按确认拆成 58 挑战 / 59 击败）+ 支线 1~11。
  *
- * 奖励规则：txt 写明的金币/经验/道具/卡牌**精确发**（exactReward），
+ * 奖励规则：金币、道具和卡牌按规格发放，经验按规格基数与任务类别调整，
  * 没写的项回落到 QuestRewardBalance 的档位公式（见 balanceQuestReward）。
  */
 
@@ -93,8 +95,8 @@ const MAIN_ROWS = [
     materialKind: 'powder', rewardTier: 1,
     cards: ['跑鞋怪'], items: [['一级强化粉', 5]], gold: 40, exp: 260,
   }],
-  ['卡牌升星', 1, 'card_strengthen', {
-    desc: '完成一次卡牌强化升星。',
+  ['强化卡牌', 1, 'card_strengthen_attempt', {
+    desc: '强化卡牌 1 次，成功或失败都算。',
     rewardTier: 1,
     items: [['一级羊皮纸', 3], ['一级DNA', 2], ['一级宝石', 4]], gold: 500, exp: 400,
   }],
@@ -132,15 +134,11 @@ const MAIN_ROWS = [
     desc: '通关怪物线 2-1。',
     route: 1, adventureIndex: 5, rewardTier: 2, gold: 600, exp: 800,
   }],
-  ['强化不能停 II', 4, 'card_strengthen', {
-    desc: '强化成功 4 张卡牌。',
+  ['强化不能停 II', 4, 'card_strengthen_attempt', {
+    desc: '强化卡牌 4 次，成功或失败都算。',
     rewardTier: 2, gold: 800, exp: 90,
   }],
-  ['大转盘', 1, 'lucky_wheel', {
-    desc: '进行一次大转盘抽奖。',
-    story: '大转盘奥，一百块钱一次（假的）。谁玩谁合适。',
-    rewardTier: 2, gold: 200, exp: 300,
-  }],
+  null, // mq14 已移至支线 sq32，保留编号，避免旧存档错位。
   ['寒冷的椰子？', 1, 'adventure_attempt', {
     desc: '尝试通关植物线 2-1（没有通关也可以领取）。',
     route: 0, adventureIndex: 5, rewardTier: 2,
@@ -165,8 +163,8 @@ const MAIN_ROWS = [
     desc: '通关植物线 2-2。',
     route: 0, adventureIndex: 6, rewardTier: 2, gold: 600, exp: 230,
   }],
-  ['强化不能停 III', 10, 'card_strengthen', {
-    desc: '强化 10 次任意卡牌。',
+  ['强化不能停 III', 10, 'card_strengthen_attempt', {
+    desc: '强化任意卡牌 10 次，成功或失败都算。',
     rewardTier: 2, items: [['三级羊皮纸', 1]], exp: 300,
   }],
   ['冒失的铁匠', 5, 'monster_line_clear', {
@@ -222,8 +220,9 @@ const MAIN_ROWS = [
     story: '据情报，埃尔夫族派出了钻地大蒜进行突击 —— 它能从地面下钻出，然后「背刺」。用蘑菇怪可以有效防御它们。',
     route: 0, adventureIndex: 10, rewardTier: 3, exp: 1000,
   }],
-  ['结伴而行', 1, 'guild_join', {
-    desc: '加入或创建一个公会。',
+  ['结伴而行', 1, 'guild_request_sent', {
+    desc: '向任意公会提交 1 次申请，无需等待审批。',
+    story: '选一个感兴趣的公会，递上申请就好。已经有公会的伙伴也算完成。',
     rewardTier: 3, exp: 300,
   }],
   ['熊猫还是猫熊？', 1, 'adventure_complete', {
@@ -373,11 +372,21 @@ const MAIN_ROWS = [
   }],
 ];
 
+// 序幕结束后，两条线各自推进，穿插的制作、强化等任务归入所在路线。
+const mainId = n => 'mq' + String(n).padStart(2, '0');
+const mainTracks = [
+  { label: '植物线', steps: [10,15,16,17,18,19,20,27,28,29,30,31,34,35,36,38,40,42,45] },
+  { label: '怪物线', steps: [11,12,13,21,22,23,24,25,26,32,33,37,39,41,43,44,46,47,48] },
+];
 const MAIN_QUESTS = MAIN_ROWS.map((row, index) => {
+  if (!row) return null;
   const n = index + 1;
   const { items, cards, ...rest } = row[3] || {};
-  const id = `mq${String(n).padStart(2, '0')}`;
-  const prev = n > 1 ? `mq${String(n - 1).padStart(2, '0')}` : null;
+  const id = mainId(n);
+  const track = mainTracks.find(line => line.steps.includes(n));
+  let prev = n > 1 ? mainId(n - 1) : null;
+  if (track) prev = mainId(track.steps[track.steps.indexOf(n) - 1] ?? 9);
+  if (n === 49) prev = mainTracks.map(line => mainId(line.steps.at(-1)));
   return {
     id,
     name: row[0],
@@ -386,12 +395,13 @@ const MAIN_QUESTS = MAIN_ROWS.map((row, index) => {
     desc: rest.desc || row[0],
     chapter: rest.chapter || mainChapter(n),
     ...(prev ? { requires: prev } : {}),
+    ...(track ? { track: track.label } : {}),
     exactReward: true,
     ...rest,
     ...(items ? { items: items.map((e) => it(e[0], e[1])) } : {}),
     ...(cards ? { cards: cards.map((c) => (Array.isArray(c) ? card(c[0], c[1]) : card(c))) } : {}),
   };
-});
+}).filter(Boolean);
 
 // ==================== 支线 ====================
 /**
@@ -411,12 +421,13 @@ const LEVEL_TIER_GOLD_SIDE_ROWS = Object.entries(LEVEL_TIER_GOLD).map(([lv, gold
 ]));
 
 const SIDE_ROWS = [
-  ['强化不能停 I', 4, 'card_strengthen', {
-    desc: '强化 4 次卡牌。', requiresMain: 'mq01', rewardTier: 1,
+  ['强化不能停 I', 4, 'card_strengthen_attempt', {
+    desc: '累计强化卡牌 4 次，成功或失败都算。', requiresMain: 'mq01', rewardTier: 1,
+    cumulativeKey: 'totalStrengthenAttempts',
     items: [['金币礼盒', 1]], exp: 80,
   }],
   ['制造不能停 I', 2, 'card_craft', {
-    desc: '制造 2 次卡牌。', requiresMain: 'mq01', rewardTier: 1,
+    desc: '累计成功制造 2 张卡牌。', requiresMain: 'mq01', rewardTier: 1, cumulativeKey: 'totalCrafts',
     items: [['神秘的蛋I', 1]],
   }],
   ['经验之谈', 8, 'battle_complete', {
@@ -438,11 +449,13 @@ const SIDE_ROWS = [
     desc: '在世界频道发送一次信息。', requiresMain: 'mq07', rewardTier: 2,
     items: [['新手大礼包', 1]],
   }],
-  ['强化不能停 II', 12, 'card_strengthen', {
-    desc: '累计成功强化 12 次。', requiresMain: 'mq10', rewardTier: 3, gold: 660,
+  ['强化不能停 II', 12, 'card_strengthen_attempt', {
+    desc: '累计强化卡牌 12 次，成功或失败都算。', requiresMain: 'mq10', rewardTier: 3, gold: 660,
+    requires: 'sq1', cumulativeKey: 'totalStrengthenAttempts',
   }],
   ['制造不能停 II', 8, 'card_craft', {
     desc: '累计成功制造 8 张卡牌。', requiresMain: 'mq10', rewardTier: 3, gold: 660,
+    requires: 'sq2', cumulativeKey: 'totalCrafts',
   }],
   ['加工不能停', 6, 'material_combine', {
     desc: '累计完成 6 次材料加工。', requiresMain: 'mq10', materialKind: null, rewardTier: 3, gold: 660,
@@ -479,8 +492,8 @@ const SIDE_ROWS = [
   ['救护补给 · 稻草人', 5, 'battle_win', {
     desc: '获得5场战斗胜利，领取一张普通稻草人。', requiresMain: 'mq03', gold: 250, exp: 400, cards: [['稻草人', 2]],
   }],
-  ['扎稳阵脚 · 寒冰椰子', 6, 'card_strengthen', {
-    desc: '完成6次卡牌强化，领取一张普通寒冰椰子。', requiresMain: 'mq05', gold: 300, exp: 500, cards: [['寒冰椰子', 2]],
+  ['扎稳阵脚 · 寒冰椰子', 6, 'card_strengthen_attempt', {
+    desc: '强化卡牌 6 次（成败均可），领取一张普通寒冰椰子。', requiresMain: 'mq05', gold: 300, exp: 500, cards: [['寒冰椰子', 2]],
   }],
 ];
 
@@ -550,7 +563,83 @@ const SIDE_QUESTS = [
     };
   }),
   ...SIDE_MATERIAL_QUESTS,
+  {
+    id: 'sq32', name: '大转盘', chapter: '支线委托', goal: 1, event: 'lucky_wheel',
+    desc: '进行一次大转盘抽奖。', story: '大转盘奥一百块钱一次（假的）谁玩谁合适。',
+    requiresMain: 'mq01', cumulativeKey: 'totalWheelSpins', exactReward: true,
+    rewardTier: 2, gold: 200, exp: 300, honor: 8,
+  },
+  {
+    id: 'sq33', name: '三张牌的妙用', chapter: '战术演练', goal: 1, event: 'battle_variety',
+    desc: '单场只打出 1～3 种卡牌并获胜。同一种牌可以反复打出，没打出的牌不计。',
+    story: '大耳怪跟我打赌，说你只用三种牌肯定赢不了。看见它手边那袋花生了吗？赢了咱俩分！',
+    requiresMain: 'mq03', minDistinctCards: 1, maxDistinctCards: 3,
+    exactReward: true, gold: 300, exp: 0, items: [{ id: QUEST_ITEM_IDS.powder[1], count: 3 }],
+  },
+  {
+    id: 'sq34', name: '五路驰援', chapter: '战术演练', goal: 1, event: 'battle_lane_spread',
+    desc: '单场在至少 5 条路线上出牌并获胜。同一路线重复出牌只算 1 条。',
+    story: '五条小路都升起了求援的烟火！我刚跑到东边，西边的哨兵又吹响了号角。快帮我把援兵分派到各条路上吧！',
+    requiresMain: 'mq06', minLanes: 5,
+    exactReward: true, gold: 450, exp: 0, items: [{ id: QUEST_ITEM_IDS.parchment[2], count: 2 }],
+  },
+  {
+    id: 'sq35', name: '闪电接力', chapter: '战术演练', goal: 1, event: 'battle_variety',
+    desc: '单场打出至少 4 种不同的卡牌，并在开战后 120 秒内获胜。',
+    story: '大耳怪抱着沙漏来了，非要亲自计时。它刚把沙漏翻过来就喊了一声：“四位选手，一个都不能少！”快，让它见识一下咱们的配合！',
+    requiresMain: 'mq09', minDistinctCards: 4, maxDuration: 120,
+    exactReward: true, gold: 600, exp: 0, items: [{ id: QUEST_ITEM_IDS.charm[2], count: 1 }],
+  },
 ];
+
+// 各组固定起始编号，避免以后插入任务时挪动存档里的领奖键。工坊两组沿用原来的 I、II。
+const SIDE_RANKS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const SIDE_GOLD = [250, 450, 700, 850, 1000, 1200, 1450, 1700, 2000, 2500];
+function addSideSeries({ firstId, previous, name, goals, requiresMain, event, counter, describe, story, material }) {
+  goals.forEach((goal, i) => {
+    const rank = (previous ? 2 : 0) + i;
+    const tier = 1 + Math.floor(rank / 3);
+    SIDE_QUESTS.push({
+      id: `sq${firstId + i}`, name: `${name} ${SIDE_RANKS[rank]}`, chapter: '长期委托',
+      goal, event, ...counter, desc: describe(goal), story, requiresMain,
+      requires: i === 0 ? previous : `sq${firstId + i - 1}`,
+      exactReward: true, gold: SIDE_GOLD[rank], exp: 0, gem: 0, honor: 0,
+      items: [{ id: material[tier], count: rank === 9 ? 3 : 1 + rank % 3 }],
+    });
+  });
+}
+
+addSideSeries({
+  firstId: 36, previous: 'sq7', name: '强化不能停', goals: [25, 40, 60, 90, 130, 180, 250, 350],
+  requiresMain: 'mq10', event: 'card_strengthen_attempt', counter: { cumulativeKey: 'totalStrengthenAttempts' },
+  describe: n => `累计强化卡牌 ${n} 次，成功或失败都算。`,
+  story: '铁匠在炉边挂了块小黑板。每次开炉，他都要画上一笔，哪怕这次没能升星。',
+  material: QUEST_ITEM_IDS.charm,
+});
+addSideSeries({
+  firstId: 44, previous: 'sq8', name: '制造不能停', goals: [15, 25, 40, 60, 85, 115, 150, 200],
+  requiresMain: 'mq10', event: 'card_craft', counter: { cumulativeKey: 'totalCrafts' },
+  describe: n => `累计成功制造 ${n} 张卡牌。`,
+  story: '工坊的订单又堆满了桌子。去铁匠铺造卡吧，同一种卡牌做上好几张也算数。',
+  material: QUEST_ITEM_IDS.gem,
+});
+addSideSeries({
+  firstId: 52, name: '擂台常胜客', goals: [1, 3, 6, 10, 15, 25, 40, 60, 85, 120],
+  requiresMain: 'mq03', event: 'pvp_win', counter: { cumulativeKey: 'totalPvpWins' },
+  describe: n => `累计赢得 ${n} 场 PVP 对战。`,
+  story: '擂台边的松鼠把每场胜利都刻在木牌上。中途输一场也没关系，赢过的场次一直算数。',
+  material: QUEST_ITEM_IDS.dna,
+});
+addSideSeries({
+  firstId: 62, name: '集粉成山', goals: [10, 25, 50, 80, 120, 180, 250, 350, 450, 600],
+  requiresMain: 'mq01', event: 'item_gain',
+  counter: { itemId: QUEST_ITEM_IDS.powder[1], lifetimeItemId: QUEST_ITEM_IDS.powder[1], gainsOnly: true },
+  describe: n => `累计获得 ${n} 份一级强化粉。`,
+  story: '铁匠只看入库的账本，不收走你的粉末。拿去强化或加工都行，用掉的也算。',
+  material: QUEST_ITEM_IDS.parchment,
+});
+
+SIDE_QUESTS.push(...practiceQuests, ...fieldQuests);
 
 // ==================== 日常 / 周常 / 成就 / 挑战 ====================
 // 2026-10-09：本次只重写主线与支线；日常、周常、成就、挑战沿用原目录。
@@ -564,9 +653,9 @@ const DAILY_QUESTS=[
   q('dq2','每日操练','完成3场战斗。','',3,'battle_complete',{...R('daily',1,'adventure')}),
   q('dq3','小试身手','获得2场战斗胜利。','',2,'battle_win',{...R('daily',2,'adventure')}),
   q('dq4','清剿','击败20名敌对单位。','',20,'kill_enemy',{...R('daily',1,'adventure')}),
-  q('dq5','切磋琢磨','成功制作或强化1次。','',1,'card_upgrade',{...R('daily',2,'workshop')}),
+  q('dq5','切磋琢磨','成功造卡或尝试强化卡牌，共 1 次。','',1,'card_upgrade',{...R('daily',2,'workshop')}),
   q('dq6','多多益善','获得8件道具或材料。','',8,'item_gain',{...R('daily',1,'collection')}),
-  q('dq7','强化能手','强化卡牌1次。','',1,'card_strengthen',{...R('daily',5,null,{gold:400,gem:1,exp:80,items:[],exactReward:true})}),
+  q('dq7','强化能手','强化卡牌 1 次，成功或失败都算。','',1,'card_strengthen_attempt',{...R('daily',5,null,{gold:400,gem:1,exp:80,items:[],exactReward:true})}),
   q('dq8','技能演练','释放3次技能。','',3,'skill_cast',{...R('daily',2,null)}),
   q('dq9','商店常客','购买1次商品。','',1,'shop_buy',{...R('daily',2,null)}),
   q('dq10','转盘手气','参与1次大转盘。','',1,'lucky_wheel',{...R('daily',3,null)}),
@@ -586,7 +675,7 @@ const WEEKLY_QUESTS=[
   q('wq2','探索专家','本周完成12个野外冒险关卡。','',12,'adventure_complete',{...R('weekly',2,'adventure')}),
   q('wq3','常胜将军','本周获得10场胜利。','',10,'battle_win',{...R('weekly',3,'adventure')}),
   q('wq4','本周两百人斩','本周击败200名敌对单位。','',200,'kill_enemy',{...R('weekly',2,'adventure')}),
-  q('wq5','千锤百炼','本周成功制作或强化5次。','',5,'card_upgrade',{...R('weekly',3,'workshop')}),
+  q('wq5','千锤百炼','本周成功造卡或尝试强化卡牌，共 5 次。','',5,'card_upgrade',{...R('weekly',3,'workshop')}),
   q('wq6','迎战强敌','本周挑战任意BOSS 2次。','',2,'boss_challenge',{...R('weekly',2,'boss')}),
   q('wq7','技能连发','本周释放30次技能。','',30,'skill_cast',{...R('weekly',3,null)}),
   q('wq8','周常采购','本周购买5次商品。','',5,'shop_buy',{...R('weekly',3,null)}),
@@ -618,8 +707,8 @@ const ACHIEVEMENT_QUESTS=[
   q('aq15','十全十美','拥有10张卡牌。','',10,'card_total',{...R('achievement',1,null)}),
   q('aq16','双倍「十全十美」','拥有20张卡牌。','',20,'card_total',{...R('achievement',2,null)}),
   q('aq17','三十而立','拥有30张卡牌。','',30,'card_total',{...R('achievement',3,null,{items:[{id:CARD_EGG_IDS[3],count:1}]})}),
-  q('aq18','强化不能停 I','累计成功强化20次。','',20,'strengthen_total',{...R('achievement',2,null)}),
-  q('aq19','强化不能停 II','累计成功强化50次。','',50,'strengthen_total',{...R('achievement',4,null,{items:[{id:QUEST_ITEM_IDS.reverse,count:1}]})}),
+  q('aq18','强化不能停 I','累计强化卡牌 20 次，成功或失败都算。','',20,'strengthen_total',{...R('achievement',2,null)}),
+  q('aq19','强化不能停 II','累计强化卡牌 50 次，成功或失败都算。','',50,'strengthen_total',{...R('achievement',4,null,{items:[{id:QUEST_ITEM_IDS.reverse,count:1}]})}),
   q('aq20','初具规模','累计成功制作10张卡牌。','',10,'craft_total',{...R('achievement',2,null)}),
   q('aq21','炉火纯青','累计成功制作30张卡牌。','',30,'craft_total',{...R('achievement',4,null,{items:[{id:QUEST_ITEM_IDS.rerollQuality,count:1}]})}),
   q('aq22','所向披靡','累计击败4次BOSS。','',4,'boss_defeat_total',{...R('achievement',3,null,{items:[{id:CARD_EGG_IDS[3],count:1}]})}),

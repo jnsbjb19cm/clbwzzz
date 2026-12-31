@@ -108,6 +108,9 @@ export function installQuestRewardDatabaseAuthority20260908() {
     const button = root?.querySelector?.(`.quest-detail-claim[data-entry="${CSS.escape(questId)}"]`);
     if (button) button.disabled = true;
     try {
+      if (entry.mastery || entry.tactic) {
+        await authStore.api.put('/player/state/quest', {state:this.state});
+      }
       const data = await authStore.api.post('/player/quests/claim-reward', {
         category,
         questId,

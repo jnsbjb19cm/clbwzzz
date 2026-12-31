@@ -35,7 +35,7 @@ export function installTrainingBaseThreatFix20260905() {
   const previousGetEnemiesInLane = BattleEngine.prototype.getEnemiesInLane;
   BattleEngine.prototype.getEnemiesInLane = function getEnemiesInLaneWithTrainingBaseDefense20260905(unit, lane) {
     const found = previousGetEnemiesInLane.call(this, unit, lane);
-    if (!this.trainingMode || !unit?.alive) return found;
+    if (!this.trainingMode || !unit?.alive || unit.cardId === 129) return found;
 
     const reach = attackReach(unit);
     for (const target of baseThreatsBehind(this, unit, lane)) {

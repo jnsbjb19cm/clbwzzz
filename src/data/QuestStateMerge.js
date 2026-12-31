@@ -13,6 +13,19 @@ function mergeCounters(previous = {}, update = {}) {
   }
   return result;
 }
+// 兼容旧设备和云存档。旧主线完成记录也算作一次转盘，避免累计进度重算时归零。
+export function migrateWheelQuest(state) {
+  const claimed = state.mainClaimed?.includes('mq14');
+  if (!claimed && !state.mainProgress?.mq14) return state;
+  if (claimed) state.sideClaimed = [...new Set([...(state.sideClaimed || []), 'sq32'])];
+  state.mainClaimed = (state.mainClaimed || []).filter(id => id !== 'mq14');
+  state.mainProgress = {...state.mainProgress};
+  delete state.mainProgress.mq14;
+  state.sideProgress = {...state.sideProgress, sq32: 1};
+  state._extra = {...state._extra, totalWheelSpins: Math.max(1, Number(state._extra?.totalWheelSpins) || 0)};
+  return state;
+}
+
 
 export function mergeQuestState(previous = {}, update = {}, now = new Date()) {
   const result = { ...previous, ...update, _extra: mergeCounters(previous._extra, update._extra) };
@@ -34,5 +47,5 @@ export function mergeQuestState(previous = {}, update = {}, now = new Date()) {
       result[progress] = mergeCounters(a[progress], b[progress]);
     }
   }
-  return result;
+  return migrateWheelQuest(result);
 }

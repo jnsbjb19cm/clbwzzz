@@ -1,5 +1,6 @@
 import './RoomMatch.css';
 import { installPlayerMenu } from './PlayerSocial.js';
+import { doll, readOutfit } from './wardrobe/Looks.js';
 import {
   formatCraftCardName,
   resolveCraftQuality,
@@ -917,8 +918,11 @@ export class DeckSelectView {
       : member.offline ? '<span class="not-ready">已掉线</span>'
       : member.ready ? '<span class="ready-mark seat-ready">准备</span>' : '<span class="not-ready">未准备</span>';
     const avatar = !red && member.owner ? 1 : Math.abs(Number(member.id) || 0) % 20 + 1;
+    const portrait = this._roomState && Number(member.id) === Number(this._myId)
+      ? doll(readOutfit(member,member.id))
+      : `<img src="/sprites/cards/${avatar}.png" alt="" />`;
     slot.innerHTML = `
-      <div class="member-avatar"><img src="/sprites/cards/${avatar}.png" alt="" /><span class="member-lv"></span></div>
+      <div class="member-avatar">${portrait}<span class="member-lv"></span></div>
       <div class="member-info"><strong class="member-name"></strong>${state}</div>`;
     slot.querySelector('.member-name').textContent = member.name;
     slot.querySelector('.member-lv').textContent = 'Lv.' + member.lv;

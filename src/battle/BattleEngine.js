@@ -340,7 +340,21 @@ export class BattleEngine {
     return true;
   }
 
+  spearTargets(unit, lane) {
+    const direction = this.getMoveDir(unit);
+    let nearest = null;
+    for (const enemy of this.units) {
+      if (enemy.lane !== lane || enemy.isFlying?.() || !this.isValidEnemyTarget(unit, enemy)) continue;
+      const dist = (enemy.col - unit.col) * direction;
+      if (dist >= 0 && dist <= unit.range && (!nearest || dist < nearest.dist)) {
+        nearest = { unit: enemy, dist };
+      }
+    }
+    return nearest ? [nearest] : [];
+  }
+
   getEnemiesInLane(unit, lane) {
+    if (unit.cardId === 129) return this.spearTargets(unit, lane);
     const dir = this.getMoveDir(unit);
     const gridCol = this.getUnitGridCol(unit);
     const found = [];
@@ -1643,6 +1657,8 @@ export class BattleEngine {
     audio.playAttack(unit.cardId, unit);
 
     if (target._isBase) {
+      // 铁锤侏儒：打基地不计锤数，并视为换目标重置连击。
+      if (unit.cardId === 131) { unit._hammerTarget = null; unit._hammerHits = 0; }
       if (unit.isRanged()) {
         const traj = unit.isParabola() ? 'parabola' : 'straight';
         this.fireProjectile(unit, target, dmg, {
@@ -2441,6 +2457,7 @@ export class BattleEngine {
     pvpBossMinion = false,
     pvpOwnerUserId = null,
   } = {}) {
+    if (this.defenseCleanup && team === 'enemy') return null;
     const card = this.db.getById(cardId);
     if (!card) return null;
     let placeCol = col;
@@ -2698,6 +2715,29 @@ export class BattleEngine {
       vic.dots = vic.dots ?? [];
       vic.dots.push({ kind: 'burn', dps: traits.burnDps, until: t + traits.burnSec, every: 1 });
     }
+    // 长矛哥布林(129)：长矛贯穿命中的敌人会流血，3秒内每秒受到攻击力20%的伤害，最多叠2层。
+    if (traits.bleedRatio && vic.alive && !this.isDebuffImmune(vic)) {
+      const maxStacks = Math.max(1, Number(traits.bleedMaxStacks) || 1);
+      const bleedDps = Math.max(1, roundBattleAmount((Number(attacker.atk) || 0) * Number(traits.bleedRatio)));
+      const bleedSec = Math.max(0.5, Number(traits.bleedSec) || 3);
+      vic.dots = vic.dots ?? [];
+      const existing = vic.dots.find((dot) => dot.kind === 'bleed' && (Number(dot.until) || 0) > t);
+      if (existing) {
+        existing.stacks = Math.min(maxStacks, (Number(existing.stacks) || 1) + 1);
+        existing.dps = Math.min(bleedDps * maxStacks, Number(existing.dps || 0) + bleedDps);
+        existing.until = Math.max(Number(existing.until) || 0, t + bleedSec);
+        existing.nextAt = Math.min(Number(existing.nextAt) || t + 1, t + 1);
+      } else {
+        vic.dots.push({
+          kind: 'bleed',
+          dps: bleedDps,
+          until: t + bleedSec,
+          every: 1,
+          nextAt: t + 1,
+          stacks: 1,
+        });
+      }
+    }
     // 帶刀中尉：白光斩
     if (traits.whiteSlashChance && Math.random() < traits.whiteSlashChance && attacker.alive) {
       this.whiteSlashStrike(attacker, dealt);
@@ -2816,6 +2856,13 @@ export class BattleEngine {
           default:            return u.uid === primary.uid;
         }
       };
+      if (pat?.kind === 'single_bounce') {
+        const distance = u => dir * (Math.round(u.col) - ctr);
+        const next = es.filter(u => u.uid !== primary.uid && !u.neutral && !u.pvpNeutral
+          && u.team !== 'neutral' && u.lane === primary.lane && distance(u) > 0 && distance(u) <= pat.cells)
+          .sort((a,b) => dir * (a.col - b.col))[0];
+        return next ? [primary, next] : [primary];
+      }
       const v = es.filter(check);
       if (primary.alive && !v.some(u => u.uid === primary.uid)) v.unshift(primary);
       return v;
@@ -2908,9 +2955,55 @@ export class BattleEngine {
       victims = [primary];
     }
 
+    // 铁锤侏儒(131)：每第三锤重砸地面，主目标额外受伤并眩晕，周围3×3内其他敌人受60%伤害。
+    if (attacker.cardId === 131) {
+      const hammer = getCardTraits(131) || {};
+      const hits = attacker._hammerTarget === primary.uid ? (Number(attacker._hammerHits) || 0) + 1 : 1;
+      attacker._hammerTarget = primary.uid;
+      attacker._hammerHits = hits % 3;
+      if (hits !== 3) {
+        if (primary.alive) this.applyCardHit(attacker, primary, damage, { ranged: false, splash: false });
+        return;
+      }
+      const bonus = Math.max(0, Number(hammer.hammerThirdDamageBonus) || 0);
+      const primaryDamage = roundBattleAmount(damage * (1 + bonus));
+      this.applyCardHit(attacker, primary, primaryDamage, { ranged: false, splash: false });
+      if (primary.alive && !this.isDebuffImmune(primary)) {
+        const stunSec = Math.max(0, Number(hammer.hammerThirdStunSec) || 0);
+        if (stunSec > 0) {
+          primary.stunnedUntil = Math.max(primary.stunnedUntil || 0, this.time + stunSec);
+          this.pushLog?.(`[${attacker.name}]第三锤震地：${primary.name} 眩晕 ${stunSec} 秒`);
+        }
+      }
+      const radius = Math.max(0, Math.round(Number(hammer.hammerThirdSplashRadius) || 0));
+      const splashFactor = Math.max(0, Number(hammer.hammerThirdSplashFactor) || 0);
+      if (radius > 0 && splashFactor > 0) {
+        const splashDamage = roundBattleAmount(damage * splashFactor);
+        for (const vic of this.units) {
+          if (!vic || !vic.alive || vic.uid === primary.uid) continue;
+          if (Math.abs(Number(vic.lane) - Number(primary.lane)) > radius) continue;
+          if (Math.abs(Math.round(Number(vic.col)) - Math.round(Number(primary.col))) > radius) continue;
+          if (!this.isValidEnemyTarget(attacker, vic)) continue;
+          this.spawnImpactFx(vic.lane, vic.col, splashDamage, attacker.res);
+          this.applyCardHit(attacker, vic, splashDamage, { ranged: false, splash: true });
+        }
+      }
+      return;
+    }
+
+    const secondaryFactor = attacker.cardId === 129 && Number.isFinite(Number(pat?.splashFactor))
+      ? Number(pat.splashFactor)
+      : 1;
+    let hitCount = 0;
     for (const vic of victims) {
       if (!this.isValidEnemyTarget(attacker, vic)) continue;
-      this.applyCardHit(attacker, vic, damage, { ranged: false, splash: vic.uid !== primary.uid });
+      const isPrimary = vic.uid === primary.uid;
+      const victimDamage = isPrimary ? damage : roundBattleAmount(damage * secondaryFactor);
+      this.applyCardHit(attacker, vic, victimDamage, { ranged: false, splash: !isPrimary });
+      hitCount += 1;
+    }
+    if (attacker.cardId === 129 && hitCount > 1) {
+      this.pushLog?.(`[${attacker.name}]长矛贯穿命中 ${hitCount} 个目标`);
     }
   }
 

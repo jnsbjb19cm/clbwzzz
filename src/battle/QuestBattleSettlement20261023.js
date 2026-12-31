@@ -22,11 +22,12 @@ export function ensureQuestBattleSettlement(view) {
 }
 
 /** 记一次出牌（只记账，结算时才发任务事件）。 */
-export function recordCardUseForQuest(view, cardId) {
+export function recordCardUseForQuest(view, cardId, lane) {
   const id = Math.floor(Number(cardId));
   if (!Number.isInteger(id) || id <= 0) return false;
   const stats = ensureQuestBattleSettlement(view);
   stats.cardUses.set(id, (stats.cardUses.get(id) || 0) + 1);
+  (stats.plays ??= []).push({ id, lane: Number(lane) });
   stats.cardIds?.add?.(id);
   return true;
 }

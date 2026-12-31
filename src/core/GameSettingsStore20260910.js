@@ -15,6 +15,7 @@ export const GAME_SETTINGS_DEFAULTS = Object.freeze({
   /** 2026-11-30（用户要求）：主城水流/猫头鹰等大厅动态动画**默认开启**（始终播放）。
    *  仍可在设置里改成「跟随系统动画设置」或「静止」；已选「静止」的老玩家不受影响。 */
   cityRiverMotion: 'play',
+  lootMotion: 'play',
   levelUpMotion: 'system',
   smithyStarReveal: true,
   /** 全屏技能特效大小（1 = 铺满整个画布）。0.72 与代码默认值一致。 */
@@ -63,7 +64,7 @@ function clampFxScale(value) {
 }
 
 function normalize(key, value) {
-  if (key === 'cityRiverMotion') return ['system', 'play', 'still'].includes(value) ? value : 'play';
+  if (key === 'cityRiverMotion' || key === 'lootMotion') return ['system', 'play', 'still'].includes(value) ? value : 'play';
   if (key === 'levelUpMotion') return ['system', 'full', 'soft'].includes(value) ? value : 'system';
   if (key === 'coconutSpriteMode') return 'legacy';
   if (key === 'fullscreenFxScale') return clampFxScale(value);

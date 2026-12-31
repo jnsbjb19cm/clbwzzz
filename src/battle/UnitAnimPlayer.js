@@ -6,6 +6,7 @@ import { presentationFrame } from './UnitFramePresentation.js';
 import { unitAnimationSpeed } from './BattleConfig.js';
 import { CORN_VIDEO_ANIMATION } from './CornVideoAnimation.js';
 import { FROST_VIDEO_ANIMATION } from './FrostVideoAnimation.js';
+import { createFrostRig, frostFrameSource } from './FrostMageRig.js';
 /** loadAnimPack 完成后立即可用，避免 preload 判定过严导致 ready 为空 */
 const resolvedPacks = new Map();
 let skipAnimRes = null;
@@ -83,7 +84,7 @@ const ANIM_CACHE_BUST = '20260826a';
 // 31/57 已重新烘焙黑色面部细节，JSON 与 PNG 必须同时避开修复前的缓存。
 const DARK_FEATURE_ANIM_CACHE_BUST = '20260909-dark-features';
 function animationCacheVersion(res) {
-  if (String(res) === '77') return '20261124-frost-pages';
+  if (String(res) === '77') return 'frost-anna-v8';
   if (String(res) === '70') return '20261123-hd-video';
   if (String(res) === '88') return '20261026-ice-shield-death';
   if (String(res) === '75') return '20261209-dott-foot-anchor';
@@ -221,6 +222,7 @@ function ensureDeferredMainSheet(pack, res) {
 }
 
 function frameSource(pack, state, frameIndex, res) {
+  if (pack.rig) return frostFrameSource(pack, state, frameIndex);
   const stateSheet = pack?.stateSheets?.[state];
   if (stateSheet?.sheet) {
     const frame = stateSheet.frames[frameIndex] ?? stateSheet.frames.at(-1);
@@ -258,6 +260,16 @@ async function loadAnimPack(res) {
     try {
       const meta = await loadSharedAssetJson(animUrl(key));
       if (!meta) return null;
+      if (key === '77' && meta.source === 'frost-rig60') {
+        const asset = suffix => '/sprites/unit_anim/77_' + suffix + '?v=' + animationCacheVersion(key);
+        const [sheet, skeleton, atlas] = await Promise.all([
+          loadImage(asset('tex.png')), loadSharedAssetJson(asset('ske.json')), loadSharedAssetJson(asset('tex.json')),
+        ]);
+        if (!sheet || !skeleton || !atlas) return null;
+        const pack = { meta, sheet, rig: createFrostRig(skeleton, atlas), deferredMain: false };
+        resolvedPacks.set(key, pack);
+        return pack;
+      }
       // Some supplied animations use one original sheet per state. Load both
       // before publishing the pack so the first attack cannot show idle pixels.
       if (meta.stateSheets) {

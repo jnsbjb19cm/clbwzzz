@@ -28,6 +28,8 @@ const SIGNATURE_PROFILES = new Map([
   [77, 'ice'],        // 极寒大法师
   [84, 'ice'],        // 冰霜射手
   [90, 'fire'],       // 火图腾
+  [129, 'area'],      // 长矛哥布林：长矛贯穿
+  [131, 'lightning'], // 铁锤侏儒：第三锤震地眩晕
   [63, 'poison'],     // 毒系单位
   [75, 'poison'],
   [97, 'drain'],      // 嗜血/吸血系

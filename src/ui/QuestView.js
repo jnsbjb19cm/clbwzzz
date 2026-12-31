@@ -1,5 +1,5 @@
 import './QuestBook.css';
-import { mergeQuestState } from '../data/QuestStateMerge.js';
+import { mergeQuestState, migrateWheelQuest } from '../data/QuestStateMerge.js';
 import { itemIconMarkup } from './ItemIcon.js';
 import { questIconMarkup, questExperienceIconMarkup } from './QuestIcon.js';
 import { authStore } from '../core/AuthStore.js';
@@ -11,8 +11,9 @@ import { InventoryStore } from '../core/ItemDatabase.js';
 import { CardInventoryStore } from '../core/CardInventoryStore.js';
 import { BattleView } from './BattleView.js';
 import { questPeriodKey } from '../data/QuestPeriods.js';
+import { guildOrders } from '../data/GuildOrders.js';
 import { markBossCleared } from '../core/BossProgress.js';
-import { dataCount, progressDelta, requirementsMet, cumulativeProgress, syncCumulativeProgress, visibleQuests, backfillQuestProgressFromHistory } from '../battle/QuestProgressRules.js';
+import { dataCount, progressDelta, requirementIds, questComplete, requirementsMet, cumulativeProgress, syncCumulativeProgress, visibleQuests, backfillQuestProgressFromHistory } from '../battle/QuestProgressRules.js';
 import { MAX_PLAYER_LEVEL, QUEST_GROUPS, ACHIEVEMENT_QUESTS, CATEGORIES, LEVEL_REWARDS } from '../data/QuestCatalog.js';
 
 const STORAGE_KEY = 'clbwz_quest_v12';
@@ -27,7 +28,7 @@ function defaultState(){
     challengeProgress:{},challengeClaimed:[],levelClaimed:[],
     _extra:{totalKills:0,totalBattles:0,totalBattleWins:0,totalAdventures:0,totalUpgrades:0,totalStrengthens:0,totalCrafts:0,totalMaterialCombines:0,totalItems:0,totalItemGains:0,totalBossChallenges:0,totalBossDefeats:0,totalNoDeath:0,totalPvpBattles:0,totalPvpWins:0,totalCoopBattles:0,totalQuests:0,totalGold:0,totalHonor:0,loginDays:0,
       // 2026-10-09：新任务目录用到的长期统计（教程/技能/购买/转盘/挂机/公会/世界频道/好友/指定卡击杀与获取使用/区域到访）。
-      totalStrengthenAttempts:0,totalSkillCasts:0,totalSkillLearns:0,totalShopBuys:0,totalWheelSpins:0,totalFriendAdds:0,totalWorldChats:0,totalGuildJoins:0,totalTutorials:0,totalPlayMinutes:0,totalAdventureAttempts:0,
+      totalStrengthenAttempts:0,totalSkillCasts:0,totalSkillLearns:0,totalShopBuys:0,totalWheelSpins:0,totalFriendAdds:0,totalWorldChats:0,totalGuildJoins:0,totalGuildRequests:0,totalTutorials:0,totalPlayMinutes:0,totalAdventureAttempts:0,
       questBackfillV13:false,
       itemGainsById:{},bossChallengesById:{},bossDefeatsById:{},adventureClears:{},cardKillsById:{},cardObtainsById:{},cardUsesById:{},areasVisited:{}},
   };
@@ -39,11 +40,13 @@ function normalizeState(state){
   for(const key of ['dailyProgress','weeklyProgress','mainProgress','sideProgress','achievementProgress','challengeProgress'])r[key]=r[key]??{};
   for(const key of ['dailyClaimed','weeklyClaimed','mainClaimed','sideClaimed','achievementClaimed','challengeClaimed'])r[key]=Array.isArray(r[key])?r[key]:[];
   r.levelClaimed=Array.isArray(r.levelClaimed)?r.levelClaimed:(r.planClaimed??[]);
+  const legacyStrengthens = r._extra?.totalStrengthenAttempts == null;
   r._extra={...defaultState()._extra,...(r._extra??{})};
+  if(legacyStrengthens)r._extra.totalStrengthenAttempts=Number(r._extra.totalStrengthens)||0;
   for(const mapKey of ['itemGainsById','bossChallengesById','bossDefeatsById','adventureClears','cardKillsById','cardObtainsById','cardUsesById','areasVisited']){
     r._extra[mapKey]={...(r._extra[mapKey]??{})};
   }
-  return r;
+  return migrateWheelQuest(r);
 }
 function migrateLegacyState(rawState){
   const old=normalizeState(rawState);
@@ -211,12 +214,17 @@ export class QuestView{
     const state=loadState();
     let changed=false;
     const completed=[];
+    for(const order of guildOrders){
+      if(order.event!==event)continue;
+      const delta=progressDelta(order,event,data);
+      if(delta)state.dailyProgress[order.id]=Math.min(order.goal,(state.dailyProgress[order.id]||0)+delta);
+    }
     const extra=state._extra||{};
     // 2026-10-23：升级事件把最新等级同步给任务系统（主线「升至10级」/支线等级成长补给/等级成就
     // 之前只有打开任务面板才会更新 _lastPlayerLevel，导致升级后任务徽章要等面板刷新才亮）。
     if(event==='level'){
       const level=Math.max(1,Math.min(MAX_PLAYER_LEVEL,Math.floor(Number(data?.level)||0)));
-      if(level>Number(state._lastPlayerLevel||0)){state._lastPlayerLevel=level;changed=true;}
+      if(level!==Number(state._lastPlayerLevel||0)){state._lastPlayerLevel=level;changed=true;}
     }
     if(event==='kill_enemy')extra.totalKills=(extra.totalKills||0)+dataCount(data);
     if(event==='battle_complete')extra.totalBattles=(extra.totalBattles||0)+dataCount(data);
@@ -234,7 +242,7 @@ export class QuestView{
       }
       if(data?.final)extra.adventureClears.final=1;
     }
-    if(event==='card_craft'||event==='card_strengthen'||event==='card_upgrade')extra.totalUpgrades=(extra.totalUpgrades||0)+dataCount(data);
+    if(event==='card_craft'||event==='card_strengthen_attempt'||event==='card_upgrade')extra.totalUpgrades=(extra.totalUpgrades||0)+dataCount(data);
     if(event==='card_strengthen')extra.totalStrengthens=(extra.totalStrengthens||0)+dataCount(data);
     if(event==='card_craft')extra.totalCrafts=(extra.totalCrafts||0)+dataCount(data);
     if(event==='material_combine')extra.totalMaterialCombines=(extra.totalMaterialCombines||0)+dataCount(data);
@@ -266,6 +274,7 @@ export class QuestView{
     if(event==='friend_add')extra.totalFriendAdds=(extra.totalFriendAdds||0)+dataCount(data);
     if(event==='friend_request_sent')extra.totalFriendRequests=(extra.totalFriendRequests||0)+dataCount(data);
     if(event==='world_chat')extra.totalWorldChats=(extra.totalWorldChats||0)+dataCount(data);
+    if(event==='guild_request_sent')extra.totalGuildRequests=1;
     if(event==='guild_join')extra.totalGuildJoins=(extra.totalGuildJoins||0)+dataCount(data);
     if(event==='tutorial_complete')extra.totalTutorials=(extra.totalTutorials||0)+dataCount(data);
     if(event==='adventure_attempt')extra.totalAdventureAttempts=(extra.totalAdventureAttempts||0)+dataCount(data);
@@ -295,7 +304,7 @@ export class QuestView{
       else if(quest.event==='item_id_total')ach[quest.id]=Math.min(quest.goal,extra.itemGainsById?.[String(quest.itemId)]||0);
       else if(quest.event==='battle_total')ach[quest.id]=Math.min(quest.goal,extra.totalBattles||0);
       else if(quest.event==='adventure_total')ach[quest.id]=Math.min(quest.goal,extra.totalAdventures||0);
-      else if(quest.event==='strengthen_total')ach[quest.id]=Math.min(quest.goal,extra.totalStrengthens||0);
+      else if(quest.event==='strengthen_total')ach[quest.id]=Math.min(quest.goal,Math.max(extra.totalStrengthenAttempts||0,extra.totalStrengthens||0));
       else if(quest.event==='item_total')ach[quest.id]=Math.min(quest.goal,extra.totalItems||0);
       else if(quest.event==='item_gain_total')ach[quest.id]=Math.min(quest.goal,extra.totalItemGains||0);
       else if(quest.event==='achieve_total')ach[quest.id]=ACHIEVEMENT_QUESTS.filter((x)=>x.id!==quest.id&&state.achievementClaimed.includes(x.id)).length;
@@ -306,9 +315,11 @@ export class QuestView{
       if(cat==='achievement')continue;
       const pk=cat+'Progress',ck=cat+'Claimed';
       state[pk]=state[pk]??{};state[ck]=state[ck]??[];
+      // 同一场胜利只能推进每张卡当前开放的一档。
+      const beforeBattle=cat==='side' && event==='battle_win' ? {...state,sideProgress:{...state.sideProgress}} : state;
       for(const quest of quests){
         if(state[ck].includes(quest.id))continue;
-        if(!requirementsMet(state,cat,quest))continue;
+        if(!requirementsMet(quest.mastery ? beforeBattle : state,cat,quest))continue;
         const before=state[pk][quest.id]||0;
         let after=before;
         if(quest.event==='fair_stamp' && event==='fair_stamp'){
@@ -413,12 +424,13 @@ export class QuestView{
     if(this.category==='level')return LEVEL_REWARDS;
     const raw=QUEST_GROUPS[this.category]||[];
     if(['daily','weekly','achievement','challenge'].includes(this.category))return raw;
-    return visibleQuests(this.category,this.state,raw);
+    const entries=visibleQuests(this.category,this.state,raw);
+    return this.category==='side' && this.practiceOnly ? entries.filter(q=>q.mastery) : entries;
   }
   static claimableRewardCount(playerLevel = 1) {
     const state = loadState();
     const level = Math.max(1, Math.floor(Number(playerLevel) || 1));
-    if (level > Number(state._lastPlayerLevel || 0)) state._lastPlayerLevel = level;
+    state._lastPlayerLevel = level;
     syncCumulativeProgress(state, ownedItemCount);
     let count = 0;
     for (const [category, quests] of Object.entries(QUEST_GROUPS)) {
@@ -437,9 +449,7 @@ export class QuestView{
     const state = loadState();
     // 2026-10-23：徽章轮询时也把玩家等级同步进来，避免升级后要打开任务面板才刷新等级类任务。
     const level = Math.max(1, Math.floor(Number(playerLevel) || 1));
-    if (level > Number(state._lastPlayerLevel || 0)) {
-      state._lastPlayerLevel = level;
-    }
+    state._lastPlayerLevel = level;
     syncCumulativeProgress(state, ownedItemCount);
     // 主城「任务」角标只反映普通任务是否完成可领；等级奖励有独立的等级页，
     // 不能因为一批未领取的等级奖励让角标永久亮着。
@@ -458,7 +468,18 @@ export class QuestView{
       const progress=this.state.achievementProgress?.[entry.id]||0;return{progress,goal:entry.goal,claimed:this.state.achievementClaimed?.includes(entry.id),ready:progress>=entry.goal};
     }
     const pk=this.category+'Progress',ck=this.category+'Claimed',progress=(this.state[pk]||{})[entry.id]||0;
-    return{progress,goal:entry.goal,claimed:(this.state[ck]||[]).includes(entry.id),ready:progress>=entry.goal};
+    const claimed=(this.state[ck]||[]).includes(entry.id);
+    let prerequisite='';
+    if(this.category==='challenge' && !claimed && !requirementsMet(this.state,this.category,entry)){
+      for(const [group,ids] of [['main',entry.requiresMain],['challenge',entry.requires]]){
+        const missing=requirementIds(ids).find(id=>!questComplete(this.state,group,id));
+        if(!missing)continue;
+        const name=QUEST_GROUPS[group].find(q=>q.id===missing)?.name || missing;
+        prerequisite=(group==='main'?'主线':'挑战')+'「'+name+'」';
+        break;
+      }
+    }
+    return{progress,goal:entry.goal,claimed,prerequisite,ready:!prerequisite&&progress>=entry.goal};
   }
   selectedEntry(entries){
     const sid=this.selected[this.category];let entry=entries.find((x)=>String(x.id)===String(sid));
@@ -472,6 +493,7 @@ export class QuestView{
       try{clearedIds.push(...(JSON.parse(localStorage.getItem('clbwz_worldmap_v1')||'{}').stageClaimed||[]));}catch{}
     }
     reconcileAdventureQuestClears(this.state,this.cardDb?.stages,clearedIds);
+    this.state._lastPlayerLevel=this.player.level||1;
     syncCumulativeProgress(this.state,ownedItemCount);
     saveState(this.state);
     const extra=this.state._extra||{};
@@ -493,12 +515,12 @@ export class QuestView{
       if(quest.event==='item_id_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,extra.itemGainsById?.[String(quest.itemId)]||0);
       if(quest.event==='battle_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,extra.totalBattles||0);
       if(quest.event==='adventure_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,extra.totalAdventures||0);
-      if(quest.event==='strengthen_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,extra.totalStrengthens||0);
+      if(quest.event==='strengthen_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,Math.max(extra.totalStrengthenAttempts||0,extra.totalStrengthens||0));
       if(quest.event==='item_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,extra.totalItems||0);
       if(quest.event==='item_gain_total')this.state.achievementProgress[quest.id]=Math.min(quest.goal,extra.totalItemGains||0);
       if(quest.event==='achieve_total')this.state.achievementProgress[quest.id]=ACHIEVEMENT_QUESTS.filter((x)=>x.id!==quest.id&&this.state.achievementClaimed.includes(x.id)).length;
     }
-    this.state._lastPlayerLevel=this.player.level||1;this.state._lastCardCount=this.cardInventory?.getUsedCount?.()||0;saveState(this.state);
+    this.state._lastCardCount=this.cardInventory?.getUsedCount?.()||0;saveState(this.state);
 
     const entries=[...this.entries()].sort((a,b)=>{const sa=this.stateFor(a),sb=this.stateFor(b);return Number(sa.claimed)-Number(sb.claimed)||Number(sb.ready)-Number(sa.ready);});
     const selected=this.selectedEntry(entries),cat=CATEGORIES.find((c)=>c.id===this.category);
@@ -509,7 +531,7 @@ export class QuestView{
     const renderItem = entry => {
       const state = this.stateFor(entry);
       const isSelected = String(entry.id) === String(selected?.id);
-      const status = state.claimed ? '已领取' : state.ready ? '可领取' : state.progress+' / '+state.goal;
+      const status = state.claimed ? '已领取' : state.ready ? '可领取' : (state.prerequisite?'待解锁 · ':'')+state.progress+' / '+state.goal;
       const icons = ['gold','gem','honor','exp'].filter(k => entry[k]).map(rewardIcon);
       for (const it of (entry.items || []).slice(0,3)) icons.push(itemIconMarkup(it.id, 24));
       for (const raw of (entry.cards || []).slice(0,2)) {
@@ -517,12 +539,25 @@ export class QuestView{
         if (card?.spriteRes) icons.push(`<img src="/sprites/cards/${escaped(card.spriteRes)}.png" alt="" loading="lazy">`);
       }
       return `<button type="button" class="quest-list-item${isSelected?' selected':''}${state.claimed?' claimed':''}" data-entry="${entry.id}" aria-pressed="${isSelected}">
-        ${questIconMarkup(entry)}<span class="quest-list-copy"><strong title="${escaped(entry.name)}">${escaped(entry.name)}</strong>
+        ${questIconMarkup(entry, this.cardDb)}<span class="quest-list-copy"><strong title="${escaped(entry.name)}">${entry.track ? '<small class="quest-route-tag" data-route="'+escaped(entry.track)+'">'+escaped(entry.track)+'</small>' : ''}${escaped(entry.name)}</strong>
         <span class="quest-prizes"><span aria-hidden="true">${icons.slice(0,5).join('')}</span>
         <em class="quest-list-state ${state.claimed?'claimed':state.ready?'ready':''}">${status}</em></span></span></button>`;
     };
     const completed=entries.filter((e)=>this.stateFor(e).claimed),list=root.querySelector('#quest-list');
     list.innerHTML=active.map(renderItem).join('')+(completed.length?'<div class="quest-list-section-sep">已完成</div>'+completed.map(renderItem).join(''):'');
+    if(this.category==='side'){
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='practice-filter';
+      toggle.textContent=this.practiceOnly?'‹ 全部支线':'卡牌熟练度 ›';
+      toggle.onclick=()=>{
+        this.practiceOnly=!this.practiceOnly;
+        this.selected.side=null;
+        list.scrollTop=0;
+        this.renderContent(root);
+      };
+      list.prepend(toggle);
+    }
     list.querySelectorAll('.quest-list-item').forEach((b)=>b.addEventListener('click',()=>{audio.playSfx('click');this.selected[this.category]=b.dataset.entry;this.renderContent(root);}));
     const fillers = Math.max(0, 6 - entries.length - Number(completed.length > 0));
     list.insertAdjacentHTML('beforeend', '<div class="quest-blank" aria-hidden="true"></div>'.repeat(fillers));
@@ -541,13 +576,14 @@ export class QuestView{
 
   renderDetail(root,entry){
     const detail=root.querySelector('#quest-detail');if(!entry){detail.innerHTML='<div class="quest-parchment-empty">当前暂无可接任务</div>';return;}
-    const s=this.stateFor(entry),pct=Math.min(100,s.progress/Math.max(s.goal,1)*100),label=entry.chapter||entry.arc||(this.category==='level'?'成长计划':this.category==='achievement'?'里程碑':'任务委托'),action=s.claimed?'<span class="quest-detail-claimed">已领取</span>':s.ready?'<button type="button" class="quest-claim-btn quest-detail-claim" data-entry="'+entry.id+'">领取奖励</button>':'<span class="quest-detail-locked">继续完成</span>';
+    const s=this.stateFor(entry),pct=Math.min(100,s.progress/Math.max(s.goal,1)*100),label=entry.chapter||entry.arc||(this.category==='level'?'成长计划':this.category==='achievement'?'里程碑':'任务委托'),action=s.claimed?'<span class="quest-detail-claimed">已领取</span>':s.ready?'<button type="button" class="quest-claim-btn quest-detail-claim" data-entry="'+entry.id+'">领取奖励</button>':'<span class="quest-detail-locked">'+(s.prerequisite?'待解锁':'继续完成')+'</span>';
+    const unlockNote=s.prerequisite?'<p>'+(s.progress>=s.goal?'已记录击败，无需重打。':'')+'完成'+escaped(s.prerequisite)+'后解锁领奖。</p>':'';
     // 2026-10-09：领奖时要扣的东西（材料 + 金币），在详情里先讲清楚。
     const submitParts=[];
     if(entry.consumeGold)submitParts.push('金币 '+Math.max(0,Math.floor(Number(entry.consumeGold)||0)));
     for(const c of entry.consumeItems||[])submitParts.push(escaped(this.itemDb?.getById?.(Number(c.id))?.name||('道具 '+c.id))+' ×'+Math.max(0,Math.floor(Number(c.count)||0)));
     const submitNote=submitParts.length?('<section class="quest-detail-block"><h3>需要提交</h3><p>'+submitParts.join('、')+'（领奖时扣除）</p></section>'):'';
-    detail.innerHTML=['<div class="quest-parchment-inner"><p class="quest-detail-kicker">',escaped(label),'</p><h2>',escaped(entry.name),'</h2><div class="quest-parchment-rule"></div><section class="quest-detail-block"><h3>任务目标</h3><p>',escaped(entry.desc),'</p><div class="quest-detail-progress"><i style="width:',pct,'%"></i></div><span>',s.progress,' / ',s.goal,'</span></section><section class="quest-detail-block"><h3>详细描述</h3><p>',escaped(this.fillPlayerName(entry.story||entry.desc)),'</p></section>',submitNote,'<section class="quest-detail-block quest-detail-rewards"><h3>任务奖励</h3><div>',rewardChips(entry,this.cardDb,this.itemDb),'</div></section><footer class="quest-detail-footer">',action,'</footer></div>'].join('');
+    detail.innerHTML=['<div class="quest-parchment-inner"><p class="quest-detail-kicker">',escaped(label),'</p><h2>',escaped(entry.name),'</h2><div class="quest-parchment-rule"></div><section class="quest-detail-block"><h3>任务目标</h3><p>',escaped(entry.desc),'</p><div class="quest-detail-progress"><i style="width:',pct,'%"></i></div><span>',s.progress,' / ',s.goal,'</span>',unlockNote,'</section><section class="quest-detail-block"><h3>详细描述</h3><p>',escaped(this.fillPlayerName(entry.story||entry.desc)),'</p></section>',submitNote,'<section class="quest-detail-block quest-detail-rewards"><h3>任务奖励</h3><div>',rewardChips(entry,this.cardDb,this.itemDb),'</div></section><footer class="quest-detail-footer">',action,'</footer></div>'].join('');
     detail.append(detail.querySelector('.quest-detail-footer'));
     detail.scrollTop = 0;
     detail.querySelector('.quest-detail-claim')?.addEventListener('click',()=>this.claim(root,entry));
@@ -730,7 +766,7 @@ if(!BattleView.prototype.__questBossResultPatched){
       this.onQuestEvent=(event,data)=>{if(event==='adventure_complete')return;originalQuestEvent(event,data);};
     }
     try{originalUpdateResultOverlay.call(this,root);}finally{this.onQuestEvent=originalQuestEvent;}
-    if(!wasReported&&this._resultReported&&bossId){
+    if(!wasReported&&this._resultReported&&bossId&&!this.pvp?.spectator&&!this.trainingMode){
       QuestView.dispatch('boss_challenge',{bossId,count:1});
       if(this.engine?.status==='win'){
         const difficulty=String(this.pvp?.difficulty??this.boss?.difficulty??'简单');

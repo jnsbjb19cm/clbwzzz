@@ -6,6 +6,7 @@
 export const SUICIDE_CARD_IDS = new Set([40, 61, 65]);
 
 export const ATTACK_PATTERNS = new Map([
+  [130, { kind: 'single_bounce', cells: 2, splashFactor: 0.4 }],
   [16, { kind: 'forward', cells: 2 }],
   [18, { kind: 'row_splash', radius: 1 }],
   [48, { kind: 'forward', cells: 6 }],
@@ -18,6 +19,8 @@ export const ATTACK_PATTERNS = new Map([
   [64, { kind: 'col_splash', radius: 1 }],
   // 2026-10-09（要求）：玉米炮手(70) 移除溅射，溅射数值与晕眩移植到新卡玉米迫击炮(106)。
   [106, { kind: 'square', radius: 1, splashFactor: 0.3 }],
+  // 长矛哥布林(129)：长矛贯穿同一路前方两格，主目标全额、后续目标 70%。
+  [129, { kind: 'forward', cells: 2, splashFactor: 0.7 }],
   [72, { kind: 'x', radius: 1 }],
   [73, { kind: 'rect', laneRadius: 1, colBack: 0, colForward: 1 }],
   [74, { kind: 'forward', cells: 2 }],
@@ -78,6 +81,10 @@ export const CARD_TRAITS = new Map([
   [118, { stunChance: 0.3, stunSec: 1.5 }],
   [125, { farthestInLane: true }],
   [128, { woundedStrikeThreshold: 0.5, woundedStrikeBonus: 0.25, attackOnKillBonus: 2, attackOnKillMaxStacks: 5 }],
+  // 长矛哥布林(129)：贯穿命中的敌人流血 3 秒，每秒受攻击力 20% 伤害，最多叠 2 层。
+  [129, { bleedRatio: 0.2, bleedSec: 3, bleedMaxStacks: 2 }],
+  // 铁锤侏儒(131)：每第三锤重砸地面，主目标额外 +80% 并眩晕 1.5 秒，周围 3×3 受 60% 伤害。
+  [131, { hammerThirdDamageBonus: 0.8, hammerThirdStunSec: 1.5, hammerThirdSplashRadius: 1, hammerThirdSplashFactor: 0.6 }],
 ]);
 
 export function getCardTraits(cardOrId) {

@@ -63,7 +63,7 @@ export class TalentView {
     const available = this.heroSkills.getAvailableTalentPoints(this.player.level, extra);
     const spent = this.heroSkills.getSpentTalentPoints?.() ?? 0;
     root.innerHTML = `
-      <div class="page talent-page classic-talent-screen talent-tree-v2">
+      <div class="page talent-page classic-talent-screen talent-tree-v2 ${this.compact ? 'talent-compact' : 'talent-full'}">
         <header class="talent-header">
           <nav class="classic-talent-tabs" aria-label="角色页面">
             <button type="button" id="talent-profile-tab">资料</button>
@@ -199,6 +199,7 @@ export class TalentView {
     this.cameraAbort = controller;
     const signal = controller.signal;
     let { zoom = 0.5, panX = 0, panY = 0 } = this.cameraState ?? {};
+    let manual = this.cameraState?.manual ?? false;
     let dragging = false;
     let pointerId = null;
     let sx = 0;
@@ -225,18 +226,21 @@ export class TalentView {
       viewport.dataset.cameraZoom = zoom.toFixed(4);
       viewport.dataset.cameraPanX = panX.toFixed(2);
       viewport.dataset.cameraPanY = panY.toFixed(2);
-      this.cameraState = { zoom, panX, panY };
+      this.cameraState = { zoom, panX, panY, manual };
     };
-    const fitZoom = () => Math.min(viewport.clientWidth, viewport.clientHeight) / BOARD * (this.compact ? 1.075 : 0.94);
+    const fitZoom = () => Math.min(viewport.clientWidth, viewport.clientHeight) / BOARD * (this.compact ? 1.075 : 1.04);
     const fitView = () => {
+      if (!viewport.clientWidth || !viewport.clientHeight) return;
+      manual = false;
       const vw = viewport.clientWidth || 600;
       const vh = viewport.clientHeight || 600;
-      zoom = Math.max(this.compact ? 0.12 : 0.3, Math.min(1.6, fitZoom()));
+      zoom = Math.max(this.compact ? 0.12 : 0.3, Math.min(1.8, fitZoom()));
       panX = (vw - BOARD * zoom) / 2;
       panY = (vh - BOARD * zoom) / 2;
       updateCamera();
     };
     const zoomAt = (nextZoom, clientX, clientY) => {
+      manual = true;
       const oldZoom = zoom;
       zoom = Math.max(this.compact ? fitZoom() * 0.8 : 0.3, Math.min(1.8, nextZoom));
       const rect = viewport.getBoundingClientRect();
@@ -247,20 +251,15 @@ export class TalentView {
       updateCamera();
     };
 
-    if (this.cameraState) updateCamera();
-    else fitView();
-    requestAnimationFrame(() => {
-      if (this.cameraState) updateCamera();
+    // 页面进入时容器还可能处于过渡尺寸。按最终可用空间重算，保留手动缩放。
+    const layout = () => {
+      if (!viewport.isConnected || !viewport.clientWidth || !viewport.clientHeight) return;
+      if (manual) updateCamera();
       else fitView();
-    });
-    let lastSize = viewport.clientWidth + ':' + viewport.clientHeight;
-    this.cameraResizeObserver = new ResizeObserver(() => {
-      if (!viewport.isConnected || !viewport.clientWidth) return;
-      const size = viewport.clientWidth + ':' + viewport.clientHeight;
-      if (this.compact && size !== lastSize) fitView();
-      else updateCamera();
-      lastSize = size;
-    });
+    };
+    layout();
+    requestAnimationFrame(layout);
+    this.cameraResizeObserver = new ResizeObserver(layout);
     this.cameraResizeObserver.observe(viewport);
 
     viewport.addEventListener('wheel', (e) => {
@@ -277,6 +276,7 @@ export class TalentView {
     }, { signal });
     viewport.addEventListener('pointermove', (e) => {
       if (!dragging || e.pointerId !== pointerId) return;
+      manual = true;
       panX = startX + (e.clientX - sx);
       panY = startY + (e.clientY - sy);
       updateCamera();

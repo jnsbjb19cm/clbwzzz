@@ -554,7 +554,7 @@ export class App {
     let renderRoot = viewRoot;
     if (CITY_OVERLAY_ROUTES.has(route) && !independentAdventure) {
       if (this._guildPanelActive) {
-        const guild = new GuildView({player:this.player, onNavigate:(next) => this.navigate(next)});
+        const guild = new GuildView({player:this.player, inventory:this.inventory, onNavigate:(next) => this.navigate(next)});
         this.views.guild = guild;
         guild.render(viewRoot);
       } else if (this.adventureDestination) this.renderAdventureScene(viewRoot);
@@ -728,7 +728,7 @@ export class App {
       hall.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'guild') {
-      const guild = new GuildView({ player:this.player, onNavigate: (next) => this.navigate(next) });
+      const guild = new GuildView({ player:this.player, inventory:this.inventory, onNavigate: (next) => this.navigate(next) });
       this.views.guild = guild;
       guild.render(renderRoot);
       this.updateResourceDisplay('--', '--');

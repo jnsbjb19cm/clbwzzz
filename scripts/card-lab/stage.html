@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>林间练兵场 · 动作预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff7dd;background:radial-gradient(ellipse at 50% 0,#335244,#102822 65%);min-height:100vh;display:grid;place-items:center;font-family:"Microsoft YaHei",sans-serif}main{width:min(1160px,96vw);padding:22px 0}header,footer,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{font:900 clamp(24px,3vw,36px) SimSun;margin:10px 0;color:#ffde88}header span,small{color:#b7cead}section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}article{background:#1a352e;border:1px solid #738665;box-shadow:0 8px 17px #071d1950;border-radius:15px;overflow:hidden}canvas{width:100%;display:block;background:radial-gradient(ellipse at 50% 130%,#567334 0 27%,#99bc4f 38%,transparent 38.5%),radial-gradient(ellipse at 54% 65%,#e4ecab,#83b78c 52%,#396859);border-bottom:2px solid #dfbd78}h2{font-weight:700;font-size:clamp(15px,1.8vw,21px);margin:15px 18px 6px}article div{margin:6px 18px 17px;display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}output{font:14px monospace;color:#f6cc71}nav{margin:12px 0 20px}button,select{font:600 15px inherit;font-family:inherit;font-size:15px;color:inherit;border:1px solid #6e886d;border-radius:8px;padding:9px 16px;background:#27483e;cursor:pointer}button:hover{border-color:#e3cd8b}button[aria-pressed=true]{color:#392e0e;background:linear-gradient(#ffeb9e,#e4ad4d);border-color:#fff0ba}input{flex:1;accent-color:#f7cd76;min-width:125px}label{margin-left:auto}p{font-size:13px;line-height:1.8;color:#c1d2ba}
+@media(max-width:720px){section{gap:4px}article div,h2{margin:8px}button,select{font-size:13px;padding:7px}label{margin-left:0}nav{gap:6px}small{font-size:11px}}
+</style><main><header><h1>林间练兵场</h1><span>角色试作　/　24 帧每秒</span></header><section></section><nav><label>播放速度　<select><option value="0.25">0.25 ×</option><option value="0.5">0.5 ×</option><option value="1" selected>1 ×</option></select></label></nav><footer><button id="play">暂停</button><button id="prev">前一帧</button><input aria-label="播放位置" type="range" min="0" step="1"><button id="next">后一帧</button><button id="mirror">转向</button></footer><p>点“出手”停在各自的攻击判定帧。固定炮位的豌豆没有移动动作。试作素材仅供预览。</p></main>
+<script>
+const pack=/*PACK*/null, $=s=>document.querySelector(s),actions={default:'待机',moving:'移动',attacking:'攻击',impact:'出手',hit:'受击',death:'倒地'};
+let key='attacking',flip=false,playing=true,time=0,last=0;
+for(const a of pack){
+  const art=document.createElement('article');art.innerHTML='<canvas width="384" height="292"></canvas><h2>'+a.name+'</h2><div><small></small><output></output></div>';$('section').append(art);
+  a.g=art.querySelector('canvas').getContext('2d');a.label=art.querySelector('small');a.num=art.querySelector('output');a.img=new Image();a.img.src=a.src;
+}
+function choose(k){key=k;time=0;playing=k!=='impact';$('input').max=Math.max(...pack.map(a=>a.clips[k]?.[1]||1))-1;for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.key===k)}
+for(const [k,title] of Object.entries(actions).reverse()){const b=document.createElement('button');b.textContent=title;b.dataset.key=k;b.onclick=()=>choose(k);$('nav').prepend(b);}
+function seek(f){if(key==='impact'){choose('attacking');f+=pack[0].impact;}playing=false;time=Math.min(+$('input').max,Math.max(0,f));}
+$('#prev').onclick=()=>seek(Math.floor(time)-1);$('#next').onclick=()=>seek(Math.floor(time)+1);$('input').oninput=e=>seek(+e.target.value);$('#mirror').onclick=()=>flip=!flip;
+$('#play').onclick=()=>{if(key==='impact')choose('attacking');else playing=!playing};
+function paint(now){
+  if(playing)time=(time+Math.min(100,now-last)*.024*Number($('select').value))%(+$('input').max+1);
+  last=now;$('input').value=Math.floor(time);$('#play').textContent=playing?'暂停':'播放';
+  for(const a of pack){
+    let k=key==='impact'?'attacking':a.clips[key]?key:'default';
+    let [start,count]=a.clips[k],f=key==='impact'?a.impact:Math.min(count-1,Math.floor(time));
+    const n=start+f,g=a.g;g.clearRect(0,0,384,292);g.save();g.translate(192,247);g.scale(flip?-1:1,1);
+    g.fillStyle='#16331966';g.beginPath();g.ellipse(0,0,63,11,0,0,2*Math.PI);g.fill();
+    if(a.img.naturalWidth)g.drawImage(a.img,n%10*384,Math.floor(n/10)*292,384,292,-192,-247,384,292);
+    g.restore();a.label.textContent=k==='attacking'&&f===a.impact?'出手帧':actions[k];a.num.textContent=(f+1)+' / '+count;
+  }
+  requestAnimationFrame(paint);
+}
+choose(key);requestAnimationFrame(paint)
+</script></html>

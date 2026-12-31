@@ -159,13 +159,24 @@ function exactRewardItems(entries) {
   return out;
 }
 
+// Preserve the level-10 tutorial gate and one-off side rewards. Apply this
+// once to both fixed and generated rewards, before UI and server read them.
+function questExperience(entry, category, amount) {
+  if (category === 'main' && /^mq\d+$/.test(entry.id) && Number(entry.id.slice(2)) >= 24) {
+    return Math.round(amount * 0.75);
+  }
+  if (category === 'challenge') return Math.round(amount * 0.8);
+  if (category === 'daily' || category === 'weekly') return Math.round(amount * 0.85);
+  return amount;
+}
+
 export function balanceQuestReward(entry, category) {
   const profile = entry.rewardProfile || defaultProfile(category);
   const tier = clampTier(entry.rewardTier || 1);
   const base = profileBase(profile, tier);
   const theme = entry.rewardTheme || (
     entry.bossId ? 'boss'
-      : entry.event === 'card_strengthen' ? 'strengthen'
+      : (entry.event === 'card_strengthen' || entry.event === 'card_strengthen_attempt') ? 'strengthen'
       : entry.event === 'card_craft' ? 'craft'
       : entry.event === 'material_combine' ? 'material'
       : ['adventure_complete','battle_complete','battle_win','battle_nodeath','battle_duration'].includes(entry.event) ? 'adventure'
@@ -173,7 +184,7 @@ export function balanceQuestReward(entry, category) {
       : entry.event === 'card_upgrade' ? 'workshop'
       : null
   );
-  // exactReward：任务已按规格写死奖励，写了的金币/经验/道具原样发，只有完全没写的项回落到 profile 平衡。
+  // exactReward：任务已按规格写死奖励，写明的金币/道具原样发，经验作为调整前基数，只有完全没写的项回落到 profile 平衡。
   const exact = entry.exactReward === true;
   const themed = themedItems(theme, tier, profile);
   const items = exact && Array.isArray(entry.items)
@@ -196,7 +207,7 @@ export function balanceQuestReward(entry, category) {
   return {
     ...entry,
     gold: entry.gold ?? base.gold,
-    exp: entry.exp ?? base.exp,
+    exp: questExperience(entry, category, entry.exp ?? base.exp),
     honor: entry.honor ?? base.honor,
     gem: entry.gem ?? base.gem,
     cards: Array.isArray(entry.cards) ? normalizeRewardCards(entry.cards) : [],

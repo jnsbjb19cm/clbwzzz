@@ -1,3 +1,4 @@
+import { updateAdventurePillar } from './AdventurePillar.js';
 import { installBattleSocial } from './PlayerSocial.js';
 import { BattleEngine } from '../battle/BattleEngine.js';
 import './SacredBodyVine.css';
@@ -484,6 +485,7 @@ export class BattleView {
     this.renderer = new BattleRenderer(canvas);
     this.renderer.resize();
     this.renderer.forceLowQuality = localStorage.getItem('clbwz_low_quality') === '1';
+    updateAdventurePillar(this, root.querySelector('.bg-layer-right-column'));
     this.buildPlaceGridOverlay(root);
     this.bindEvents(root);
     installBattleSocial(root);
@@ -860,6 +862,10 @@ export class BattleView {
         const bossId = this.pvp?.bossId ?? this.boss?.id ?? null;
         const adventure = this.engine.stage?.adventure ?? null;
         const questMeta = {
+          plays: this.questBattleStats?.plays ?? [],
+          bossId,
+          skillCasts: (this.questBattleStats?.skillCasts || 0) + (this.engine.questSkillCasts || 0),
+          duration: this.engine.time,
           count: 1,
           won: win,
           stageId: Number(this.engine.stage?.stage_id ?? this.engine.stage?.id ?? 0) || null,
@@ -908,7 +914,7 @@ export class BattleView {
         );
         if (win && !lostAny) this.onQuestEvent?.('battle_nodeath', questMeta);
         if (win) {
-          this.onQuestEvent?.('battle_variety', { ...questMeta, distinctCards });
+          this.onQuestEvent?.('battle_variety', { ...questMeta, distinctCards, duration: this.engine.time });
           this.onQuestEvent?.('battle_lane_spread', { ...questMeta, lanesUsed });
         }
         // 2026-10-23（）：出牌/技能计数在**战斗结算**这里统一入账（含失败结算）。
@@ -1100,7 +1106,7 @@ export class BattleView {
         this.questBattleStats?.lanes?.add?.(Number(lane));
         // 2026-10-23（）：出牌次数先记账，**战斗结算时**再统一上报任务（card_use），
         // 不在出牌瞬间就涨任务进度。野外冒险/联机战斗的权威出牌分支同样走这套记账。
-        recordCardUseForQuest(this, entry?.card?.id);
+        recordCardUseForQuest(this, entry?.card?.id, lane);
         if (this.pvp) {
           this.pvpSocket?.sendPvpDeploy?.({ cardId: entry.card.id, lane, col });
         }
@@ -1515,6 +1521,8 @@ export class BattleView {
       talentBonus: this.talentBonusForBattle(),
       playerLevel: this.player?.level,
     });
+    updateAdventurePillar(this, this.__viewportColumnNodes?.find(node => node.dataset.battleViewportPortal === 'right')
+      ?? this.viewRoot.querySelector('.bg-layer-right-column, .pvp-authority-column.right'));
     this.buildPlaceGridOverlay(this.viewRoot);
     void this.renderer.preloadForEngine(this.engine);
     this.renderHand(this.viewRoot);

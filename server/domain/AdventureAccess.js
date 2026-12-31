@@ -5,6 +5,8 @@ const stages=new Map(createAdventureStages(require('../../src/data/stageInfo.jso
 export async function assertAdventureAccess(conn, userId, room) {
   const stage=room?.mode==='pve'?stages.get(Number(room.stageId)):null;
   if (room?.mode === 'pve' && Number(room.stageId) >= 10000 && !stage) throw new Error('冒险关卡不存在');
+  // 两条路线的起点只需通过登录校验，不依赖玩家已有的通关记录。
+  if (stage && stage.prerequisites?.length === 0) return;
   const bosses=[...FOREST_BOSS_IDS,...TEMPLE_BOSS_IDS];
   const bossIndex=room?.mode==='boss'?bosses.indexOf(room.bossId):-1;
   if (bossIndex >= 0 && !BOSS_REGION_PREREQUISITES_ENABLED) return;

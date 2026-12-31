@@ -11,6 +11,7 @@ export class Item {
     this.showType = raw.show_type ?? '';
     this.quality = raw.quality ?? 1;
     this.cardPoolQuality = raw.card_pool_quality ?? null;
+    this.openLevel = Math.max(1, Number(raw.open_level) || 1);
     this.maxStack = BAG_MAX_STACK;
     this.sellPrice = raw.sell_price ?? 0;
     this.function = raw.function;

@@ -88,20 +88,8 @@ function installBossCommanderOnlyRule() {
     return previousContactEnemies.call(this, unit).filter((enemy) => enemy?.bossCommanderOnly !== true);
   };
 
-  // 普通直线/抛物线弹的扫掠碰撞也不能撞到 commander。
-  const previousUpdateProjectiles = BattleEngine.prototype.updateProjectiles;
-  BattleEngine.prototype.updateProjectiles = function updateProjectilesWithoutCommander(dt) {
-    const commanders = (this.units ?? []).filter((unit) => unit?.bossCommanderOnly === true);
-    if (!commanders.length) return previousUpdateProjectiles.call(this, dt);
-    const originalUnits = this.units;
-    this.units = originalUnits.filter((unit) => unit?.bossCommanderOnly !== true);
-    try {
-      return previousUpdateProjectiles.call(this, dt);
-    } finally {
-      this.units = originalUnits;
-    }
-  };
-
+  // isProjectileCollisionTarget 已排除指挥模型。命中结算必须写入原单位列表，
+  // 否则恢复列表时会丢失本次命中新生成的分身等单位。
   const previousTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackWithBossCommanderRule(unit, ...args) {
     if (unit?.bossCommanderOnly === true) {

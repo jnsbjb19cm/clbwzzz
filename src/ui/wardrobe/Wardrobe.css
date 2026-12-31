@@ -1,0 +1,587 @@
+.wd-doll {
+  position:relative;display:block;aspect-ratio:1;width:100%;isolation:isolate;
+  filter:drop-shadow(0 .18em .12em #241a2338);pointer-events:none;
+}
+.wd-part {display:block;background:center/contain no-repeat}
+.wd-rig,.wd-doll .wd-part,.wd-body,.wd-head,.wd-iris {position:absolute}
+/* Keep feet and collar fixed even when swapping a crown for a tall hat. */
+.wd-rig {inset:0;transform:scale(.91);transform-origin:center 96%}
+.wd-female .wd-rig {transform:scale(-.91,.91)}
+.wd-solo-stand {position:absolute;width:min(15vh,18vw);transform:translate(-50%,-96%);pointer-events:none}
+.wd-head {transform:scale(.76);transform-origin:58% 100%}
+.wd-female .wd-head {transform-origin:42% 100%}
+/* Sword poses have a left-shifted collar within the wider clothing sprite.
+   Offset the complete head, including its glasses and hat, with that collar. */
+.wd-male .wd-head {translate:1.5% 0}
+.wd-male .wd-body.wd-leaf + .wd-head {translate:-5% 0;bottom:51.2%}
+.wd-male .wd-body.wd-ice + .wd-head {translate:-3.5% 0}
+.wd-male .wd-body.wd-leaf + .wd-head.wd-leaf {bottom:49.7%}
+.wd-male .wd-body.wd-bunny + .wd-head {bottom:50.5%}
+.wd-male .wd-body.wd-bunny + .wd-head.wd-leaf {bottom:49%}
+
+/* Draw inside the open collar, behind the pendant, braids and jaw.
+   The lower contour follows each garment's inner trim. */
+.wd-male .wd-body:is(.wd-leaf,.wd-bunny) > .wd-clothes {
+  --skin-edge:polygon(17% 0,84% 0,82% 47%,87% 56%,100% 64%,83% 77%,80% 88%,76% 100%,55% 96%,48% 84%,38% 79%,0 63%,12% 55%,17% 42%);
+  --skin-x:35.2%;--skin-w:19%;--skin-b:12.5%;
+}
+.wd-male .wd-body.wd-bunny > .wd-clothes {
+  --skin-edge:polygon(13% 0,87% 0,84% 47%,88% 55%,100% 63%,87% 75%,78% 100%,65% 96%,53% 78%,0 64%,11% 55%,15% 44%);
+  --skin-x:52%;--skin-w:26%;--skin-b:11%;
+}
+.wd-male .wd-body:is(.wd-leaf,.wd-bunny) > .wd-clothes::before,
+.wd-male .wd-body:is(.wd-leaf,.wd-bunny) > .wd-clothes::after {
+  content:"";position:absolute;top:-9%;height:calc(9% + var(--skin-b));
+  left:var(--skin-x);width:var(--skin-w);transform:translateX(-50%);
+  clip-path:var(--skin-edge);background:#3a1a16;
+}
+.wd-male .wd-body:is(.wd-leaf,.wd-bunny) > .wd-clothes::after {
+  transform:translateX(-50%) scale(.91,.94);
+  background:linear-gradient(17deg,transparent 38%,#a74a2c88 40%,#6e3026 66%),
+    linear-gradient(100deg,#bc5e3f 0%,#f19765 33%,#ffbf87 61%,#ffce9a 83%,#bf5f3e);
+}
+/* The join lies at different heights within each trimmed wing sprite. */
+.wd-doll .wd-wings {
+  --root:76%;left:49%;top:60%;width:96%;aspect-ratio:1.62;
+  transform:translate(-50%,calc(0% - var(--root)));background-size:100% 100%;
+}
+.wd-female .wd-wings {left:51%}
+.wd-wings:is(.wd-leaf,.wd-ice) {--root:75%;aspect-ratio:1.52}
+.wd-wings.wd-angel {--root:52%;aspect-ratio:1.31;width:85%}
+.wd-wings.wd-elf {--root:53%;aspect-ratio:1.42;width:91%}
+.wd-wings.wd-demon {--root:51%;aspect-ratio:1.42;width:91%}
+.wd-wings.wd-sail {--root:76%;aspect-ratio:1.68}
+.wd-wings.wd-peach {--root:67%}
+.wd-wings.wd-lunar {--root:63%;aspect-ratio:1.7}
+.wd-wings.wd-dune {--root:72%;aspect-ratio:1.8}
+.wd-doll :is(.wd-hair,.wd-clothes),.wd-iris {inset:0;background:center/100% 100% no-repeat}
+.wd-body {
+  --hand-x:11%;--hand-y:49%;--neck-x:57%;--neck-y:18%;--grip:91%;--grip-y:47%;--pad-x:25%;--pad-y:18%;
+  bottom:4%;height:50%;width:33%;left:33%;
+}
+.wd-male .wd-body.wd-base {width:37%;left:31%;--hand-x:21.8%;--hand-y:50.5%;--neck-x:62.5%;--neck-y:20%;--pad-x:30%}
+.wd-male .wd-body.wd-sea {width:37%;left:30%;--hand-x:20%;--pad-x:34%;--neck-x:62%}
+.wd-male .wd-body.wd-night {--hand-x:13%;--hand-y:47%;--neck-x:60%}
+.wd-male .wd-body:is(.wd-sun,.wd-divine) {--hand-y:47%;--grip-y:46%}
+.wd-male .wd-body.wd-leaf {width:56%;left:26%;height:49%;--hand-x:14%;--hand-y:57%;--neck-x:40%;--neck-y:16%;--pad-x:21%}
+.wd-male .wd-body.wd-ice {width:56%;left:25%;height:49%;--hand-x:16%;--hand-y:57%;--neck-x:44%;--neck-y:16%;--pad-x:22%}
+.wd-male .wd-body:is(.wd-blaze,.wd-sail,.wd-panda,.wd-lunar,.wd-peach,.wd-dune) {--hand-y:46%;--grip-y:45%;--neck-x:55%}
+.wd-male .wd-body.wd-peach {width:35%;left:32%;--hand-x:17%;--pad-x:31%}
+.wd-male .wd-body.wd-lunar {width:36%;left:31%;--hand-x:20%;--pad-x:30%;--neck-x:61%}
+.wd-female .wd-body {
+  width:32%;left:35%;--neck-x:43%;--hand-x:92%;--hand-y:46%;--pad-x:74%;--grip:7%;--grip-y:46%;
+}
+.wd-female .wd-body.wd-base {--hand-x:92%;--hand-y:49%;--neck-x:40%;--pad-x:70%;--grip-y:49%}
+.wd-female .wd-body:is(.wd-leaf,.wd-ice) {
+  width:49%;left:23%;height:55%;--neck-x:52%;--neck-y:25%;--hand-x:87%;--hand-y:28%;--pad-x:69%;--pad-y:24%;
+}
+.wd-female .wd-body.wd-ice {--hand-x:85%;--hand-y:30%;--neck-x:49%;--neck-y:27%}
+.wd-female .wd-body:is(.wd-blaze,.wd-sail,.wd-panda,.wd-lunar,.wd-peach,.wd-dune) {
+  width:30.5%;left:36%;--hand-x:91%;--hand-y:45%;--grip-y:45%;--grip:9%;--neck-x:42%;--pad-x:74%;
+}
+.wd-female .wd-body.wd-peach {--neck-x:40%}
+.wd-body :is(.wd-neck,.wd-shoulder,.wd-ring) {transform:translate(-50%,-50%)}
+.wd-body .wd-neck {
+  height:13%;aspect-ratio:1.32;top:calc(var(--neck-y) - 1%);left:var(--neck-x);background-size:100% 100%;
+}
+.wd-body .wd-neck.wd-royal {height:12%;aspect-ratio:1.23}
+/* Crop the inventory ring to its setting. Only the near arc wraps over the finger. */
+.wd-body .wd-ring {
+  aspect-ratio:1;height:5.5%;top:var(--hand-y);left:var(--hand-x);
+  transform:translate(-50%,-33%) rotate(12deg);
+  clip-path:ellipse(46% 35% at 50% 32%);
+  filter:drop-shadow(0 .3px .35px #4a2009);
+}
+.wd-body .wd-ring::after {
+  content:"";position:absolute;inset:39% 7% 34%;
+  border-radius:35% 45% 55% 40%;
+  background:linear-gradient(#805027,#ffe079 36%,#fff4ba 52%,#b87525 73%,#60330e);
+  transform:rotate(-15deg);
+}
+.wd-body .wd-ring.wd-royal {background-size:145%;background-position:7% 62%}
+.wd-body .wd-shoulder {height:20%;aspect-ratio:1;left:var(--pad-x);top:var(--pad-y)}
+.wd-female .wd-body .wd-shoulder {transform:translate(-50%,-50%) scaleX(-1)}
+.wd-body .wd-weapon {
+  height:60%;aspect-ratio:1;left:var(--grip);top:var(--grip-y);
+  transform-origin:16% 84%;transform:translate(-16%,-84%) rotate(85deg);
+}
+.wd-female .wd-body .wd-weapon {transform:translate(-16%,-84%) scaleX(-1) rotate(85deg)}
+/* The original outfits have painted-in weapons, so carry extra swords on the back. */
+.wd-body:is(.wd-leaf,.wd-ice) .wd-weapon {top:47%;left:42%;height:83%;transform:translate(-16%,-84%) scaleX(-1) rotate(-5deg)}
+.wd-female .wd-body:is(.wd-leaf,.wd-ice) .wd-weapon {left:46%;top:42%;height:92%;transform:translate(-16%,-84%) rotate(4deg)}
+.wd-head {
+  --lx:54.8%;--rx:74.9%;--y:70.7%;--cheek:48%;--center:64.85%;
+  width:54%;aspect-ratio:571/484;left:19%;bottom:46.7%;
+}
+.wd-male .wd-head.wd-leaf {aspect-ratio:622/560;bottom:45.2%;--lx:57%;--rx:76%;--y:66%;--center:66.5%}
+.wd-male .wd-head.wd-ice {aspect-ratio:624/535;bottom:45.7%;--lx:56%;--rx:76%;--y:69%;--center:66%}
+.wd-female .wd-head {
+  width:56%;aspect-ratio:584/455;left:25%;bottom:46%;
+  --lx:28.4%;--rx:49.6%;--y:68.4%;--cheek:56%;--center:39%;
+}
+.wd-female .wd-head.wd-leaf {aspect-ratio:600/555;bottom:46%;--lx:27%;--rx:50%;--y:73%}
+.wd-female .wd-head.wd-ice {width:60%;aspect-ratio:627/531;left:23%;bottom:46%;--lx:26%;--rx:48%;--y:70%;--center:37%}
+.wd-iris {
+  --near:4.55%;--far:2.65%;--depth:6.5%;opacity:.52;
+  mask-image:radial-gradient(ellipse var(--near) var(--depth) at var(--lx) var(--y),black 76%,transparent),
+    radial-gradient(ellipse var(--far) var(--depth) at var(--rx) var(--y),black 76%,transparent);
+  filter:grayscale(1) sepia(1) saturate(5) hue-rotate(85deg) brightness(1.2);
+}
+.wd-iris.wd-ice {filter:grayscale(1) sepia(1) saturate(6) hue-rotate(165deg) brightness(1.3)}
+.wd-female .wd-iris {
+  mask-image:radial-gradient(ellipse var(--far) var(--depth) at var(--lx) var(--y),black 76%,transparent),
+    radial-gradient(ellipse var(--near) var(--depth) at var(--rx) var(--y),black 76%,transparent);
+}
+.wd-male .wd-head.wd-base .wd-iris {--near:4.45%;--far:1.95%;--depth:6.4%}
+.wd-male .wd-head.wd-base .wd-iris::after {top:71.5%}
+.wd-female .wd-head.wd-base .wd-iris {--far:2.5%;--near:4.55%;--depth:6.5%}
+/* A three-quarter view exposes only the temple on the near side. */
+.wd-temple {
+  position:absolute;top:calc(var(--y) - 2%);left:26%;
+  width:calc(var(--lx) - 32%);height:3.9%;
+  background:linear-gradient(180deg,#32181a 20%,var(--metal,#ffc568) 32%,#8c4823 55%,#29141b 69%);
+  clip-path:polygon(0 65%,7% 18%,17% 4%,100% 7%,100% 88%,18% 54%,6% 79%,0 100%);
+  transform:rotate(-3deg);transform-origin:right;
+}
+.wd-female .wd-temple {
+  left:auto;right:25%;width:calc(69% - var(--rx));transform:scaleX(-1) rotate(-3deg);transform-origin:center;
+}
+.wd-temple:is(.wd-ice,.wd-frost,.wd-spark,.wd-shark,.wd-orca) {--metal:#c2f4ff}
+.wd-doll .wd-glass {
+  width:41%;height:23%;top:var(--y);left:var(--center);transform:translate(-50%,-50%);
+  mask-composite:intersect;
+}
+.wd-doll .wd-glass.wd-leaf {
+  mask-image:radial-gradient(ellipse 17% 30% at 25% 50%,#0001 90%,black),
+    radial-gradient(ellipse 17% 30% at 75% 50%,#0001 90%,black);
+}
+.wd-doll .wd-glass.wd-ice {
+  mask-image:radial-gradient(ellipse 18% 22% at 25% 50%,#0002 90%,black),
+    radial-gradient(ellipse 18% 22% at 75% 50%,#0002 90%,black);
+}
+.wd-female .wd-glass {width:45%}
+.wd-female .wd-head.wd-leaf .wd-glass {left:40%;width:44%}
+.wd-female .wd-head.wd-ice .wd-glass {left:38%;width:44%}
+/* Hat dimensions are relative to the head, with the brim above the eyebrow line. */
+.wd-doll .wd-hat {
+  --brim:54%;--hat-h:85%;--hat-w:95%;--hat-x:49%;
+  width:var(--hat-w);height:var(--hat-h);top:calc(var(--brim) - var(--hat-h) + var(--hair-offset,0%));
+  left:var(--hat-x);transform:translateX(-50%);background-size:100% 100%;
+}
+.wd-female .wd-hat {left:calc(100% - var(--hat-x));transform:translateX(-50%) scaleX(-1)}
+.wd-hat.wd-leaf {--hat-w:85%;--hat-x:46%;--brim:49%}
+/* The inventory art includes the underside. Only the front rim overlaps the hair. */
+.wd-hat.wd-ice {
+  --hat-w:99%;--hat-h:88%;--hat-x:49%;--brim:68%;
+  clip-path:polygon(0 0,100% 0,100% 100%,84% 100%,82% 92%,77% 89%,69% 85%,60% 82%,51% 78%,40% 76%,33% 74%,24% 75%,18% 77%,12% 81%,10% 91%,0 91%);
+}
+.wd-head:has(.wd-hat.wd-ice) .wd-hair {
+  clip-path:polygon(0 46%,17% 34%,39% 9%,58% 0,72% 16%,83% 38%,100% 50%,100% 100%,0 100%);
+}
+.wd-female .wd-hat.wd-ice {transform:translateX(-50%) scaleX(-1);--hat-x:50%;--hat-h:91%;--brim:61%}
+.wd-hat.wd-leaf {clip-path:polygon(0 0,100% 0,100% 70%,94% 63%,88% 64%,79% 68%,65% 76%,47% 90%,36% 96%,25% 100%,0 100%)}
+.wd-hat.wd-night {--hat-w:63%;--hat-x:56%;--hat-h:47%;--brim:43%}
+.wd-hat.wd-blaze {--hat-w:105%;--hat-x:40%;--hat-h:69%;--brim:77%}
+.wd-hat.wd-sail {--hat-w:98%;--hat-h:71%;--brim:50%}
+.wd-hat.wd-peach {--hat-w:92%;--hat-h:55%;--brim:49%;--hat-x:53%}
+.wd-hat.wd-panda {--hat-w:99%;--hat-h:76%;--brim:55%}
+.wd-hat.wd-lunar {--hat-w:106%;--hat-h:88%;--brim:54%}
+.wd-hat.wd-dune {--hat-w:84%;--hat-x:53%;--hat-h:69%;--brim:54%}
+.wd-female .wd-head.wd-leaf {--hair-offset:7%}
+.wd-female .wd-head.wd-ice {--hair-offset:5%}
+.wd-female .wd-head.wd-night .wd-hat {width:calc(var(--hat-w) * .82)}
+.wd-face.wd-leaf {
+  background:linear-gradient(140deg,#97fb32,#197014);clip-path:polygon(10% 92%,12% 25%,33% 0,50% 48%,100% 15%,78% 76%);
+}
+.wd-face.wd-ice {
+  background:linear-gradient(145deg,#00dfff,#3253ac);clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);
+}
+.wd-doll .wd-face {width:8%;aspect-ratio:1;top:calc(var(--y) + 7%);left:var(--cheek)}
+.wd-window .wd-swatch .wd-face {width:40%;aspect-ratio:1;height:auto}
+.bag-equip-slot.wd-entry:has(.wd-part,.wd-doll)::after {content:none}
+.wd-entry:has(.wd-part,.wd-doll) {display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.wd-entry>.wd-part,.wd-entry>.wd-doll {width:83%;height:60%;background-position:center}
+.wd-entry>.wd-doll {width:auto}
+.wd-entry>.wd-face {width:auto;aspect-ratio:1}
+.wd-window .wd-swatch .wd-eye,.wd-entry>.wd-eye {
+  width:46%;height:auto;aspect-ratio:1;border-radius:50%;border:.5cqw solid #492e27;
+  background:radial-gradient(circle at 32% 24%,white 0 10%,transparent 11%),
+    radial-gradient(ellipse,#171220 28%,transparent 30%),linear-gradient(#39293a,#be6d2b,#ffdc65);
+}
+.wd-entry>.wd-eye {width:auto;height:52%;border-width:2px}
+.wd-eye.wd-leaf {filter:hue-rotate(83deg)}
+.wd-eye.wd-ice {filter:hue-rotate(170deg)}
+.reference-character:has(.wd-doll) {display:grid;place-items:center}
+/* Reserve the bottom row for equipment. Fit the wings between the two side columns. */
+body .jungle-bag-workbench.classic-bag-screen .bag-role-frame .reference-character:has(.wd-doll) {
+  width:86%;height:auto;aspect-ratio:1;top:41%!important;transform:translate(-50%,-50%)!important;
+}
+.bag-role-frame .reference-character .wd-doll::before {
+  content:"";position:absolute;inset:91% 25% 0;
+  background:radial-gradient(ellipse,#5240105c,transparent 68%);
+}
+.bag-role-frame .reference-character .wd-wings {max-width:74%;left:50%}
+@media (max-width:759px) {
+  body .jungle-bag-workbench.classic-bag-screen .bag-role-frame .reference-character:has(.wd-doll) {
+    width:min(86%,202px);top:39%!important;
+  }
+  .bag-role-frame .reference-character .wd-wings {max-width:60%}
+}
+.member-avatar:has(.wd-doll) {display:grid!important;place-items:center;container-type:size}
+.member-avatar .wd-doll {width:min(98cqw,98cqh);pointer-events:auto;cursor:pointer}
+.album-top .wd-doll {width:54px;flex:none;margin:-8px -6px}
+.wd-entry {cursor:pointer!important;pointer-events:auto!important}
+.wd-entry:hover {filter:brightness(1.15);outline:2px solid #ffdf5c}
+dialog.wd-window {
+  box-sizing:border-box;width:min(965px,95vw,155vh);height:auto;aspect-ratio:1.72;
+  max-width:none;max-height:none;inset:0;margin:auto;padding:0;overflow:hidden;
+  border:3px solid #394a12;border-radius:15px;background:linear-gradient(100deg,#96ad36,#e2e896 45%,#9fbd3c);
+  box-shadow:0 0 0 2px #ddb245,0 18px 64px #0a130caa,inset 0 0 0 3px #f6f4ac8c;
+  font:bold 16px SimSun,'Songti SC',serif;color:#364511;container-type:inline-size;
+}
+.wd-window::backdrop {background:#031509ad}
+dialog.wd-window,.wd-window * {-webkit-user-select:none;user-select:none}
+.wd-window * {box-sizing:border-box}
+.wd-window button {
+  display:flex;align-items:center;justify-content:center;cursor:pointer;min-width:0;min-height:0;
+  border:2px solid #566512;border-radius:.8cqw;padding:0;line-height:1.1;
+  font:bold 1.95cqw SimSun,'Songti SC',serif;color:#364511;
+  background:linear-gradient(#ffffee,#c5df79 48%,#98bf41 52%,#93ad33);text-shadow:0 1px #fffab5;
+  box-shadow:inset 0 1px 3px #fff9,0 2px 0 #41500655;
+}
+.wd-window button:disabled {cursor:default;filter:saturate(.3);opacity:.7}
+.wd-window button:focus-visible {outline:3px solid #ff9619;outline-offset:1px}
+.wd-window button:enabled:hover {filter:brightness(1.09)}
+.wd-window button:enabled:active {transform:translateY(1px)}
+.wd-window .wd-title {
+  position:relative;height:6.1cqw;display:flex;justify-content:center;align-items:center;gap:1.6cqw;
+  background:linear-gradient(#f1ffa7,#b7db53 23%,#7ba01f 75%,#5f8212);
+  border-bottom:2px solid #465806;color:#ffef79;font-size:3.2cqw;
+  text-shadow:0 2px #74400d,1px 0 #74400d,-1px 0 #74400d,0 -1px #74400d,0 3px 3px #594607;
+}
+.wd-title span {width:12cqw;height:2px;background:linear-gradient(90deg,transparent,#ffe778);box-shadow:0 1px #61701755}
+.wd-title span+span {transform:rotate(180deg)}
+.wd-window [data-close] {
+  position:absolute;right:.8cqw;top:.6cqw;width:4.5cqw;height:4.5cqw;color:#ffed62;
+  background:linear-gradient(#fff1aa,#ff8d51 44%,#e34917 55%,#bf2e07);border-color:#81380b;
+  font:bold 4cqw/1 Arial;text-shadow:1px 1px 2px #632b12,-1px -1px #81380b;
+}
+.wd-window .wd-main {display:grid;grid-template-columns:39% minmax(0,1fr);height:43.6cqw;gap:1.3cqw;padding:1.4cqw 1.5cqw .6cqw}
+.wd-window .wd-mirror {
+  position:relative;isolation:isolate;overflow:hidden;border:3px solid #555b16;border-radius:1.3cqw;
+  background:radial-gradient(ellipse at 50% 40%,#ffffd8b8,#e1fdbc30 58%,#17370599 92%),url('/adventure-reset/forest-background.png') center/cover;
+  box-shadow:inset 0 0 0 2px #ffe88c,inset 0 0 22px #38210ac4,0 2px #fff9;
+}
+.wd-mirror .wd-preview {position:absolute;width:86%;left:7%;bottom:11%}
+.wd-window .wd-models {position:absolute;z-index:1;top:1.15cqw;left:50%;transform:translateX(-50%);display:flex}
+.wd-models button {font-size:1.65cqw;width:8.8cqw;height:3.6cqw}
+.wd-models button:first-child {border-radius:1.7cqw 0 0 1.7cqw}
+.wd-models button:last-child {border-radius:0 1.7cqw 1.7cqw 0}
+.wd-pedestal {
+  position:absolute;left:15%;bottom:8.5%;width:70%;height:14%;border-radius:50%;border:.42cqw solid #fff2a3;
+  background:radial-gradient(ellipse,#b6a244,#fffdae 50%,#eed45b 63%,#ac581d 67%);
+  box-shadow:0 3px #c58c25,0 .65cqw #803c11,0 1.1cqw 1cqw #2f230c98,0 0 1.8cqw #ffffb566;
+}
+.wd-mirror .wd-titleplate {
+  display:block;position:absolute;bottom:2.8%;left:17%;width:66%;border:2px solid #ffd676;
+  font-size:2.05cqw;line-height:1.7;text-align:center;color:#ffe698;text-shadow:0 2px #481707;
+  background:linear-gradient(#a76825,#763511 49%,#572208);border-radius:.8cqw;box-shadow:0 1px 3px #301806;
+}
+.wd-catalog {display:grid;grid-template-rows:9cqw 1fr 6.9cqw;gap:1cqw;min-height:0}
+.wd-catalog nav {display:grid;grid-template-columns:repeat(6,1fr);gap:.5cqw}
+.wd-catalog nav button {font-size:1.84cqw}
+.wd-window :is(nav,.wd-models) [aria-pressed=true],.wd-window [data-save] {
+  background:linear-gradient(#fffcac,#ffce47 44%,#ffa30b 53%,#ee7a12);color:#6e3400;
+  border-color:#994709;text-shadow:0 1px #ffe8a8;box-shadow:inset 0 0 4px #fff7cc,0 2px #79360677;
+}
+.wd-gallery {
+  display:flex;align-items:stretch;justify-content:center;padding:1.25cqw;gap:1.1cqw;min-height:0;
+  background:linear-gradient(#849728,#b3c752 18%,#d8e785);border:2px solid #596512;
+  box-shadow:inset 0 2px 6px #38521399,0 1px #f8ffaf;border-radius:1cqw;
+}
+.wd-window .wd-choice {
+  position:relative;display:grid;grid-template-rows:1fr 21%;width:32%;min-height:0;overflow:hidden;
+  grid-template-columns:1fr;background:radial-gradient(ellipse at 50% 24%,#fffdec,#fff7bc 48%,#d1b264);
+  border-color:#938039;box-shadow:0 2px 2px #607214,inset 0 0 0 2px #fff9cc;
+}
+.wd-choice[data-choice=ice] {background:radial-gradient(#fcffff,#bcf8ff 52%,#6ab2cd)}
+.wd-choice[data-choice=leaf] {background:radial-gradient(#ffffed,#ecffc0 52%,#9ccb59)}
+.wd-choice strong {
+  font-size:1.78cqw;display:grid;place-items:center;width:100%;height:100%;
+  background:linear-gradient(#fffad8,#f7df8d);border-top:1px solid #ad833d;color:#633808;
+}
+.wd-window .wd-choice[aria-pressed=true] {border-color:#f38a00;box-shadow:0 0 0 .25cqw #fff175,inset 0 0 0 .22cqw #ffcf13}
+.wd-choice[aria-pressed=true]::after {
+  content:'✓';position:absolute;right:.4cqw;top:.4cqw;display:grid;place-items:center;
+  width:2.9cqw;height:2.9cqw;color:#fff;border-radius:50%;background:#559605;border:2px solid #fafda7;
+  font:bold 2.2cqw Arial;text-shadow:0 1px #335104;box-shadow:0 1px 3px #635704;
+}
+.wd-swatch {display:grid;place-items:center;width:100%;height:100%;min-height:0}
+.wd-swatch>.wd-doll {width:93%}
+.wd-swatch>.wd-part {width:73%;height:82%;background-position:center;filter:drop-shadow(0 3px 3px #35170545)}
+.wd-empty {font-size:6cqw;color:#947b37;line-height:1}
+.wd-equipped {display:flex;gap:.65cqw}
+.wd-window .wd-equipped button {
+  flex:1;gap:.6cqw;background:linear-gradient(#ffffec,#e0eb9e);border-color:#819635;
+  text-align:left;font-size:1.42cqw;color:#536423;
+}
+.wd-equipped b {display:block;color:#31400f;margin-top:.4cqw;font-size:1.7cqw}
+.wd-equipped .wd-part,.wd-equipped .wd-empty {width:5cqw;height:5cqw;font-size:4cqw;text-align:center;background-position:center}
+.wd-window .wd-equipped [aria-pressed=true] {border-color:#af6606}
+.wd-window footer {height:7.7cqw;display:flex;align-items:center;gap:1cqw;padding:0 1.5cqw}
+.wd-window footer output {margin-right:auto;color:#38480e;text-shadow:0 1px #fff9bd;font-size:1.68cqw}
+.wd-window footer button {height:5.35cqw;width:12cqw}
+.wd-window footer [data-save] {width:19cqw;font-size:2.35cqw}
+
+.wd-male .wd-head.wd-night {bottom:45%;--lx:56%;--rx:76%;--center:66%;--y:69%}
+.wd-female .wd-head.wd-night {width:68%;left:18%;bottom:45%;aspect-ratio:968/604;--lx:33%;--rx:50%;--center:41.5%;--y:67%;--cheek:53%}
+.wd-female .wd-head.wd-night .wd-glass {width:37%}
+.wd-window .wd-jump {
+  position:relative;text-align:center;width:17cqw;min-width:0;align-self:center;cursor:pointer;padding:.7cqw .2cqw;
+  border:1px solid #849c36;border-radius:.5cqw;background:#f7f9cc;color:#405207;font:bold 1.46cqw SimSun,serif;
+}
+.wd-jump .wd-pages {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit}
+.wd-jump:focus-within,.wd-jump:hover {outline:2px solid #f2980b}
+.wd-window .wd-equipped [data-step],.wd-window .wd-equipped [data-reset-slot] {font-size:1.85cqw}
+.classic-shop-product-art:has(.wd-try) {position:relative}
+.classic-shop-product-art .wd-try {
+  position:absolute;inset:auto 0 0;z-index:2;width:100%;height:32%;padding:0;cursor:pointer;color:white;
+  font:bold 12px/1 SimSun,serif;background:linear-gradient(#197c99,#063953);border:1px solid #9dedff;border-radius:4px;
+}
+.classic-shop-product-art .wd-try:hover {background:#087695}
+
+/* Each eye anchor is measured inside its own transparent crop. */
+.wd-head.wd-series {
+  --center:calc((var(--lx) + var(--rx)) / 2);
+  --cheek:calc(var(--lx) - 8%);
+  width:54%;left:16%;height:46%;bottom:46%;
+}
+.wd-female .wd-head.wd-series {
+  --cheek:calc(var(--rx) + 4%);
+  width:58%;left:23%;height:46%;bottom:44%;
+}
+.wd-female .wd-head:is(.wd-bunny,.wd-pirate,.wd-maple) {bottom:42.5%}
+.wd-male .wd-head.wd-pirate {--lx:60%;--rx:81%;--y:71%}
+.wd-male .wd-head.wd-bunny {--lx:58%;--rx:79%;--y:71%}
+.wd-male .wd-head.wd-spark {--lx:55%;--rx:77%;--y:71%}
+.wd-male .wd-head.wd-baker {--lx:56%;--rx:77%;--y:71%}
+.wd-male .wd-head.wd-gear {--lx:61%;--rx:83%;--y:70%}
+.wd-male .wd-head.wd-maple {--lx:58%;--rx:80%;--y:70%}
+.wd-male .wd-head.wd-coral {--lx:58%;--rx:80%;--y:70%}
+.wd-male .wd-head.wd-joker {--lx:57%;--rx:79%;--y:70%}
+.wd-male .wd-head.wd-sleuth {--lx:60%;--rx:83%;--y:70%}
+.wd-male .wd-head.wd-drake {--lx:60%;--rx:82%;--y:70%}
+.wd-male .wd-head.wd-mint {--lx:58%;--rx:80%;--y:71%}
+.wd-male .wd-head.wd-briar {--lx:60%;--rx:83%;--y:70%}
+.wd-female .wd-head.wd-pirate {--lx:27%;--rx:50%;--y:65%}
+.wd-female .wd-head.wd-bunny {--lx:28%;--rx:51%;--y:64%}
+.wd-female .wd-head.wd-spark {--lx:28%;--rx:52%;--y:70%}
+.wd-female .wd-head.wd-baker {--lx:28%;--rx:49%;--y:66%}
+.wd-female .wd-head.wd-gear {--lx:27%;--rx:50%;--y:68%}
+.wd-female .wd-head.wd-maple {--lx:22%;--rx:45%;--y:67%}
+.wd-female .wd-head.wd-coral {--lx:28%;--rx:51%;--y:67%}
+.wd-female .wd-head.wd-joker {--lx:27%;--rx:50%;--y:69%}
+.wd-female .wd-head.wd-sleuth {--lx:25%;--rx:50%;--y:69%}
+.wd-female .wd-head.wd-drake {--lx:28%;--rx:52%;--y:70%}
+.wd-female .wd-head.wd-mint {--lx:29%;--rx:52%;--y:70%}
+.wd-female .wd-head.wd-briar {--lx:25%;--rx:49%;--y:70%}
+.wd-head.wd-series .wd-glass {width:calc((var(--rx) - var(--lx)) * 2.08)}
+:is(.wd-iris,.wd-eye).wd-series {
+  filter:grayscale(1) sepia(1) saturate(var(--sat,5)) hue-rotate(var(--tint)) brightness(var(--light,1.24));
+}
+:is(.wd-eye,.wd-iris).wd-pirate {--tint:-28deg}
+:is(.wd-eye,.wd-iris).wd-bunny {--tint:301deg}
+:is(.wd-eye,.wd-iris).wd-spark {--tint:190deg}
+:is(.wd-eye,.wd-iris).wd-baker {--tint:10deg}
+:is(.wd-eye,.wd-iris).wd-gear {--tint:-6deg;--sat:1.7}
+:is(.wd-eye,.wd-iris).wd-maple {--tint:-17deg}
+:is(.wd-eye,.wd-iris).wd-coral {--tint:159deg}
+:is(.wd-eye,.wd-iris).wd-joker {--tint:235deg}
+:is(.wd-eye,.wd-iris).wd-sleuth {--tint:0deg;--sat:0}
+:is(.wd-eye,.wd-iris).wd-drake {--tint:-43deg;--light:.83}
+:is(.wd-eye,.wd-iris).wd-mint {--tint:112deg}
+:is(.wd-eye,.wd-iris).wd-briar {--tint:265deg}
+.wd-head .wd-glass.wd-series {height:24%;background-size:100% 100%}
+.wd-head .wd-glass:is(.wd-bunny,.wd-drake) {height:28%;transform:translate(-50%,-61%)}
+.wd-head .wd-glass:is(.wd-maple,.wd-briar) {transform:translate(-50%,-57%)}
+.wd-doll .wd-face.wd-series {width:7%;top:calc(var(--y) + 7.5%)}
+.wd-hat.wd-pirate {--hat-w:104%;--brim:67%;--hat-h:86%}
+.wd-hat.wd-bunny {--hat-w:96%;--brim:59%;--hat-h:87%}
+.wd-hat.wd-spark {--hat-w:100%;--brim:53%;--hat-h:76%}
+.wd-hat.wd-baker {--hat-w:106%;--brim:51%;--hat-h:78%}
+.wd-hat.wd-gear {--hat-w:98%;--brim:51%;--hat-h:79%}
+.wd-hat.wd-maple {--hat-w:106%;--hat-x:58%;--brim:75%;--hat-h:77%}
+.wd-hat.wd-coral {--hat-w:83%;--hat-x:54%;--brim:52%;--hat-h:65%}
+.wd-hat.wd-joker {--hat-w:118%;--hat-x:53%;--brim:48%;--hat-h:69%}
+.wd-hat.wd-sleuth {--hat-w:106%;--brim:54%;--hat-h:75%}
+.wd-hat.wd-drake {--hat-w:102%;--brim:61%;--hat-h:86%}
+.wd-hat.wd-mint {--hat-w:97%;--brim:57%;--hat-h:81%}
+.wd-hat.wd-briar {--hat-w:89%;--hat-x:53%;--brim:59%;--hat-h:62%}
+.wd-female .wd-head:is(.wd-bunny,.wd-pirate,.wd-baker,.wd-maple) {--hair-offset:-4%}
+.wd-doll .wd-wings.wd-series {--root:73%;width:96%;aspect-ratio:2.06}
+.wd-doll .wd-wings:is(.wd-maple,.wd-gear,.wd-coral,.wd-joker) {aspect-ratio:2.25}
+.wd-doll .wd-wings.wd-mint {--root:68%}
+.wd-male .wd-body.wd-series {
+  width:35%;left:32%;--hand-x:13%;--hand-y:49%;--grip:90%;--grip-y:48%;--neck-x:60%;--pad-x:26%;
+}
+.wd-male .wd-body:is(.wd-maple,.wd-coral,.wd-briar) {--hand-x:18%;--pad-x:30%}
+.wd-female .wd-body.wd-series {
+  width:33%;left:34.5%;--hand-x:92%;--hand-y:47%;--grip:8%;--grip-y:47%;--pad-x:77%;--neck-x:42%;
+}
+.wd-female .wd-body .wd-ring {height:4.7%;transform:translate(-50%,-33%) rotate(-18deg)}
+.wd-body:not(.wd-leaf,.wd-ice) .wd-weapon.wd-series {
+  height:56%;transform-origin:18% 82%;transform:translate(-18%,-82%) rotate(84deg);
+}
+.wd-female .wd-body:not(.wd-leaf,.wd-ice) .wd-weapon.wd-series {transform:translate(-18%,-82%) scaleX(-1) rotate(84deg)}
+
+/* Head-local anchors follow the painted pupils, independent of the hat and body. */
+.wd-male .wd-head.wd-parade {width:53%;left:17%;--lx:60%;--rx:81%;--y:70%}
+.wd-female .wd-head.wd-parade {width:55%;left:24%;bottom:43%;--lx:24%;--rx:47%;--y:63%}
+.wd-male .wd-head.wd-lotus {--lx:63%;--rx:83%;--y:72%}
+.wd-male .wd-head.wd-shark {--lx:64%;--rx:85%}
+.wd-female .wd-head.wd-fox {--lx:28%;--rx:52%;--y:65%}
+.wd-female .wd-head.wd-lotus {--lx:22%;--rx:45%;--y:64%;bottom:42%}
+.wd-female .wd-head.wd-frost {bottom:41.8%}
+.wd-male .wd-body.wd-parade {width:33%;left:32%;--neck-x:62%;--hand-x:18%;--hand-y:48%;--grip:94%;--grip-y:47%;--pad-x:30%}
+.wd-male .wd-body:is(.wd-fox,.wd-shark,.wd-raven,.wd-astro,.wd-puff) {--hand-x:22%}
+.wd-female .wd-body.wd-parade {width:32%;left:35%;--neck-x:41%;--hand-x:92%;--hand-y:49%;--grip-y:49%}
+.wd-doll .wd-wings.wd-parade {--root:49%;aspect-ratio:2.53;top:59%}
+.wd-female .wd-wings.wd-parade {width:90%;aspect-ratio:2.35;--root:51%}
+.wd-female .wd-hat.wd-parade {transform:translateX(-50%)}
+.wd-male .wd-hat:is(.wd-shark,.wd-lemon) {transform:translateX(-50%) scaleX(-1);--hat-x:53%}
+.wd-male .wd-hat.wd-fox {--hat-w:88%;--brim:72%;--hat-h:83%}
+.wd-male .wd-hat.wd-shark {--hat-w:101%;--brim:51%;--hat-h:83%}
+.wd-male .wd-hat.wd-bee {--hat-w:110%;--brim:63%;--hat-h:81%}
+.wd-male .wd-hat.wd-lotus {--hat-w:96%;--brim:67%;--hat-h:77%}
+.wd-male .wd-hat.wd-raven {--hat-w:92%;--brim:57%;--hat-h:67%}
+.wd-male .wd-hat.wd-lemon {--hat-w:99%;--brim:51%;--hat-h:60%}
+.wd-male .wd-hat.wd-frost {--hat-w:105%;--brim:65%;--hat-h:84%}
+.wd-male .wd-hat.wd-puff {--hat-w:97%;--brim:63%;--hat-h:81%}
+.wd-male .wd-hat.wd-tiger {--hat-w:104%;--brim:63%;--hat-h:80%}
+.wd-male .wd-hat.wd-orchid {--hat-w:104%;--brim:57%;--hat-h:63%}
+.wd-male .wd-hat.wd-astro {--hat-w:106%;--brim:56%;--hat-h:82%}
+.wd-male .wd-hat.wd-chess {--hat-w:87%;--brim:49%;--hat-h:68%}
+.wd-female .wd-hat.wd-fox {--hat-w:90%;--brim:58%;--hat-h:72%}
+.wd-female .wd-hat.wd-shark {--hat-w:99%;--brim:62%;--hat-h:75%}
+.wd-female .wd-hat.wd-bee {--hat-w:100%;--brim:60%;--hat-h:65%}
+.wd-female .wd-hat.wd-lotus {--hat-w:94%;--brim:68%;--hat-h:69%}
+.wd-female .wd-hat.wd-raven {--hat-w:94%;--brim:60%;--hat-h:63%}
+.wd-female .wd-hat.wd-lemon {--hat-w:95%;--brim:60%;--hat-h:64%}
+.wd-female .wd-hat.wd-frost {--hat-w:94%;--brim:70%;--hat-h:75%}
+.wd-female .wd-hat.wd-puff {--hat-w:95%;--brim:68%;--hat-h:68%}
+.wd-female .wd-hat.wd-tiger {--hat-w:95%;--brim:55%;--hat-h:67%}
+.wd-female .wd-hat.wd-orchid {--hat-w:92%;--brim:58%;--hat-h:58%}
+.wd-female .wd-hat.wd-astro {--hat-w:91%;--brim:67%;--hat-h:74%}
+.wd-female .wd-hat.wd-chess {--hat-w:86%;--brim:56%;--hat-h:60%}
+:is(.wd-iris,.wd-eye).wd-fox {--tint:-24deg;--light:0.99}
+:is(.wd-iris,.wd-eye).wd-shark {--tint:150deg;--light:1.15}
+:is(.wd-iris,.wd-eye).wd-bee {--tint:14deg;--light:1.4}
+:is(.wd-iris,.wd-eye).wd-lotus {--tint:96deg;--light:1}
+:is(.wd-iris,.wd-eye).wd-raven {--tint:245deg;--light:0.81}
+:is(.wd-iris,.wd-eye).wd-lemon {--tint:45deg;--light:1.32}
+:is(.wd-iris,.wd-eye).wd-frost {--tint:175deg;--light:1.65}
+:is(.wd-iris,.wd-eye).wd-puff {--tint:296deg;--light:1.5}
+:is(.wd-iris,.wd-eye).wd-tiger {--tint:-8deg;--light:1.15}
+:is(.wd-iris,.wd-eye).wd-orchid {--tint:231deg;--light:1.35}
+:is(.wd-iris,.wd-eye).wd-astro {--tint:196deg;--light:1.05}
+:is(.wd-iris,.wd-eye).wd-chess {--tint:-44deg;--light:1.15}
+:is(.wd-swatch,.wd-entry)>.wd-parade:is(.wd-neck,.wd-ring) {position:relative;aspect-ratio:1}
+.wd-charm {position:absolute;inset:0;background:center/contain no-repeat}
+.wd-parade:is(.wd-neck,.wd-ring)::before {
+  content:"";position:absolute;box-sizing:border-box;inset:2% 12% 22%;border-radius:50%;
+  background:radial-gradient(ellipse,transparent 52%,#572813 53%,#ffce59 58%,#fff5b6 61%,#b97221 65%,#572813 69%,transparent 71%);
+}
+.wd-neck.wd-parade::before {inset:-26% 6% 29%;clip-path:inset(36% 0 0)}
+.wd-neck.wd-parade .wd-charm {inset:43% 0 0}
+.wd-ring.wd-parade .wd-charm {inset:0 0 50%}
+.wd-ring.wd-parade::before {inset:16% 15% 0}
+.wd-body .wd-ring.wd-parade .wd-charm {inset:0}
+.wd-body .wd-ring.wd-parade::before {inset:27% -14% 10%}
+.wd-female .wd-neck.wd-parade::before {filter:saturate(.12) brightness(1.27)}
+.wd-female .wd-neck.wd-parade .wd-charm {inset:45% 0 -8%}
+.wd-body .wd-neck.wd-parade {height:16%;top:calc(var(--neck-y) - 3%)}
+.wd-doll .wd-face.wd-parade {width:8.5%;top:calc(var(--y) + 7%)}
+.wd-head .wd-glass.wd-parade {height:24%;transform:translate(-50%,-65%)}
+.wd-head .wd-glass:is(.wd-bee,.wd-puff,.wd-tiger) {transform:translate(-50%,-55%);height:21%}
+.wd-swatch>.wd-parade:is(.wd-neck,.wd-ring),.wd-entry>.wd-parade:is(.wd-neck,.wd-ring) {width:auto}
+
+/* The carnival set has independent artwork for both headwear profiles. */
+.wd-male .wd-head.wd-carnival {width:53%;left:17%;height:46%;bottom:46%}
+.wd-female .wd-head.wd-carnival {width:55%;left:24%;height:46%;bottom:43.5%}
+.wd-male .wd-head.wd-plum {bottom:44.8%}
+.wd-female .wd-head:is(.wd-plum,.wd-dj,.wd-bat) {bottom:42.5%}
+.wd-female .wd-hat.wd-carnival {transform:translateX(-50%)}
+/* Only the near earcup and the band cross in front of the hair. */
+.wd-male .wd-hat.wd-dj:last-child {clip-path:polygon(0 0,100% 0,100% 26%,72% 39%,59% 100%,0 100%)}
+.wd-female .wd-hat.wd-dj:last-child {clip-path:polygon(0 0,100% 0,100% 100%,42% 100%,26% 39%,0 26%)}
+.wd-male .wd-head.wd-koi {--lx:58%;--rx:79%;--y:70%}
+.wd-male .wd-hat.wd-koi {--hat-w:113%;--brim:57%;--hat-h:51%}
+.wd-male .wd-head.wd-sprout {--lx:59%;--rx:80%;--y:71%}
+.wd-male .wd-hat.wd-sprout {--hat-w:101%;--brim:52%;--hat-h:86%}
+.wd-male .wd-head.wd-bat {--lx:62%;--rx:83%;--y:70%}
+.wd-male .wd-hat.wd-bat {--hat-w:103%;--brim:54%;--hat-h:52%}
+.wd-male .wd-head.wd-plum {--lx:63%;--rx:84%;--y:69%}
+.wd-male .wd-hat.wd-plum {--hat-w:94%;--brim:51%;--hat-h:74%}
+.wd-male .wd-head.wd-corgi {--lx:60%;--rx:81%;--y:71%}
+.wd-male .wd-hat.wd-corgi {--hat-w:97%;--brim:54%;--hat-h:73%}
+.wd-male .wd-head.wd-dj {--lx:56%;--rx:77%;--y:71%}
+.wd-male .wd-hat.wd-dj {--hat-w:104%;--brim:84%;--hat-h:92%;--hat-x:54%}
+.wd-male .wd-head.wd-crane {--lx:58%;--rx:79%;--y:70%}
+.wd-male .wd-hat.wd-crane {--hat-w:106%;--brim:54%;--hat-h:72%}
+.wd-male .wd-head.wd-moth {--lx:59%;--rx:80%;--y:71%}
+.wd-male .wd-hat.wd-moth {--hat-w:112%;--brim:51%;--hat-h:64%}
+.wd-male .wd-head.wd-pumpkin {--lx:61%;--rx:82%;--y:70%}
+.wd-male .wd-hat.wd-pumpkin {--hat-w:109%;--brim:51%;--hat-h:82%}
+.wd-male .wd-head.wd-bamboo {--lx:63%;--rx:83%;--y:67%}
+.wd-male .wd-hat.wd-bamboo {--hat-w:114%;--brim:51%;--hat-h:58%}
+.wd-male .wd-head.wd-orca {--lx:62%;--rx:82%;--y:70%}
+.wd-male .wd-hat.wd-orca {--hat-w:100%;--brim:53%;--hat-h:70%}
+.wd-male .wd-head.wd-clock {--lx:56%;--rx:77%;--y:71%}
+.wd-male .wd-hat.wd-clock {--hat-w:108%;--brim:49%;--hat-h:66%}
+.wd-female .wd-head.wd-koi {--lx:26%;--rx:48%;--y:66%}
+.wd-female .wd-hat.wd-koi {--hat-w:108%;--brim:62%;--hat-h:70%}
+.wd-female .wd-head.wd-sprout {--lx:26%;--rx:49%;--y:66%}
+.wd-female .wd-hat.wd-sprout {--hat-w:97%;--brim:57%;--hat-h:60%}
+.wd-female .wd-head.wd-bat {--lx:24%;--rx:46%;--y:65%}
+.wd-female .wd-hat.wd-bat {--hat-w:109%;--brim:57%;--hat-h:67%}
+.wd-female .wd-head.wd-plum {--lx:23%;--rx:46%;--y:66%}
+.wd-female .wd-hat.wd-plum {--hat-w:93%;--brim:60%;--hat-h:65%}
+.wd-female .wd-head.wd-corgi {--lx:27%;--rx:49%;--y:65%}
+.wd-female .wd-hat.wd-corgi {--hat-w:98%;--brim:59%;--hat-h:65%}
+.wd-female .wd-head.wd-dj {--lx:24%;--rx:46%;--y:65%}
+.wd-female .wd-hat.wd-dj {--hat-w:102%;--brim:82%;--hat-h:91%;--hat-x:55%}
+.wd-female .wd-head.wd-crane {--lx:25%;--rx:47%;--y:66%}
+.wd-female .wd-hat.wd-crane {--hat-w:98%;--brim:53%;--hat-h:64%}
+.wd-female .wd-head.wd-moth {--lx:25%;--rx:48%;--y:65%}
+.wd-female .wd-hat.wd-moth {--hat-w:96%;--brim:54%;--hat-h:61%}
+.wd-female .wd-head.wd-pumpkin {--lx:23%;--rx:46%;--y:67%}
+.wd-female .wd-hat.wd-pumpkin {--hat-w:97%;--brim:62%;--hat-h:81%}
+.wd-female .wd-head.wd-bamboo {--lx:22%;--rx:44%;--y:66%}
+.wd-female .wd-hat.wd-bamboo {--hat-w:98%;--brim:66%;--hat-h:71%}
+.wd-female .wd-head.wd-orca {--lx:26%;--rx:49%;--y:65%}
+.wd-female .wd-hat.wd-orca {--hat-w:96%;--brim:57%;--hat-h:61%}
+.wd-female .wd-head.wd-clock {--lx:25%;--rx:48%;--y:66%}
+.wd-female .wd-hat.wd-clock {--hat-w:98%;--brim:60%;--hat-h:77%}
+.wd-doll .wd-wings.wd-carnival {--root:53%;aspect-ratio:2.3;top:60%}
+.wd-female .wd-wings.wd-carnival {width:92%;aspect-ratio:2.18}
+.wd-male .wd-body.wd-carnival {width:34%;left:31.8%;--neck-x:62%;--hand-x:17%;--hand-y:49%;--grip:93%;--grip-y:47%;--pad-x:29%}
+.wd-male .wd-body:is(.wd-koi,.wd-crane) {width:37%;left:29%;--neck-x:62%;--hand-x:27%;--pad-x:36%;--grip:90%}
+.wd-male .wd-body:is(.wd-sprout,.wd-dj,.wd-moth,.wd-bamboo,.wd-bat) {--hand-x:21%}
+.wd-male .wd-body:is(.wd-pumpkin,.wd-orca,.wd-corgi,.wd-plum) {--hand-x:22%}
+.wd-female .wd-body.wd-carnival {width:33%;left:34%;--neck-x:41%;--hand-x:93%;--hand-y:49%;--grip-y:48%;--pad-x:76%}
+.wd-female .wd-body:is(.wd-koi,.wd-crane) {--hand-x:88%;--pad-x:68%}
+.wd-body .wd-neck.wd-carnival {height:14%;aspect-ratio:1.25;top:calc(var(--neck-y) - 1%)}
+.wd-head .wd-glass.wd-carnival {transform:translate(-50%,-59%);height:23%}
+.wd-doll .wd-face.wd-carnival {width:8%;top:calc(var(--y) + 7%)}
+
+.wd-window .wd-swatch .wd-eye.wd-carnival,.wd-entry>.wd-eye.wd-carnival {
+  border:none;background:center/contain no-repeat;border-radius:0;filter:none;
+}
+.wd-head .wd-iris.wd-carnival {filter:none;background-size:0 0;opacity:.65}
+.wd-iris.wd-carnival::before,.wd-iris.wd-carnival::after {
+  content:"";position:absolute;top:var(--y);left:var(--lx);width:11%;height:15%;
+  transform:translate(-50%,-50%);background:center/100% 100% no-repeat;background-image:inherit;
+}
+.wd-iris.wd-carnival::after {left:var(--rx);width:8%}
+.wd-female .wd-iris.wd-carnival::before {width:8%}
+.wd-female .wd-iris.wd-carnival::after {width:11%}
