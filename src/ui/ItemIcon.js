@@ -15,6 +15,10 @@ export function itemIconMarkup(itemId, size = 48) {
   // 2026-10-06：新材料是单张美术图（resources/img/<物品名>.png，如 多特的巫蛊.png、安娜的冰晶.png），
   // 图集里没有条目 → 先按物品名/img 取单图。
   const def = items.getById(id);
+  const trialCardId = Number(def?.trialCardId);
+  if (Number.isInteger(trialCardId) && trialCardId > 0) {
+    return `<span data-item-icon="${id}" style="${box}"><img src="/sprites/cards/${trialCardId}.png" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain"></span>`;
+  }
   const named = namedItemIconByName(def?.img) ?? namedItemIconByName(def?.name) ?? namedItemIconByName(def?.item_name);
   if (named) return `<span data-item-icon="${id}" style="${box}"><img src="${named}" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain"></span>`;
   const image = getCraftMaterialImage(id);

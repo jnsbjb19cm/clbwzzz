@@ -1199,6 +1199,10 @@ export class BagView {
 }
 
 export function bagItemIcon(item) {
+  const trialCardId = Number(item?.trialCardId);
+  if (Number.isInteger(trialCardId) && trialCardId > 0) {
+    return `<span class="bag-item-atlas" aria-hidden="true"><i style="width:52px;height:52px;background-image:url(/sprites/cards/${trialCardId}.png);background-size:contain;background-repeat:no-repeat;background-position:center;transform:translate(-50%,-50%)"></i></span>`;
+  }
   const materialImage = getCraftMaterialImage(item?.id);
   if (materialImage) {
     return '<span class=bag-item-material data-material-item-id=' + item.id

@@ -102,6 +102,21 @@ function normalizeBossClaimed(raw) {
   return [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter((kills) => BOSS_MILESTONES.some((m) => m.kills === kills)))].sort((a, b) => a - b);
 }
 
+function normalizeCommissionClaimed(value) {
+  return Array.from(new Set((Array.isArray(value) ? value : []).map((id) => String(id)).filter(Boolean)));
+}
+
+function applyServerActivityPayload(view, data) {
+  const activity = data?.activity;
+  if (!view || !activity) return;
+  if (Array.isArray(activity.bossClaimed)) view.state.bossClaimed = normalizeBossClaimed(activity.bossClaimed);
+  if (Array.isArray(activity.commissionsClaimed)) view.state.commissionsClaimed = normalizeCommissionClaimed(activity.commissionsClaimed);
+  if (activity.activeTab) view.activeTab = String(activity.activeTab);
+  saveState(view.state);
+  view.onPlayerUpdate?.();
+}
+
+
 function loadState() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
@@ -438,13 +453,32 @@ export class ActivityCenterView {
     }
   }
 
-  claimBossMilestone(kills) {
+  async claimBossMilestone(kills) {
     const entry = BOSS_MILESTONES.find((item) => item.kills === Number(kills));
     if (!entry) return;
     const count = bossDefeatCount();
     const claimed = normalizeBossClaimed(this.state.bossClaimed);
     if (claimed.includes(entry.kills)) return this.toast('该阶段已领取');
     if (count < entry.kills) return this.toast(`还差 ${entry.kills - count} 次`);
+    if (this._bossClaimPending) return;
+    if (authStore.isLoggedIn?.()) {
+      this._bossClaimPending = true;
+      try {
+        // 服务端权威发放：卡蛋/材料写入 player_items，背包才能正常打开。
+        const data = await authStore.api.post('/player/activity/boss-claim', { kills: entry.kills });
+        applyServerActivityPayload(this, data);
+        try { audio.playSfx('sure'); } catch { /* ignore */ }
+        this.render(this.root);
+        this.toast(data?.message || `已领取击败 ${entry.kills} 次奖励`);
+      } catch (error) {
+        if (error?.data?.activity) applyServerActivityPayload(this, { activity: error.data.activity });
+        this.render(this.root);
+        this.toast(error?.message || '领取失败，请重试');
+      } finally {
+        this._bossClaimPending = false;
+      }
+      return;
+    }
     const eggAdded = this.inventory?.addItem?.(entry.eggId, 1);
     if (eggAdded === false) return this.toast('背包已满');
     for (const item of entry.items) this.inventory?.addItem?.(item.id, item.count);
@@ -486,17 +520,38 @@ export class ActivityCenterView {
 
   claimCommission(id) {
     const account = playerStorageUserId();
-    const claim = () => {
-      if (account && playerStorageUserId() === account) this.finishCommission(id);
+    const claim = async () => {
+      if (!account || playerStorageUserId() !== account) return;
+      return this.finishCommission(id);
     };
     return navigator.locks ? navigator.locks.request(`forest-commission-${account}`, claim) : claim();
   }
 
-  finishCommission(id) {
+  async finishCommission(id) {
     const event = forestCommissions.find(entry => entry.id === id);
     const state = loadState();
     if (!event || state.commissionsClaimed.includes(id) || this.commissionCount(event, questTotals(), state.commissionsClaimed) < event.goal) return;
     if (event.previous && !state.commissionsClaimed.includes(event.previous)) return;
+    if (authStore.isLoggedIn?.()) {
+      if (this._commissionClaimPending) return;
+      this._commissionClaimPending = true;
+      try {
+        // 服务端权威发放：委托奖励里的卡蛋/宝石/保护符必须落到 player_items。
+        const data = await authStore.api.post('/player/activity/commission-claim', { commissionId: id });
+        applyServerActivityPayload(this, data);
+        this.activeTab = 'commissions';
+        this.playClick();
+        this.render(this.root);
+        this.toast(data?.message || `已领取${event.item ? event.item.label : rewardText(event)}`);
+      } catch (error) {
+        if (error?.data?.activity) applyServerActivityPayload(this, { activity: error.data.activity });
+        this.render(this.root);
+        this.toast(error?.message || '领取失败，请重试');
+      } finally {
+        this._commissionClaimPending = false;
+      }
+      return;
+    }
     if (event.item && !this.inventory?.addItem?.(event.item.id, 1)) return this.toast('背包没有空间，请整理后再领');
     state.commissionsClaimed.push(id);
     state.activeTab = 'commissions';
@@ -508,6 +563,50 @@ export class ActivityCenterView {
     this.grant(event);
     this.render(this.root);
     this.toast(`已领取${event.item ? event.item.label : rewardText(event)}`);
+  }
+
+  /**
+   * 读取服务端已领记录；旧版本只在本地领取过的 BOSS/委托奖励在这里做一次迁移补发，
+   * 让活动卡蛋真正进入服务端背包并可被打开的权威接口扣除。
+   */
+  async syncActivityFromServer() {
+    if (this._serverActivitySyncStarted || !authStore.isLoggedIn?.()) return;
+    this._serverActivitySyncStarted = true;
+    const token = authStore.token;
+    try {
+      const data = await authStore.api.get('/player/activity/state');
+      if (token !== authStore.token) return;
+      const serverActivity = data?.activity || {};
+      const serverBoss = normalizeBossClaimed(serverActivity.bossClaimed);
+      const serverCommissions = normalizeCommissionClaimed(serverActivity.commissionsClaimed);
+      const localBoss = normalizeBossClaimed(this.state.bossClaimed);
+      const localCommissions = normalizeCommissionClaimed(this.state.commissionsClaimed);
+      // 服务端活动文档可能已被状态桥同步了已领标记，但旧版本未发奖励到 player_items；合并后交服务端去重补发一次。
+      const legacyBoss = Array.from(new Set([...localBoss, ...serverBoss]));
+      const legacyCommissions = Array.from(new Set([...localCommissions, ...serverCommissions]));
+      let mergedActivity = serverActivity;
+      if ((legacyBoss.length || legacyCommissions.length) && serverActivity.legacySyncUsed !== true) {
+        const synced = await authStore.api.post('/player/activity/sync-legacy', {
+          bossClaimed: legacyBoss,
+          commissionsClaimed: legacyCommissions,
+        });
+        if (token !== authStore.token) return;
+        mergedActivity = synced?.activity || mergedActivity;
+      }
+      if (Array.isArray(mergedActivity.bossClaimed)) {
+        this.state.bossClaimed = normalizeBossClaimed([...localBoss, ...mergedActivity.bossClaimed]);
+      }
+      if (Array.isArray(mergedActivity.commissionsClaimed)) {
+        this.state.commissionsClaimed = normalizeCommissionClaimed([
+          ...localCommissions,
+          ...mergedActivity.commissionsClaimed,
+        ]);
+      }
+      saveState(this.state);
+      if (this.root?.isConnected) this.render(this.root);
+    } catch {
+      /* 离线或服务端未更新时继续使用本地状态 */
+    }
   }
 
   dailyEventPage(id) {
@@ -557,6 +656,7 @@ export class ActivityCenterView {
 
   render(root) {
     this.root = root;
+    if (!this._serverActivitySyncStarted) void this.syncActivityFromServer();
     const progress = getSignProgress(this.state);
     const activeTab = TAB_IDS.has(this.activeTab) ? this.activeTab : 'signin';
     const tabs = [

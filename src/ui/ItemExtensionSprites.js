@@ -51,8 +51,24 @@ export const CLOVER_EXTENSION_SPRITES = new Map([
   [5, { x: 699, y: 186, width: 160, height: 158 }],
 ]);
 
+// 2026-12-31：战斗/功能道具在同一个 itemextension.png 图集里，早期只按商店序号
+// (SHOP_ITEM_EXTENSION_SPRITES 32~48) 映射，背包按 itemId 查不到 → 全部落成占位/错图。
+// 这里补上道具 ID 直连，背包、仓库、邮件、奖励展示都会统一走正确图标。
+const FUNCTIONAL_ITEM_EXTENSION_SLOTS = Object.freeze({
+  60001: 32, 60002: 33, 60003: 34, 60004: 35, 60005: 36, 60006: 37, 60007: 38,
+  60008: 39, 60009: 40, 60010: 41, 60011: 42, 60012: 43,
+  60015: 46, 60016: 47, 60017: 48,
+});
+
 export function getItemExtensionSprite(itemId) {
-  return ITEM_EXTENSION_SPRITES.get(Number(itemId)) ?? null;
+  const id = Number(itemId);
+  const direct = ITEM_EXTENSION_SPRITES.get(id);
+  if (direct) return direct;
+  const slot = FUNCTIONAL_ITEM_EXTENSION_SLOTS[id];
+  if (slot != null) return SHOP_ITEM_EXTENSION_SPRITES.get(slot) ?? null;
+  if (id === 98) return ITEM_EXTENSION_SPRITES.get(90) ?? null;      // 改名卡：复用命名笔图标
+  if (id === 50041) return ITEM_EXTENSION_SPRITES.get(88) ?? null;   // 逆转卡：复用还原箭头图标
+  return null;
 }
 
 // Exact access to the historical shop artwork. ShopViewController uses this
